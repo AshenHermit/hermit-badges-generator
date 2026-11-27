@@ -1,4 +1,10 @@
-import { Inject, Injectable, OnModuleDestroy, Optional } from '@nestjs/common';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  OnModuleDestroy,
+  Optional,
+} from '@nestjs/common';
 import * as fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
@@ -9,7 +15,7 @@ export const BROWSER_TOKEN = 'PLAYWRIGHT_BROWSER';
 
 export interface PageLike {
   goto(url: string): Promise<unknown>;
-  evaluate(fn: () => unknown): Promise<unknown>;
+  evaluate<T>(fn: (arg: T) => unknown, arg?: T): Promise<unknown>;
   locator(selector: string): {
     screenshot(options: {
       path: undefined;
@@ -23,6 +29,17 @@ export interface PageLike {
 export interface BrowserLike {
   newPage(): Promise<PageLike>;
   close(): Promise<void>;
+}
+
+export interface RenderFrame {
+  /** Milliseconds from the start of the animation loop. */
+  time: number;
+  /** Animation profile slug; absent for a static frame. */
+  slug?: string;
+}
+
+export interface RenderFramesInput extends RenderInput {
+  frames: RenderFrame[];
 }
 
 @Injectable()
@@ -56,6 +73,76 @@ export class BrowserRenderer implements Renderer, OnModuleDestroy {
         type: 'png',
         omitBackground: true,
       });
+    } finally {
+      await page.close().catch(() => undefined);
+      if (tempPath !== undefined) {
+        try {
+          fs.unlinkSync(tempPath);
+        } catch {
+          // Best effort: a failed render must not be masked by temp-file cleanup.
+        }
+      }
+    }
+  }
+
+  async renderFrames(input: RenderFramesInput): Promise<Buffer[]> {
+    const browser = await this.getBrowser();
+    const page = await browser.newPage();
+    let tempPath: string | undefined;
+    try {
+      tempPath = this.templates.prepare(input.template, input.values);
+      await page.goto(pathToFileURL(tempPath).href);
+      await page.evaluate(() => document.fonts.ready);
+      const fontLoaded = await page.evaluate(() =>
+        document.fonts.check('50px "Lipstick Rage"'),
+      );
+      if (fontLoaded !== true) {
+        throw new Error('Lipstick Rage font failed to load from the badge template');
+      }
+      if (input.frames.some((frame) => frame.slug !== undefined)) {
+        const hookAvailable = await page.evaluate(
+          () =>
+            typeof (window as unknown as { setBadgeTime?: unknown })
+              .setBadgeTime === 'function',
+        );
+        if (hookAvailable !== true) {
+          throw new BadRequestException(
+            'template: does not support animation (window.setBadgeTime is missing)',
+          );
+        }
+      }
+      const screenshots: Buffer[] = [];
+      for (const frame of input.frames) {
+        const slug = frame.slug;
+        if (slug !== undefined) {
+          await page.evaluate(
+            ({ t, slug: profile }: { t: number; slug: string }) => {
+              (
+                window as unknown as {
+                  setBadgeTime(t: number, slug: string): void;
+                }
+              ).setBadgeTime(t, profile);
+            },
+            { t: frame.time, slug },
+          );
+        }
+        await page.evaluate(
+          () =>
+            new Promise<void>((resolve) => {
+              requestAnimationFrame(() =>
+                requestAnimationFrame(() => resolve()),
+              );
+            }),
+        );
+        screenshots.push(
+          await page.locator('.github-badge').screenshot({
+            path: undefined,
+            type: 'png',
+            omitBackground: true,
+          }),
+        );
+      }
+      return screenshots;
     } finally {
       await page.close().catch(() => undefined);
       if (tempPath !== undefined) {
