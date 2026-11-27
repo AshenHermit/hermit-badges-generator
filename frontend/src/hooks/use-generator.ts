@@ -5,6 +5,7 @@ import {
   buildAbsoluteGenerateUrl,
   buildAbsoluteHtmlUrl,
   buildGenerateSearch,
+  defaultAnimation,
   defaultValues,
 } from "@/lib/api";
 import type {
@@ -19,9 +20,11 @@ export interface GeneratorApi {
   values: ParameterValues;
   format: BadgeFormat;
   height: number;
+  animation: string;
   setParam: (name: string, value: string) => void;
   setFormat: (format: BadgeFormat) => void;
   setHeight: (height: number) => void;
+  setAnimation: (slug: string) => void;
   dirty: boolean;
   apply: () => void;
   previewUrl: string;
@@ -36,6 +39,9 @@ export function useGenerator(template: TemplateMetadata | null): GeneratorApi {
   );
   const [format, setFormat] = useState<BadgeFormat>("png");
   const [height, setHeight] = useState(DEFAULT_HEIGHT);
+  const [animation, setAnimation] = useState(() =>
+    template ? defaultAnimation(template) : "",
+  );
   const [appliedSearch, setAppliedSearch] = useState(() =>
     template
       ? buildGenerateSearch({
@@ -43,6 +49,7 @@ export function useGenerator(template: TemplateMetadata | null): GeneratorApi {
           format: "png",
           height: DEFAULT_HEIGHT,
           values: defaultValues(template),
+          animation,
         })
       : "",
   );
@@ -50,9 +57,15 @@ export function useGenerator(template: TemplateMetadata | null): GeneratorApi {
   const draftSearch = useMemo(
     () =>
       template
-        ? buildGenerateSearch({ template: template.id, format, height, values })
+        ? buildGenerateSearch({
+            template: template.id,
+            format,
+            height,
+            values,
+            animation,
+          })
         : "",
-    [template, format, height, values],
+    [template, format, height, values, animation],
   );
   const dirty = draftSearch !== appliedSearch;
   const url = appliedSearch ? buildAbsoluteGenerateUrl(appliedSearch) : "";
@@ -61,11 +74,13 @@ export function useGenerator(template: TemplateMetadata | null): GeneratorApi {
     values,
     format,
     height,
+    animation,
     setParam(name, value) {
       setValues((current) => ({ ...current, [name]: value }));
     },
     setFormat,
     setHeight,
+    setAnimation,
     dirty,
     apply() {
       if (dirty) setAppliedSearch(draftSearch);

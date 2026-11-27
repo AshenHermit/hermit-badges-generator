@@ -14,7 +14,7 @@ import {
 import { Check, Copy } from "lucide-react";
 
 import type { GeneratorApi } from "@/hooks/use-generator";
-import type { TemplateMetadata } from "@/types/template";
+import type { BadgeFormat, TemplateMetadata } from "@/types/template";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -141,7 +141,7 @@ export function GeneratorPanel({ template, generator }: GeneratorPanelProps) {
           <Label htmlFor="format">format</Label>
           <Select
             value={generator.format}
-            onValueChange={(value) => generator.setFormat(value as "png" | "webp")}
+            onValueChange={(value) => generator.setFormat(value as BadgeFormat)}
           >
             <SelectTrigger id="format" className="w-full">
               <SelectValue />
@@ -149,6 +149,7 @@ export function GeneratorPanel({ template, generator }: GeneratorPanelProps) {
             <SelectContent>
               <SelectItem value="png">png</SelectItem>
               <SelectItem value="webp">webp</SelectItem>
+              <SelectItem value="gif">gif</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -164,6 +165,27 @@ export function GeneratorPanel({ template, generator }: GeneratorPanelProps) {
           />
         </div>
       </div>
+
+      {template?.animations?.length ? (
+        <div className="mt-4 space-y-2">
+          <Label htmlFor="animation">animation</Label>
+          <Select
+            value={generator.animation || template.animations[0].slug}
+            onValueChange={generator.setAnimation}
+          >
+            <SelectTrigger id="animation" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {template.animations.map((profile) => (
+                <SelectItem key={profile.slug} value={profile.slug}>
+                  {profile.slug}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      ) : null}
 
       {template ? (
         <div className="mt-6 grid gap-4 sm:grid-cols-2">

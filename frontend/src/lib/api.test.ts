@@ -5,6 +5,7 @@ import {
   buildAbsoluteHtmlUrl,
   buildGenerateSearch,
   buildThumbnailUrl,
+  defaultAnimation,
   defaultValues,
   getTemplate,
   listTemplates,
@@ -79,6 +80,44 @@ describe("buildGenerateSearch", () => {
     ]);
   });
 
+  it("includes a non-empty animation and keeps keys sorted", () => {
+    const search = buildGenerateSearch({
+      template: "hermit-frame",
+      format: "gif",
+      height: 60,
+      values: { left: "Hello" },
+      animation: "hue",
+    });
+
+    expect(new URLSearchParams(search).get("animation")).toBe("hue");
+    expect([...new URLSearchParams(search).keys()]).toEqual([
+      "animation",
+      "format",
+      "height",
+      "left",
+      "template",
+    ]);
+  });
+
+  it("omits the animation key when absent or empty", () => {
+    const withoutAnimation = buildGenerateSearch({
+      template: "hermit-frame",
+      format: "png",
+      height: 60,
+      values: {},
+    });
+    const withEmptyAnimation = buildGenerateSearch({
+      template: "hermit-frame",
+      format: "png",
+      height: 60,
+      values: {},
+      animation: "",
+    });
+
+    expect(new URLSearchParams(withoutAnimation).has("animation")).toBe(false);
+    expect(new URLSearchParams(withEmptyAnimation).has("animation")).toBe(false);
+  });
+
   it("clamps height to 1..1000", () => {
     const low = new URLSearchParams(
       buildGenerateSearch({
@@ -145,6 +184,36 @@ describe("defaultValues", () => {
       theme: "dark",
       density: "compact",
     });
+  });
+});
+
+describe("defaultAnimation", () => {
+  it("prefers the none profile even when it is not first", () => {
+    expect(
+      defaultAnimation({
+        id: "animated",
+        parameters: [],
+        animations: [
+          { slug: "hue", fps: 24, durationMs: 2000 },
+          { slug: "none" },
+        ],
+      }),
+    ).toBe("none");
+  });
+
+  it("uses the first profile when none is not declared", () => {
+    expect(
+      defaultAnimation({
+        id: "animated",
+        parameters: [],
+        animations: [{ slug: "hue", fps: 24, durationMs: 2000 }],
+      }),
+    ).toBe("hue");
+  });
+
+  it("returns an empty string when there are no profiles", () => {
+    expect(defaultAnimation(meta)).toBe("");
+    expect(defaultAnimation({ id: "animated", parameters: [], animations: [] })).toBe("");
   });
 });
 

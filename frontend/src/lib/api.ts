@@ -53,6 +53,15 @@ export function defaultValues(meta: TemplateMetadata): ParameterValues {
   return values;
 }
 
+export function defaultAnimation(meta: TemplateMetadata): string {
+  const animations = meta.animations;
+  if (!animations?.length) return "";
+  return (
+    animations.find((profile) => profile.slug === "none")?.slug ??
+    animations[0].slug
+  );
+}
+
 function clampHeight(height: number): number {
   if (!Number.isFinite(height)) return 60;
   return Math.max(1, Math.min(1000, Math.round(height)));
@@ -63,11 +72,13 @@ export function buildGenerateSearch({
   format,
   height,
   values,
+  animation,
 }: {
   template: string;
   format: BadgeFormat;
   height: number;
   values: ParameterValues;
+  animation?: string;
 }): string {
   const all: ParameterValues = {
     template,
@@ -75,6 +86,7 @@ export function buildGenerateSearch({
     height: String(clampHeight(height)),
     ...values,
   };
+  if (animation) all.animation = animation;
 
   const params = new URLSearchParams();
   for (const key of Object.keys(all).sort()) {

@@ -19,6 +19,11 @@ const template: TemplateMetadata = {
   ],
 };
 
+const animatedTemplate: TemplateMetadata = {
+  ...template,
+  animations: [{ slug: "hue", fps: 24, durationMs: 2000 }, { slug: "none" }],
+};
+
 describe("useGenerator", () => {
   it("starts with applied defaults, png format and height 60", () => {
     const { result } = renderHook(() => useGenerator(template));
@@ -74,6 +79,50 @@ describe("useGenerator", () => {
     act(() => result.current.apply());
     expect(result.current.search).toContain("format=webp");
     expect(result.current.previewUrl).toBe(result.current.linkUrl);
+  });
+
+  it("defaults animation to none when the template declares it", () => {
+    const { result } = renderHook(() => useGenerator(animatedTemplate));
+    expect(result.current.animation).toBe("none");
+    expect(new URLSearchParams(result.current.search).get("animation")).toBe("none");
+  });
+
+  it("omits animation when the template has no profiles", () => {
+    const { result } = renderHook(() => useGenerator(template));
+    expect(result.current.animation).toBe("");
+    expect(new URLSearchParams(result.current.search).has("animation")).toBe(false);
+  });
+
+  it("applies animation edits only after apply", () => {
+    const { result } = renderHook(() => useGenerator(animatedTemplate));
+    const initialUrl = result.current.previewUrl;
+
+    act(() => result.current.setAnimation("hue"));
+
+    expect(result.current.dirty).toBe(true);
+    expect(result.current.previewUrl).toBe(initialUrl);
+    expect(new URLSearchParams(result.current.search).get("animation")).toBe("none");
+
+    act(() => result.current.apply());
+
+    expect(result.current.dirty).toBe(false);
+    expect(new URLSearchParams(result.current.search).get("animation")).toBe("hue");
+    expect(result.current.previewUrl).toContain("animation=hue");
+    expect(result.current.previewUrl).toBe(result.current.linkUrl);
+  });
+
+  it("keeps the animation when the format changes to gif", () => {
+    const { result } = renderHook(() => useGenerator(animatedTemplate));
+
+    act(() => result.current.setAnimation("hue"));
+    act(() => result.current.apply());
+    act(() => result.current.setFormat("gif"));
+    act(() => result.current.apply());
+
+    expect(result.current.animation).toBe("hue");
+    const search = new URLSearchParams(result.current.search);
+    expect(search.get("format")).toBe("gif");
+    expect(search.get("animation")).toBe("hue");
   });
 
   it("has an empty preview when no template is selected", () => {
