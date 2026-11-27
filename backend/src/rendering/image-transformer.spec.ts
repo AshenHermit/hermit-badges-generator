@@ -76,10 +76,20 @@ describe('ImageTransformer', () => {
   });
 
   it('applies the kernel to webp output as well', async () => {
-    const output = await transformer.transform(checkerboard, 'webp', 4, 'nearest');
-    const metadata = await sharp(output).metadata();
+    const nearest = await sharp(
+      await transformer.transform(checkerboard, 'webp', 4, 'nearest'),
+    )
+      .raw()
+      .toBuffer();
+    const smooth = await sharp(
+      await transformer.transform(checkerboard, 'webp', 4, 'cubic'),
+    )
+      .raw()
+      .toBuffer();
+    const midTones = (pixels: Buffer) =>
+      [...pixels].filter((value) => value > 50 && value < 205).length;
 
-    expect(metadata.format).toBe('webp');
-    expect(metadata.height).toBe(4);
+    expect(midTones(nearest)).toBe(0);
+    expect(midTones(smooth)).toBeGreaterThan(10);
   });
 });
