@@ -43,7 +43,7 @@ export interface TemplateDefinition {
 export const TEMPLATE_ID_PATTERN = /^[a-z0-9-]+$/;
 export const NO_ANIMATION = 'none';
 export const ANIMATION_SLUG_PATTERN = /^[a-z0-9-]+$/;
-export const RESERVED_PARAMS = ['template', 'format', 'height'] as const;
+export const RESERVED_PARAMS = ['template', 'format', 'height', 'animation'] as const;
 export const RESIZE_KERNELS = [
   'nearest',
   'cubic',

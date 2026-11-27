@@ -2,7 +2,7 @@ import { Injectable } from "@nestjs/common";
 import sharp from "sharp";
 import { ResizeKernel } from "../templates/template-definition";
 
-export type ImageFormat = "png" | "webp";
+export type ImageFormat = "png" | "webp" | "gif";
 
 @Injectable()
 export class ImageTransformer {

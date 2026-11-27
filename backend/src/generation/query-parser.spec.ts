@@ -1,0 +1,101 @@
+import { BadRequestException } from '@nestjs/common';
+import { TemplateManifestService } from '../templates/template-manifest.service';
+import { TemplateParamsService } from '../templates/template-params.service';
+import { parseGenerateParams } from './query-parser';
+
+describe('parseGenerateParams', () => {
+  const manifests = new TemplateManifestService();
+  const params = new TemplateParamsService();
+
+  const parse = (query: Record<string, unknown>) =>
+    parseGenerateParams(query, manifests, params);
+  const badge = { template: 'mglaroute-badge', left: 'Hello', right: 'World' };
+  const cat = { template: 'garrison-cat-badge', left: 'Hello', right: 'World' };
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('requires a template id', () => {
+    expect(() => parse({})).toThrow(BadRequestException);
+    expect(() => parse({})).toThrow(/template/);
+  });
+
+  it('defaults animation to the declared none profile', () => {
+    const result = parse(badge);
+
+    expect(result.templateId).toBe('mglaroute-badge');
+    expect(result.animation).toBe('none');
+    expect(result.variables).toEqual(
+      params.resolve(manifests.get('mglaroute-badge'), {
+        left: 'Hello',
+        right: 'World',
+      }),
+    );
+  });
+
+  it('accepts a declared animation with format=gif and keeps the variables', () => {
+    const baseline = parse(badge);
+    const result = parse({ ...badge, format: 'gif', animation: 'hue' });
+
+    expect(result.format).toBe('gif');
+    expect(result.animation).toBe('hue');
+    expect(result.variables).toEqual(baseline.variables);
+  });
+
+  it('accepts an explicit none animation when the profile is declared', () => {
+    expect(parse({ ...badge, animation: 'none' }).animation).toBe('none');
+  });
+
+  it('defaults to the first profile and rejects none when none is not declared', () => {
+    const definition = {
+      ...manifests.get('mglaroute-badge'),
+      animations: [{ slug: 'hue', fps: 24, durationMs: 2000 }],
+    };
+    jest.spyOn(manifests, 'get').mockReturnValue(definition);
+
+    expect(parse(badge).animation).toBe('hue');
+    expect(() => parse({ ...badge, animation: 'none' })).toThrow(
+      /unknown animation slug "none"/,
+    );
+  });
+
+  it('rejects an unknown animation slug', () => {
+    expect(() => parse({ ...badge, animation: 'spin' })).toThrow(
+      /unknown animation slug "spin"/,
+    );
+  });
+
+  it('rejects any animation for a template without profiles', () => {
+    expect(() => parse({ ...cat, animation: 'none' })).toThrow(
+      /unknown animation slug "none"/,
+    );
+    expect(() => parse({ ...cat, animation: 'hue' })).toThrow(
+      /unknown animation slug "hue"/,
+    );
+  });
+
+  it('uses an empty animation sentinel for a template without profiles', () => {
+    expect(parse(cat).animation).toBe('');
+  });
+
+  it('accepts gif and rejects other formats', () => {
+    expect(parse({ ...badge, format: 'gif' }).format).toBe('gif');
+    expect(() => parse({ ...badge, format: 'jpg' })).toThrow(
+      /png, webp or gif/,
+    );
+  });
+
+  it('keeps the height bounds 1-1000', () => {
+    expect(parse({ ...badge, height: '1' }).height).toBe(1);
+    expect(parse({ ...badge, height: '1000' }).height).toBe(1000);
+    expect(() => parse({ ...badge, height: '0' })).toThrow(/1 and 1000/);
+    expect(() => parse({ ...badge, height: '1001' })).toThrow(/1 and 1000/);
+  });
+
+  it('never puts animation into the template variables', () => {
+    const result = parse({ ...badge, animation: 'hue' });
+
+    expect(result.variables).not.toHaveProperty('animation');
+  });
+});

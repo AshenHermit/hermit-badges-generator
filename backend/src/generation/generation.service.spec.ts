@@ -24,14 +24,14 @@ describe('GenerationService', () => {
   let createKeySpy: jest.SpyInstance;
   let service: GenerationService;
   const manifests = new TemplateManifestService();
-  const definition = manifests.get('hermit-frame');
+  const definition = manifests.get('mglaroute-badge');
 
   function queryWith(overrides: Record<string, unknown> = {}): Record<string, string> {
     // HTTP query strings are always strings; keep unit inputs realistic.
     const stringified = Object.fromEntries(
       Object.entries(overrides).map(([key, value]) => [key, String(value)]),
     );
-    return { left: 'Hello', right: 'World', ...stringified };
+    return { template: 'mglaroute-badge', left: 'Hello', right: 'World', ...stringified };
   }
 
   function expectedValues(overrides: Record<string, string> = {}) {
@@ -100,7 +100,7 @@ describe('GenerationService', () => {
     expect(CacheKeyFactory.create).toHaveBeenCalledWith(
       '/api/v1/generate',
       expect.objectContaining({
-        template: 'hermit-frame',
+        template: 'mglaroute-badge',
         format: 'png',
         height: '60',
         left: 'Hello',
@@ -148,7 +148,7 @@ describe('GenerationService', () => {
     expect(createKeySpy).toHaveBeenCalledWith(
       '/api/v1/generate',
       expect.objectContaining({
-        template: 'hermit-frame',
+        template: 'mglaroute-badge',
         borderColor: 'rgb(255, 0, 0)',
         textColor: 'rgb(255, 255, 255)',
       }),
