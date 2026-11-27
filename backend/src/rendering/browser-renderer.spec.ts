@@ -9,7 +9,7 @@ import { TemplateService } from './template.service';
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
 const TEMP_HTML = 'C:\\badges\\template-fake.html';
 const SCREENSHOT_OPTIONS = { path: undefined, type: 'png' as const, omitBackground: true };
-const definition: TemplateDefinition = new TemplateManifestService().get('hermit-frame');
+const definition: TemplateDefinition = new TemplateManifestService().get('mglaroute-badge');
 const values = new TemplateParamsService().resolve(definition, {
   left: 'Hello',
   right: 'World',

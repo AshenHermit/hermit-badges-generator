@@ -1,3 +1,5 @@
+const path = require('path');
+
 /** @type {import('jest').Config} */
 module.exports = {
   preset: 'ts-jest',
@@ -7,8 +9,11 @@ module.exports = {
   maxWorkers: 1,
   // The golden PNG is tied to the exact local rendering toolchain; CI sets
   // SKIP_GOLDEN=1 and leaves it to developers running the recorded setup.
+  // Jest matches these regexes against slash-normalized absolute paths, so
+  // resolve the file and convert Windows separators rather than relying on
+  // `<rootDir>` (whose backslashes would be read as regex escapes).
   testPathIgnorePatterns:
     process.env.SKIP_GOLDEN === '1'
-      ? ['<rootDir>/src/generation/golden.spec.ts']
+      ? [path.join(__dirname, 'src/generation/golden.spec.ts').replace(/\\/g, '/')]
       : [],
 };
