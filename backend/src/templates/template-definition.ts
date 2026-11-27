@@ -21,6 +21,14 @@ export interface TemplateVariable {
   options?: SelectOption[];
 }
 
+export interface AnimationProfile {
+  slug: string;
+  /** Frames per second; absent only for the static `none` profile. */
+  fps?: number;
+  /** Loop duration in milliseconds; absent only for the static `none` profile. */
+  durationMs?: number;
+}
+
 export interface TemplateDefinition {
   id: string;
   /** Absolute path to the HTML template file. */
@@ -28,9 +36,13 @@ export interface TemplateDefinition {
   variables: TemplateVariable[];
   /** Sharp resampling kernel used for the final resize; undefined keeps sharp's default. */
   resizeKernel?: ResizeKernel;
+  /** Animation profiles declared by the manifest; absent when the manifest omits the field. */
+  animations?: AnimationProfile[];
 }
 
 export const TEMPLATE_ID_PATTERN = /^[a-z0-9-]+$/;
+export const NO_ANIMATION = 'none';
+export const ANIMATION_SLUG_PATTERN = /^[a-z0-9-]+$/;
 export const RESERVED_PARAMS = ['template', 'format', 'height'] as const;
 export const RESIZE_KERNELS = [
   'nearest',
@@ -133,4 +145,15 @@ export function normalizeSelect(
 
 export function invalid(field: string, reason: string): BadRequestException {
   return new BadRequestException(`${field}: ${reason}`);
+}
+
+/** Prefers the static profile when declared, otherwise the first animation profile. */
+export function defaultAnimationSlug(
+  animations?: AnimationProfile[],
+): string | undefined {
+  if (!animations || animations.length === 0) return undefined;
+  return (
+    animations.find((profile) => profile.slug === NO_ANIMATION)?.slug ??
+    animations[0].slug
+  );
 }

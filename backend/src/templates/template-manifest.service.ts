@@ -3,6 +3,9 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { isFreshTemplate } from '../rendering/template.service';
 import {
+  ANIMATION_SLUG_PATTERN,
+  AnimationProfile,
+  NO_ANIMATION,
   RESERVED_PARAMS,
   RESIZE_KERNELS,
   TEMPLATE_ID_PATTERN,
@@ -30,6 +33,66 @@ export function parseResizeKernel(raw: unknown): ResizeKernel | undefined {
     return raw as ResizeKernel;
   }
   throw fail(`resizeKernel: must be one of ${RESIZE_KERNELS.join(', ')}`);
+}
+
+const MAX_ANIMATION_FPS = 60;
+const MAX_ANIMATION_DURATION_MS = 10_000;
+const MAX_ANIMATION_FRAMES = 600;
+
+function parseAnimationTiming(
+  raw: unknown,
+  slug: string,
+  field: 'fps' | 'durationMs',
+  max: number,
+): number {
+  if (typeof raw !== 'number' || !Number.isInteger(raw) || raw < 1 || raw > max) {
+    throw fail(`animation "${slug}" ${field} must be an integer 1-${max}`);
+  }
+  return raw;
+}
+
+export function parseAnimations(raw: unknown): AnimationProfile[] | undefined {
+  if (raw === undefined) return undefined;
+  if (!Array.isArray(raw)) {
+    throw fail('animations: must be an array');
+  }
+  const slugs = new Set<string>();
+  const animations: AnimationProfile[] = [];
+  for (const value of raw) {
+    if (typeof value !== 'object' || value === null) {
+      throw fail('animation: must be an object');
+    }
+    const rawProfile = value as Record<string, unknown>;
+    const { slug } = rawProfile;
+    if (typeof slug !== 'string' || !ANIMATION_SLUG_PATTERN.test(slug)) {
+      throw fail('animation slug must match /^[a-z0-9-]+$/');
+    }
+    if (slugs.has(slug)) {
+      throw fail(`duplicate animation slug "${slug}"`);
+    }
+    slugs.add(slug);
+
+    if (slug === NO_ANIMATION) {
+      if (rawProfile.fps !== undefined || rawProfile.durationMs !== undefined) {
+        throw fail(`animation "${slug}" must not declare fps or durationMs`);
+      }
+      animations.push({ slug });
+      continue;
+    }
+
+    const fps = parseAnimationTiming(rawProfile.fps, slug, 'fps', MAX_ANIMATION_FPS);
+    const durationMs = parseAnimationTiming(
+      rawProfile.durationMs,
+      slug,
+      'durationMs',
+      MAX_ANIMATION_DURATION_MS,
+    );
+    if (Math.round((fps * durationMs) / 1000) > MAX_ANIMATION_FRAMES) {
+      throw fail(`animation "${slug}" must not exceed ${MAX_ANIMATION_FRAMES} frames`);
+    }
+    animations.push({ slug, fps, durationMs });
+  }
+  return animations;
 }
 
 export function parseVariable(value: unknown): TemplateVariable {
@@ -171,7 +234,14 @@ function parseManifest(id: string, dir: string, raw: unknown): TemplateDefinitio
     throw fail(`template file "${manifest.template}" does not exist`);
   }
   const resizeKernel = parseResizeKernel(manifest.resizeKernel);
-  return { id, file, variables, ...(resizeKernel ? { resizeKernel } : {}) };
+  const animations = parseAnimations(manifest.animations);
+  return {
+    id,
+    file,
+    variables,
+    ...(resizeKernel ? { resizeKernel } : {}),
+    ...(animations ? { animations } : {}),
+  };
 }
 
 @Injectable()

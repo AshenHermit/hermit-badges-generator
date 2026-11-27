@@ -92,6 +92,17 @@
 
         document.documentElement.style.setProperty(var_id, `url(${url})`);
       }
+
+      document.getAnimations().forEach((animation) => animation.pause());
+
+      window.setBadgeTime = (t, slug) => {
+        const badge = document.querySelector(".github-badge");
+        if (slug === "hue") {
+          badge.style.filter = `hue-rotate(${(t / 2000) * 360}deg)`;
+        } else if (slug === "none") {
+          badge.style.filter = "";
+        }
+      };
     </script>
     <div style="display: none">
       <script>

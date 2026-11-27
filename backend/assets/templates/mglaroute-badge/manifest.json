@@ -52,5 +52,9 @@
       "default": "#e8e6df",
       "description": "Badge text color"
     }
+  ],
+  "animations": [
+    { "slug": "none" },
+    { "slug": "hue", "fps": 24, "durationMs": 2000 }
   ]
 }

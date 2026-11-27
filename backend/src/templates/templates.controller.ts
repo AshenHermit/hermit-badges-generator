@@ -17,13 +17,14 @@ export class TemplatesController {
   @ApiOperation({
     summary: 'Query parameters accepted by a template in /api/v1/generate',
   })
-  @ApiParam({ name: 'id', description: 'Template id', example: 'hermit-frame' })
+  @ApiParam({ name: 'id', description: 'Template id', example: 'mglaroute-badge' })
   @ApiResponse({ status: 200, description: 'Template parameter definitions' })
   @ApiResponse({ status: 400, description: 'Unknown template id' })
   getParameters(@Param('id') id: string): Record<string, unknown> {
     const definition = this.manifests.get(id);
     return {
       id: definition.id,
+      ...(definition.animations ? { animations: definition.animations } : {}),
       parameters: definition.variables.map((variable) => ({
         name: variable.name,
         placeholder: variable.placeholder,
