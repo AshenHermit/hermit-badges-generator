@@ -34,9 +34,11 @@ jobs:
       # playwright-core does not download browsers on install; render tests
       # launch Chromium directly and fail on a bare GitHub runner.
       - run: pnpm --filter badge-generator-backend exec playwright-core install --with-deps chromium
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       - run: pnpm nx run backend:test
         env:
           SKIP_GOLDEN: '1'
+      - run: pnpm nx run backend:test:e2e
       - run: pnpm nx run backend:build
       - run: pnpm nx run frontend:check-types
       - run: pnpm nx run frontend:test

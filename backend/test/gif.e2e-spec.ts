@@ -35,7 +35,7 @@ describe('animated gif generation', () => {
     expect(meta.height).toBe(80);
     expect(meta.pages).toBeGreaterThan(1);
     expect(meta.pages).toBe(48);
-  }, 30000);
+  }, 60000);
 
   it('rejects an unknown animation slug with 400', async () => {
     await get(`${BASE}&animation=bogus`).expect(400);

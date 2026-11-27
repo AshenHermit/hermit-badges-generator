@@ -15,6 +15,8 @@ RUN pnpm nx run frontend:build
 
 FROM mcr.microsoft.com/playwright:v1.65.1-noble AS backend-prod
 
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app/backend
 ENV NODE_ENV=production
 COPY --from=builder /app/node_modules /app/node_modules
