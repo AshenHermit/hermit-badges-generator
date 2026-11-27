@@ -1,6 +1,7 @@
 {
   "id": "garrison-cat-badge",
   "template": "template.html",
+  "resizeKernel": "nearest",
   "variables": [
     {
       "name": "left",

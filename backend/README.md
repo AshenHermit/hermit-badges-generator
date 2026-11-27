@@ -49,6 +49,7 @@ Rules:
 - `type` is `string`, `color`, `integer`, or `select`. Colors accept `#RGB`, `#RRGGBB`, or `rgb(r, g, b)` and are normalized to `rgb(r, g, b)`; integers are validated against `min`/`max`.
 - `select` requires `options`: a non-empty array of `{ "value": "...", "label": "..." }`. The query value must equal a `value`; `label` is shown in clients. `default` is a `value`.
 - `required: true` has no `default`; `required: false` must have one. Malformed manifests fail at load time.
+- `resizeKernel` is an optional root-level field (outside `variables`) that selects the `sharp` resampling kernel for the final resize. Allowed values: `nearest`, `cubic`, `mitchell`, `lanczos2`, `lanczos3`. When absent, `sharp`'s default kernel is used. It is not a query parameter; use `nearest` for pixel-art templates such as `garrison-cat-badge`. Changing it does not invalidate already-cached images — restart the app or set `FRESH_TEMPLATE` to regenerate them.
 - Unknown query parameters are rejected with `400`.
 
 The `hermit-frame` manifest declares `left`, `right` (required strings), plus `borderColor`, `leftBgColor`, `rightBgColor`, and `textColor` (optional colors). The template's inline script recolors the embedded SVG using the `colors` map whose values are the `{{BORDER_COLOR}}`, `{{LEFT_BG_COLOR}}`, and `{{RIGHT_BG_COLOR}}` placeholders; `{{TEXT_COLOR}}` sets the text color.

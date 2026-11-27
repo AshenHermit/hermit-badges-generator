@@ -113,7 +113,7 @@ describe('GenerationService', () => {
       template: definition,
       values: expectedValues(),
     });
-    expect(transformer.transform).toHaveBeenCalledWith(PNG, 'png', 60);
+    expect(transformer.transform).toHaveBeenCalledWith(PNG, 'png', 60, undefined);
     expect(prepare).toHaveBeenCalledTimes(1);
     expect(badgeCache.set).toHaveBeenCalledWith('cache-key', PNG);
   });
@@ -137,7 +137,7 @@ describe('GenerationService', () => {
     const result = await service.generate(queryWith({ format: 'webp', height: 80 }));
 
     expect(rendererRegistry.get).toHaveBeenCalledWith('png');
-    expect(transformer.transform).toHaveBeenCalledWith(PNG, 'webp', 80);
+    expect(transformer.transform).toHaveBeenCalledWith(PNG, 'webp', 80, undefined);
     expect(result).toEqual({ image: WEBP, format: 'webp' });
     expect(badgeCache.set).toHaveBeenCalledWith('cache-key', WEBP);
   });
@@ -174,7 +174,7 @@ describe('GenerationService', () => {
   it('uses height 60 when the field is absent from the query', async () => {
     await service.generate(queryWith());
 
-    expect(transformer.transform).toHaveBeenCalledWith(PNG, 'png', 60);
+    expect(transformer.transform).toHaveBeenCalledWith(PNG, 'png', 60, undefined);
   });
 
   it('rejects an unknown template, an invalid color and an unknown template parameter', async () => {

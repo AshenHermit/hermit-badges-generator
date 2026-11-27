@@ -51,7 +51,12 @@ export class GenerationService {
       template: definition,
       values: query.variables,
     });
-    const image = await this.imageTransformer.transform(png, query.format, query.height);
+    const image = await this.imageTransformer.transform(
+      png,
+      query.format,
+      query.height,
+      definition.resizeKernel,
+    );
     if (!this.fresh) {
       await this.badgeCache.set(key, image);
     }
