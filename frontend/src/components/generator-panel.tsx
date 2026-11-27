@@ -1,7 +1,10 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 
-import { CopyButton, CopyButtonIcon } from "@animate-ui/react/primitives/buttons/copy";
+import {
+  CopyButton,
+  CopyButtonIcon,
+} from "@animate-ui/react/primitives/buttons/copy";
 import {
   Tabs,
   TabsContent,
@@ -86,7 +89,7 @@ export function GeneratorPanel({ template, generator }: GeneratorPanelProps) {
                 <iframe
                   title="Badge HTML preview"
                   src={generator.iframeUrl}
-                  className="min-h-48 w-full"
+                  className="w-full h-full"
                 />
               ) : (
                 <p className="text-sm text-muted-foreground">
@@ -141,7 +144,9 @@ export function GeneratorPanel({ template, generator }: GeneratorPanelProps) {
           <Label htmlFor="format">format</Label>
           <Select
             value={generator.format}
-            onValueChange={(value) => generator.setFormat(value as "png" | "webp")}
+            onValueChange={(value) =>
+              generator.setFormat(value as "png" | "webp")
+            }
           >
             <SelectTrigger id="format" className="w-full">
               <SelectValue />
@@ -160,7 +165,9 @@ export function GeneratorPanel({ template, generator }: GeneratorPanelProps) {
             min={1}
             max={1000}
             value={generator.height}
-            onChange={(event) => generator.setHeight(Number(event.target.value))}
+            onChange={(event) =>
+              generator.setHeight(Number(event.target.value))
+            }
           />
         </div>
       </div>
