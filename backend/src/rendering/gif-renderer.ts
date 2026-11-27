@@ -45,7 +45,9 @@ export class GifRenderer {
     const animated = profile.slug !== NO_ANIMATION;
     const fps = animated ? requireTiming(profile, 'fps') : 1;
     const durationMs = animated ? requireTiming(profile, 'durationMs') : 0;
-    const frameCount = animated ? Math.round((fps * durationMs) / 1000) : 1;
+    const frameCount = animated
+      ? Math.max(1, Math.round((fps * durationMs) / 1000))
+      : 1;
 
     const frames: RenderFrame[] = Array.from({ length: frameCount }, (_, n) => ({
       time: Math.round((n * durationMs) / frameCount),

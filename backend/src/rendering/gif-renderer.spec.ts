@@ -153,6 +153,21 @@ describe('GifRenderer', () => {
     expect(args.slice(0, 2)).toEqual(['-framerate', '1']);
   });
 
+  it('produces at least one frame for a sub-millisecond profile', async () => {
+    const { renderer, browser } = fakeRenderer();
+    stubFileSystem();
+
+    await renderer.render({
+      template: definition,
+      values,
+      profile: { slug: 'hue', fps: 1, durationMs: 1 },
+      height: HEIGHT,
+    });
+
+    const { frames } = browser.renderFrames.mock.calls[0][0] as RenderFramesInput;
+    expect(frames).toEqual([{ time: 0, slug: 'hue' }]);
+  });
+
   it('propagates ffmpeg failures and removes the temporary directory', async () => {
     const { renderer, ffmpeg } = fakeRenderer();
     const { rm } = stubFileSystem();

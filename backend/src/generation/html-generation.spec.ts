@@ -13,6 +13,7 @@ describe('GenerationService.generateHtml', () => {
   let badgeCache: { get: jest.Mock; set: jest.Mock };
   let rendererRegistry: { get: jest.Mock };
   let imageTransformer: { transform: jest.Mock };
+  let gifRenderer: { render: jest.Mock };
   let service: GenerationService;
 
   const query = {
@@ -25,6 +26,7 @@ describe('GenerationService.generateHtml', () => {
     badgeCache = { get: jest.fn(), set: jest.fn() };
     rendererRegistry = { get: jest.fn() };
     imageTransformer = { transform: jest.fn() };
+    gifRenderer = { render: jest.fn() };
     service = new GenerationService(
       badgeCache as unknown as BadgeCache,
       rendererRegistry as unknown as RendererRegistry,
@@ -32,6 +34,7 @@ describe('GenerationService.generateHtml', () => {
       manifests,
       params,
       templates,
+      gifRenderer as never,
     );
   });
 
@@ -52,6 +55,7 @@ describe('GenerationService.generateHtml', () => {
     expect(badgeCache.get).not.toHaveBeenCalled();
     expect(badgeCache.set).not.toHaveBeenCalled();
     expect(imageTransformer.transform).not.toHaveBeenCalled();
+    expect(gifRenderer.render).not.toHaveBeenCalled();
   });
 
   it('rejects invalid queries', () => {

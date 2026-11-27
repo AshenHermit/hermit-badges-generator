@@ -31,6 +31,12 @@ export class GenerationController {
     description: 'Template id (see GET /api/v1/templates)',
     schema: { type: 'string', example: 'mglaroute-badge' },
   })
+  @ApiQuery({
+    name: 'animation',
+    required: false,
+    description: 'Animation profile slug (see GET /api/v1/templates/:id)',
+    schema: { type: 'string' },
+  })
   html(@RawQuery() query: Record<string, unknown>): string {
     return this.generationService.generateHtml(query);
   }
@@ -57,6 +63,12 @@ export class GenerationController {
     schema: { type: 'string', example: 'mglaroute-badge' },
   })
   @ApiQuery({ name: 'format', required: false, description: 'Image format', enum: ['png', 'webp', 'gif'] })
+  @ApiQuery({
+    name: 'animation',
+    required: false,
+    description: 'Animation profile slug (see GET /api/v1/templates/:id); only affects format=gif',
+    schema: { type: 'string' },
+  })
   @ApiQuery({
     name: 'height',
     required: false,
