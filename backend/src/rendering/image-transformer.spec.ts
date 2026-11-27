@@ -3,6 +3,7 @@ import { ImageTransformer } from './image-transformer';
 
 describe('ImageTransformer', () => {
   let source: Buffer;
+  let checkerboard: Buffer;
 
   beforeAll(async () => {
     source = await sharp({
@@ -13,6 +14,12 @@ describe('ImageTransformer', () => {
         background: { r: 0, g: 0, b: 0, alpha: 0 },
       },
     })
+      .png()
+      .toBuffer();
+    checkerboard = await sharp(
+      Buffer.from([0, 0, 0, 255, 255, 255, 255, 255, 255, 0, 0, 0]),
+      { raw: { width: 2, height: 2, channels: 3 } },
+    )
       .png()
       .toBuffer();
   });
@@ -50,5 +57,29 @@ describe('ImageTransformer', () => {
     const second = await transformer.transform(source, 'png', 60);
 
     expect(first.equals(second)).toBe(true);
+  });
+
+  it('nearest keeps hard edges while cubic blends them', async () => {
+    const nearest = await sharp(
+      await transformer.transform(checkerboard, 'png', 4, 'nearest'),
+    )
+      .raw()
+      .toBuffer();
+    const smooth = await sharp(
+      await transformer.transform(checkerboard, 'png', 4, 'cubic'),
+    )
+      .raw()
+      .toBuffer();
+
+    expect([...new Set(nearest)].sort()).toEqual([0, 255]);
+    expect([...smooth].some((value) => value !== 0 && value !== 255)).toBe(true);
+  });
+
+  it('applies the kernel to webp output as well', async () => {
+    const output = await transformer.transform(checkerboard, 'webp', 4, 'nearest');
+    const metadata = await sharp(output).metadata();
+
+    expect(metadata.format).toBe('webp');
+    expect(metadata.height).toBe(4);
   });
 });
