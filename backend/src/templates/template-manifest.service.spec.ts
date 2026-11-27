@@ -1,4 +1,4 @@
-import { parseVariable } from './template-manifest.service';
+import { parseResizeKernel, parseVariable } from './template-manifest.service';
 
 const base = { name: 'theme', placeholder: 'THEME', type: 'select', required: true };
 
@@ -86,3 +86,21 @@ it('rejects options on non-select variables', () => {
     }),
   ).toThrow(/options/);
 });
+
+it.each(['nearest', 'cubic', 'mitchell', 'lanczos2', 'lanczos3'])(
+  'accepts kernel %s',
+  (value) => {
+    expect(parseResizeKernel(value)).toBe(value);
+  },
+);
+
+it.each([undefined, 'bogus', 'Nearest', 7, null])(
+  'rejects or ignores kernel %p',
+  (value) => {
+    if (value === undefined) {
+      expect(parseResizeKernel(value)).toBeUndefined();
+    } else {
+      expect(() => parseResizeKernel(value)).toThrow(/resizeKernel/);
+    }
+  },
+);

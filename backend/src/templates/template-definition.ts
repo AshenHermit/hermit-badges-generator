@@ -26,10 +26,20 @@ export interface TemplateDefinition {
   /** Absolute path to the HTML template file. */
   file: string;
   variables: TemplateVariable[];
+  /** Sharp resampling kernel used for the final resize; undefined keeps sharp's default. */
+  resizeKernel?: ResizeKernel;
 }
 
 export const TEMPLATE_ID_PATTERN = /^[a-z0-9-]+$/;
 export const RESERVED_PARAMS = ['template', 'format', 'height'] as const;
+export const RESIZE_KERNELS = [
+  'nearest',
+  'cubic',
+  'mitchell',
+  'lanczos2',
+  'lanczos3',
+] as const;
+export type ResizeKernel = (typeof RESIZE_KERNELS)[number];
 
 const RGB_PATTERN =
   /^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/;

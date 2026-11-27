@@ -4,7 +4,9 @@ import * as path from 'node:path';
 import { isFreshTemplate } from '../rendering/template.service';
 import {
   RESERVED_PARAMS,
+  RESIZE_KERNELS,
   TEMPLATE_ID_PATTERN,
+  ResizeKernel,
   SelectOption,
   TemplateDefinition,
   TemplateVariable,
@@ -20,6 +22,14 @@ const PLACEHOLDER_PATTERN = /^[A-Z][A-Z0-9_]*$/;
 
 function fail(reason: string): Error {
   return new Error(`Invalid template manifest: ${reason}`);
+}
+
+export function parseResizeKernel(raw: unknown): ResizeKernel | undefined {
+  if (raw === undefined) return undefined;
+  if (typeof raw === 'string' && (RESIZE_KERNELS as readonly string[]).includes(raw)) {
+    return raw as ResizeKernel;
+  }
+  throw fail(`resizeKernel: must be one of ${RESIZE_KERNELS.join(', ')}`);
 }
 
 export function parseVariable(value: unknown): TemplateVariable {
@@ -160,7 +170,8 @@ function parseManifest(id: string, dir: string, raw: unknown): TemplateDefinitio
   if (!fs.existsSync(file)) {
     throw fail(`template file "${manifest.template}" does not exist`);
   }
-  return { id, file, variables };
+  const resizeKernel = parseResizeKernel(manifest.resizeKernel);
+  return { id, file, variables, ...(resizeKernel ? { resizeKernel } : {}) };
 }
 
 @Injectable()
