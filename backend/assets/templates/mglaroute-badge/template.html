@@ -128,5 +128,15 @@
         {{RIGHT}}
       </div>
     </div>
+    <script>
+      // Static PNG/WebP renders never call setBadgeTime, so mirror the initial
+      // hue offset here. 0 (and an unsubstituted placeholder) stays unfiltered
+      // so the default render keeps the committed golden bytes.
+      const initialHueShift = Number("{{HUE_SHIFT}}");
+      if (Number.isFinite(initialHueShift) && initialHueShift !== 0) {
+        document.querySelector(".github-badge").style.filter =
+          `hue-rotate(${initialHueShift}deg)`;
+      }
+    </script>
   </body>
 </html>

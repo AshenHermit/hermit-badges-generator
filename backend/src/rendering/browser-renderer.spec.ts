@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import * as fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
 import { TemplateDefinition } from '../templates/template-definition';
@@ -226,6 +227,46 @@ describe('BrowserRenderer.renderFrames', () => {
 });
 
 describe('BrowserRenderer with real Chromium', () => {
+  it('applies the initial hueShift filter on a static page load', async () => {
+    const browser = await chromium.launch({
+      executablePath: chromium.executablePath(),
+      args: ['--allow-file-access-from-files'],
+      headless: true,
+    });
+    const page = await browser.newPage();
+    const templates = new TemplateService();
+    const params = new TemplateParamsService();
+    const hueProfile = definition.animations?.find((item) => item.slug === 'hue');
+    const shiftedDefinition: TemplateDefinition = {
+      ...definition,
+      variables: [...definition.variables, ...(hueProfile?.variables ?? [])],
+    };
+    try {
+      for (const [hueShift, expectedFilter] of [
+        ['90', 'hue-rotate(90deg)'],
+        ['0', ''],
+      ] as const) {
+        const tempPath = templates.prepare(
+          shiftedDefinition,
+          params.resolve(shiftedDefinition, { ...values, hueShift }),
+        );
+        try {
+          await page.goto(pathToFileURL(tempPath).href);
+          const filter = await page.evaluate(
+            () =>
+              (document.querySelector('.github-badge') as HTMLElement).style
+                .filter,
+          );
+          expect(filter).toBe(expectedFilter);
+        } finally {
+          fs.unlinkSync(tempPath);
+        }
+      }
+    } finally {
+      await browser.close();
+    }
+  }, 30000);
+
   it('loads the committed template with the Lipstick Rage font and returns a PNG', async () => {
     const browser = await chromium.launch({
       executablePath: chromium.executablePath(),

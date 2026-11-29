@@ -231,6 +231,25 @@ describe("defaultValues", () => {
       density: "compact",
     });
   });
+
+  it("coerces a numeric backend default into a string value", () => {
+    // Backend manifests may declare integer defaults as JSON numbers even
+    // though the frontend type declares `default?: string`.
+    const numericDefault = {
+      id: "animated",
+      parameters: [
+        {
+          name: "hueShift",
+          placeholder: "HUE_SHIFT",
+          type: "integer",
+          required: false,
+          default: 0,
+        },
+      ],
+    } as unknown as TemplateMetadata;
+
+    expect(defaultValues(numericDefault)).toEqual({ hueShift: "0" });
+  });
 });
 
 describe("defaultAnimation", () => {

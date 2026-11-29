@@ -114,10 +114,6 @@ export function parseAnimations(raw: unknown): AnimationProfile[] | undefined {
     }
 
     const variables = parseProfileVariables(rawProfile.variables, slug);
-    if (slug === NO_ANIMATION) {
-      animations.push({ slug, ...(variables ? { variables } : {}) });
-      continue;
-    }
 
     const fps = parseAnimationTiming(rawProfile.fps, slug, 'fps', MAX_ANIMATION_FPS);
     const durationMs = parseAnimationTiming(
