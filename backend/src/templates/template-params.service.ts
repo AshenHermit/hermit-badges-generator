@@ -30,22 +30,23 @@ export class TemplateParamsService {
       if (supplied === undefined) {
         throw invalid(variable.name, 'is required');
       }
-      if (typeof supplied !== 'string') {
+      if (typeof supplied !== 'string' && raw[variable.name] !== undefined) {
         throw invalid(variable.name, 'must be a string');
       }
+      const text = String(supplied);
 
       switch (variable.type) {
         case 'string':
-          values[variable.name] = normalizeString(supplied, variable);
+          values[variable.name] = normalizeString(text, variable);
           break;
         case 'color':
-          values[variable.name] = normalizeColor(supplied, variable.name);
+          values[variable.name] = normalizeColor(text, variable.name);
           break;
         case 'integer':
-          values[variable.name] = String(normalizeInteger(supplied, variable));
+          values[variable.name] = String(normalizeInteger(text, variable));
           break;
         case 'select':
-          values[variable.name] = normalizeSelect(supplied, variable);
+          values[variable.name] = normalizeSelect(text, variable);
           break;
       }
     }

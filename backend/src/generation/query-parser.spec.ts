@@ -34,13 +34,24 @@ describe('parseGenerateParams', () => {
     );
   });
 
-  it('accepts a declared animation with format=gif and keeps the variables', () => {
-    const baseline = parse(badge);
-    const result = parse({ ...badge, format: 'gif', animation: 'hue' });
+  it('resolves animation-scoped variables for every format', () => {
+    const result = parse({ ...badge, animation: 'hue', hueShift: '90' });
 
-    expect(result.format).toBe('gif');
-    expect(result.animation).toBe('hue');
-    expect(result.variables).toEqual(baseline.variables);
+    expect(result.variables.hueShift).toBe('90');
+    expect(
+      parse({ ...badge, animation: 'hue', hueShift: '90', format: 'gif' })
+        .variables.hueShift,
+    ).toBe('90');
+  });
+
+  it('does not leak animation-scoped variables into other profiles', () => {
+    expect(parse(badge).variables).not.toHaveProperty('hueShift');
+  });
+
+  it('validates animation-scoped variables', () => {
+    expect(() =>
+      parse({ ...badge, animation: 'hue', hueShift: '400' }),
+    ).toThrow(/at most 360/);
   });
 
   it('accepts an explicit none animation when the profile is declared', () => {

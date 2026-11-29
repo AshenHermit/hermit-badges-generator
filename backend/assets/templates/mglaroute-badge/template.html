@@ -97,8 +97,9 @@
 
       window.setBadgeTime = (t, slug) => {
         const badge = document.querySelector(".github-badge");
+        const hueShift = Number("{{HUE_SHIFT}}");
         if (slug === "hue") {
-          badge.style.filter = `hue-rotate(${(t / 2000) * 360}deg)`;
+          badge.style.filter = `hue-rotate(${(t / 2000) * 360 + hueShift}deg)`;
         } else if (slug === "none") {
           badge.style.filter = "";
         }

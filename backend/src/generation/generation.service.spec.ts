@@ -231,11 +231,39 @@ describe('GenerationService', () => {
     expect(transformer.transform).not.toHaveBeenCalled();
     expect(gifRenderer.render).toHaveBeenCalledWith({
       template: definition,
-      values: expectedValues(),
-      profile: { slug: 'hue', fps: 24, durationMs: 2000 },
+      values: { ...expectedValues(), hueShift: '0' },
+      profile: {
+        slug: 'hue',
+        fps: 24,
+        durationMs: 2000,
+        variables: definition.animations?.[1].variables,
+      },
       height: 60,
     });
     expect(badgeCache.set).toHaveBeenCalledWith('cache-key', GIF);
+  });
+
+  it('passes animation-scoped variables to the PNG renderer', async () => {
+    await service.generate(queryWith({ animation: 'hue', hueShift: '90' }));
+
+    expect(render).toHaveBeenCalledWith({
+      template: definition,
+      values: { ...expectedValues(), hueShift: '90' },
+    });
+  });
+
+  it('uses distinct cache keys for distinct animation variable values', async () => {
+    const keys: string[] = [];
+    createKeySpy.mockImplementation((_endpoint, params) => {
+      const key = String(params.hueShift);
+      keys.push(key);
+      return key;
+    });
+
+    await service.generate(queryWith({ animation: 'hue', hueShift: '90' }));
+    await service.generate(queryWith({ animation: 'hue', hueShift: '180' }));
+
+    expect(keys).toEqual(['90', '180']);
   });
 
   it('synthesizes a none profile for gif when animation is omitted', async () => {

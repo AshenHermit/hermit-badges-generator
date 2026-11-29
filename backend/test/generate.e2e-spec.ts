@@ -54,6 +54,13 @@ describe('generate', () => {
     expect((res.body as Buffer).subarray(0, 8)).toEqual(PNG_MAGIC);
   });
 
+  it('accepts an animation-scoped variable for a PNG', async () => {
+    const res = await generate(
+      '/api/v1/generate?template=mglaroute-badge&animation=hue&hueShift=90&format=png&left=A&right=B',
+    ).expect(200);
+    expect((res.body as Buffer).subarray(0, 8)).toEqual(PNG_MAGIC);
+  });
+
   it('produces different bytes for different right text', async () => {
     const a = await generate('/api/v1/generate?template=mglaroute-badge&left=Hello&right=World').expect(200);
     const b = await generate('/api/v1/generate?template=mglaroute-badge&left=Hello&right=There').expect(200);
@@ -227,7 +234,22 @@ describe('template parameters endpoint', () => {
     expect(res.body.id).toBe('mglaroute-badge');
     expect(res.body.animations).toEqual([
       { slug: 'none' },
-      { slug: 'hue', fps: 24, durationMs: 2000 },
+      {
+        slug: 'hue',
+        fps: 24,
+        durationMs: 2000,
+        parameters: [
+          {
+            name: 'hueShift',
+            placeholder: 'HUE_SHIFT',
+            type: 'integer',
+            required: false,
+            default: 0,
+            min: 0,
+            max: 360,
+          },
+        ],
+      },
     ]);
     const byName = Object.fromEntries(
       (res.body.parameters as Array<{ name: string }>).map((param) => [param.name, param]),

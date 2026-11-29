@@ -344,7 +344,22 @@ describe('manifest animations', () => {
   it('exposes the declared animation profiles', () => {
     expect(manifests.get('mglaroute-badge').animations).toEqual([
       { slug: 'none' },
-      { slug: 'hue', fps: 24, durationMs: 2000 },
+      {
+        slug: 'hue',
+        fps: 24,
+        durationMs: 2000,
+        variables: [
+          {
+            name: 'hueShift',
+            placeholder: 'HUE_SHIFT',
+            type: 'integer',
+            required: false,
+            default: 0,
+            min: 0,
+            max: 360,
+          },
+        ],
+      },
     ]);
   });
 
