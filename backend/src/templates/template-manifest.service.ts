@@ -51,6 +51,38 @@ function parseAnimationTiming(
   return raw;
 }
 
+function parseProfileVariables(
+  raw: unknown,
+  slug: string,
+): TemplateVariable[] | undefined {
+  if (raw === undefined) return undefined;
+  if (!Array.isArray(raw)) {
+    throw fail(`animation "${slug}" variables must be an array`);
+  }
+  const variables = raw.map((value, index) => {
+    try {
+      return parseVariable(value);
+    } catch (error) {
+      throw fail(
+        `animation "${slug}" variables[${index}]: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  });
+  const names = new Set<string>();
+  const placeholders = new Set<string>();
+  for (const variable of variables) {
+    if (names.has(variable.name)) {
+      throw fail(`animation "${slug}" duplicate variable "${variable.name}"`);
+    }
+    if (placeholders.has(variable.placeholder)) {
+      throw fail(`animation "${slug}" duplicate placeholder "${variable.placeholder}"`);
+    }
+    names.add(variable.name);
+    placeholders.add(variable.placeholder);
+  }
+  return variables;
+}
+
 export function parseAnimations(raw: unknown): AnimationProfile[] | undefined {
   if (raw === undefined) return undefined;
   if (!Array.isArray(raw)) {
@@ -76,7 +108,14 @@ export function parseAnimations(raw: unknown): AnimationProfile[] | undefined {
       if (rawProfile.fps !== undefined || rawProfile.durationMs !== undefined) {
         throw fail(`animation "${slug}" must not declare fps or durationMs`);
       }
-      animations.push({ slug });
+      const variables = parseProfileVariables(rawProfile.variables, slug);
+      animations.push({ slug, ...(variables ? { variables } : {}) });
+      continue;
+    }
+
+    const variables = parseProfileVariables(rawProfile.variables, slug);
+    if (slug === NO_ANIMATION) {
+      animations.push({ slug, ...(variables ? { variables } : {}) });
       continue;
     }
 
@@ -90,7 +129,7 @@ export function parseAnimations(raw: unknown): AnimationProfile[] | undefined {
     if (Math.round((fps * durationMs) / 1000) > MAX_ANIMATION_FRAMES) {
       throw fail(`animation "${slug}" must not exceed ${MAX_ANIMATION_FRAMES} frames`);
     }
-    animations.push({ slug, fps, durationMs });
+    animations.push({ slug, fps, durationMs, ...(variables ? { variables } : {}) });
   }
   return animations;
 }
@@ -235,6 +274,20 @@ function parseManifest(id: string, dir: string, raw: unknown): TemplateDefinitio
   }
   const resizeKernel = parseResizeKernel(manifest.resizeKernel);
   const animations = parseAnimations(manifest.animations);
+  for (const profile of animations ?? []) {
+    for (const variable of profile.variables ?? []) {
+      if (names.has(variable.name)) {
+        throw fail(
+          `animation "${profile.slug}" variable "${variable.name}" collides with a base variable name`,
+        );
+      }
+      if (placeholders.has(variable.placeholder)) {
+        throw fail(
+          `animation "${profile.slug}" placeholder "${variable.placeholder}" collides with a base placeholder`,
+        );
+      }
+    }
+  }
   return {
     id,
     file,

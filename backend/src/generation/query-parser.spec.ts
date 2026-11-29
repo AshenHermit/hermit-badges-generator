@@ -93,6 +93,53 @@ describe('parseGenerateParams', () => {
     expect(() => parse({ ...badge, height: '1001' })).toThrow(/1 and 1000/);
   });
 
+  it('resolves variables declared by the selected animation profile', () => {
+    const definition = {
+      ...manifests.get('mglaroute-badge'),
+      animations: [
+        { slug: 'none' },
+        {
+          slug: 'hue',
+          fps: 24,
+          durationMs: 2000,
+          variables: [
+            {
+              name: 'hueShift',
+              placeholder: 'HUE_SHIFT',
+              type: 'integer' as const,
+              required: true,
+              min: 0,
+              max: 360,
+            },
+          ],
+        },
+      ],
+    };
+    jest.spyOn(manifests, 'get').mockReturnValue(definition);
+
+    const result = parse({
+      template: 'mglaroute-badge',
+      left: 'A',
+      right: 'B',
+      format: 'png',
+      animation: 'hue',
+      hueShift: '90',
+    });
+
+    expect(result.variables).toHaveProperty('hueShift', '90');
+    expect(() =>
+      parse({
+        template: 'mglaroute-badge',
+        left: 'A',
+        right: 'B',
+        animation: 'hue',
+      }),
+    ).toThrow(/is required/);
+    expect(definition.variables.map((variable) => variable.name)).not.toContain(
+      'hueShift',
+    );
+  });
+
   it('never puts animation into the template variables', () => {
     const result = parse({ ...badge, animation: 'hue' });
 

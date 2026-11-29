@@ -27,6 +27,8 @@ export interface AnimationProfile {
   fps?: number;
   /** Loop duration in milliseconds; absent only for the static `none` profile. */
   durationMs?: number;
+  /** Variables activated while this profile is selected, in addition to the base variables. */
+  variables?: TemplateVariable[];
 }
 
 export interface TemplateDefinition {

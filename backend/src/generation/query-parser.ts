@@ -69,6 +69,16 @@ export function parseGenerateParams(
   const animation =
     requestedAnimation ?? defaultAnimationSlug(definition.animations) ?? '';
 
+  const profile = (definition.animations ?? []).find(
+    (candidate) => candidate.slug === animation,
+  );
+  const effectiveDefinition = profile?.variables?.length
+    ? {
+        ...definition,
+        variables: [...definition.variables, ...profile.variables],
+      }
+    : definition;
+
   const variables: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(query)) {
     if (
@@ -86,6 +96,6 @@ export function parseGenerateParams(
     format,
     height,
     animation,
-    variables: params.resolve(definition, variables),
+    variables: params.resolve(effectiveDefinition, variables),
   };
 }
