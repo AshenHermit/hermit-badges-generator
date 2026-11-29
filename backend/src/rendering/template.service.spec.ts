@@ -7,7 +7,7 @@ import { TemplateService } from './template.service';
 describe('TemplateService', () => {
   const manifests = new TemplateManifestService();
   const params = new TemplateParamsService();
-  const definition: TemplateDefinition = manifests.get('hermit-frame');
+  const definition: TemplateDefinition = manifests.get('mglaroute-badge');
   const originalTemplate = fs.readFileSync(definition.file, 'utf8');
   const originalFreshTemplate = process.env.FRESH_TEMPLATE;
   const originalFreshManifest = process.env.FRESH_MANIFEST;

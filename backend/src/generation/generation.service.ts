@@ -1,9 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { BADGE_CACHE, BadgeCache } from '../cache/badge-cache';
 import { CacheKeyFactory } from '../cache/cache-key.factory';
+import { GifRenderer } from '../rendering/gif-renderer';
 import { ImageFormat, ImageTransformer } from '../rendering/image-transformer';
 import { RendererRegistry } from '../rendering/renderer.registry';
 import { isFreshTemplate, TemplateService } from '../rendering/template.service';
+import { NO_ANIMATION } from '../templates/template-definition';
 import { TemplateManifestService } from '../templates/template-manifest.service';
 import { TemplateParamsService } from '../templates/template-params.service';
 import { GenerateParams, parseGenerateParams } from './query-parser';
@@ -26,6 +28,7 @@ export class GenerationService {
     private readonly manifests: TemplateManifestService,
     private readonly params: TemplateParamsService,
     private readonly templates: TemplateService,
+    private readonly gifRenderer: GifRenderer,
   ) {
     this.fresh = isFreshTemplate();
   }
@@ -36,6 +39,7 @@ export class GenerationService {
       template: query.templateId,
       format: query.format,
       height: String(query.height),
+      animation: query.animation,
       ...query.variables,
     });
 
@@ -47,6 +51,22 @@ export class GenerationService {
     }
 
     const definition = this.manifests.get(query.templateId);
+    if (query.format === 'gif') {
+      const profile =
+        definition.animations?.find((item) => item.slug === query.animation) ??
+        { slug: NO_ANIMATION };
+      const image = await this.gifRenderer.render({
+        template: definition,
+        values: query.variables,
+        profile,
+        height: query.height,
+      });
+      if (!this.fresh) {
+        await this.badgeCache.set(key, image);
+      }
+      return { image, format: query.format };
+    }
+
     const png = await this.rendererRegistry.get('png').render({
       template: definition,
       values: query.variables,

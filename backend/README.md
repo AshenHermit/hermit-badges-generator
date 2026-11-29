@@ -1,12 +1,13 @@
 # badge-generator
 
-NestJS service that renders frame-based badges to PNG or WebP. Each template lives in `assets/templates/<id>/` with a `template.html` (HTML/CSS/JS, inline SVG frame) and a `manifest.json` that declares the query variables the template accepts. Rendering uses headless Chromium through `playwright-core`, which loads the template locally via `file://` and screenshots the badge element. `sharp` then resizes that screenshot to the requested height and encodes PNG or WebP. No network fetch is performed; the font is a local asset.
+NestJS service that renders frame-based badges to PNG, WebP or animated GIF. Each template lives in `assets/templates/<id>/` with a `template.html` (HTML/CSS/JS, inline SVG frame) and a `manifest.json` that declares the query variables the template accepts. Rendering uses headless Chromium through `playwright-core`, which loads the template locally via `file://` and screenshots the badge element. `sharp` then resizes that screenshot to the requested height and encodes PNG or WebP; animated GIFs are assembled from captured frames with `ffmpeg`. No network fetch is performed; the font is a local asset.
 
 ## Requirements
 
 - Node.js 20.9.0+ (required by the pinned `sharp@0.35.5`)
 - npm
 - Playwright Chromium installed locally (`playwright-core@1.65.1` resolves it at runtime via `chromium.executablePath()`; the path is not hardcoded)
+- ffmpeg on `PATH` for GIF output (or set `FFMPEG_PATH` to the binary); not needed for PNG/WebP only
 
 ## Install
 
@@ -20,7 +21,7 @@ npm install
 
 ```json
 {
-  "id": "hermit-frame",
+  "id": "mglaroute-badge",
   "template": "template.html",
   "variables": [
     {
@@ -38,27 +39,32 @@ npm install
       "required": false,
       "default": "rgb(41, 39, 45)"
     }
+  ],
+  "animations": [
+    { "slug": "none" },
+    { "slug": "hue", "fps": 24, "durationMs": 2000 }
   ]
 }
 ```
 
 Rules:
 
-- `name` is the query parameter name (`/^[a-z][A-Za-z0-9]*$/`); `template`, `format`, and `height` are reserved.
+- `name` is the query parameter name (`/^[a-z][A-Za-z0-9]*$/`); `template`, `format`, `height`, and `animation` are reserved.
 - `placeholder` is the `{{TOKEN}}` name (`/^[A-Z][A-Z0-9_]*$/`). String values are HTML-escaped before substitution; color and integer values are inserted after validation.
 - `type` is `string`, `color`, `integer`, or `select`. Colors accept `#RGB`, `#RRGGBB`, or `rgb(r, g, b)` and are normalized to `rgb(r, g, b)`; integers are validated against `min`/`max`.
 - `select` requires `options`: a non-empty array of `{ "value": "...", "label": "..." }`. The query value must equal a `value`; `label` is shown in clients. `default` is a `value`.
 - `required: true` has no `default`; `required: false` must have one. Malformed manifests fail at load time.
 - `resizeKernel` is an optional root-level field (outside `variables`) that selects the `sharp` resampling kernel for the final resize. Allowed values: `nearest`, `cubic`, `mitchell`, `lanczos2`, `lanczos3`. When absent, `sharp`'s default kernel is used. It is not a query parameter; use `nearest` for pixel-art templates such as `garrison-cat-badge`. Changing it does not invalidate already-cached images — restart the app or set `FRESH_TEMPLATE` to regenerate them.
+- `animations` is an optional root-level array (outside `variables`) of `{ "slug": "...", "fps"?: number, "durationMs"?: number }` profiles. Slugs match `/^[a-z0-9-]+$/` and must be unique. Animated profiles need `fps` (frames per second) and `durationMs` (loop length in milliseconds); the static `none` profile declares neither and yields exactly one frame. See [Animation profiles](#animation-profiles).
 - Unknown query parameters are rejected with `400`.
 
-The `hermit-frame` manifest declares `left`, `right` (required strings), plus `borderColor`, `leftBgColor`, `rightBgColor`, and `textColor` (optional colors). The template's inline script recolors the embedded SVG using the `colors` map whose values are the `{{BORDER_COLOR}}`, `{{LEFT_BG_COLOR}}`, and `{{RIGHT_BG_COLOR}}` placeholders; `{{TEXT_COLOR}}` sets the text color.
+The `mglaroute-badge` manifest declares `left`, `right` (required strings), plus `borderColor`, `leftBgColor`, `rightBgColor`, and `textColor` (optional colors), and the `none` and `hue` animation profiles. The template's inline script recolors the embedded SVG using the `colors` map whose values are the `{{BORDER_COLOR}}`, `{{LEFT_BG_COLOR}}`, and `{{RIGHT_BG_COLOR}}` placeholders; `{{TEXT_COLOR}}` sets the text color.
 
 Clients can discover the parameters at runtime:
 
 ```bash
 curl 'http://localhost:3000/api/v1/templates'
-curl 'http://localhost:3000/api/v1/templates/hermit-frame'
+curl 'http://localhost:3000/api/v1/templates/mglaroute-badge'
 ```
 
 ## Start
@@ -77,21 +83,25 @@ Set `FRESH_TEMPLATE=true` to re-read the template and its manifest on every gene
 ## Generate a badge
 
 ```bash
-curl -o badge.png 'http://localhost:3000/api/v1/generate?left=Hello&right=World'
+curl -o badge.png 'http://localhost:3000/api/v1/generate?template=mglaroute-badge&left=Hello&right=World'
 
 # Custom frame and text colors
-curl -o badge.png 'http://localhost:3000/api/v1/generate?left=Hello&right=World&borderColor=%23ff0000&textColor=%2300ff00'
+curl -o badge.png 'http://localhost:3000/api/v1/generate?template=mglaroute-badge&left=Hello&right=World&borderColor=%23ff0000&textColor=%2300ff00'
+
+# Animated GIF using the "hue" animation profile
+curl -o badge.gif 'http://localhost:3000/api/v1/generate?template=mglaroute-badge&left=Hello&right=World&format=gif&animation=hue'
 ```
 
 `GET /api/v1/generate` fixed query parameters:
 
-| Parameter | Required | Default        | Notes                                       |
-| --------- | -------- | -------------- | ------------------------------------------- |
-| `template`| no       | `hermit-frame` | Template id; must have a `manifest.json`    |
-| `format`  | no       | `png`          | `png` or `webp`                             |
-| `height`  | no       | `60`           | Integer 1–1000, output pixels               |
+| Parameter   | Required | Default         | Notes                                                   |
+| ----------- | -------- | --------------- | ------------------------------------------------------- |
+| `template`  | yes      | —               | Template id; must have a `manifest.json`                |
+| `format`    | no       | `png`           | `png`, `webp` or `gif`                                  |
+| `height`    | no       | `60`            | Integer 1–1000, output pixels                           |
+| `animation` | no       | default profile | Validated for every format; only affects `format=gif`  |
 
-All other parameters come from the template manifest. For `hermit-frame`:
+All other parameters come from the template manifest. For `mglaroute-badge`:
 
 | Name           | Required | Default              | Notes                                  |
 | -------------- | -------- | -------------------- | -------------------------------------- |
@@ -102,7 +112,15 @@ All other parameters come from the template manifest. For `hermit-frame`:
 | `rightBgColor` | no       | `rgb(140, 48, 101)`  | Right frame fill                       |
 | `textColor`    | no       | `rgb(232, 230, 223)` | Text color (`#e8e6df`)                 |
 
-Both formats are resized by `height` from the native-size render, preserving aspect ratio. Response: `200` with `Content-Type: image/png` or `image/webp` (per `format`) and `Cache-Control: public, max-age=3600`. Invalid parameters return `400`. Identical requests are byte-identical and served from an in-memory SHA-256 keyed cache (1 hour TTL, 1000 entries), unless `CACHE_DISABLED=true` or `FRESH_TEMPLATE=true` (or its alias `FRESH_MANIFEST=true`) is set.
+All formats are resized by `height` from the native-size render, preserving aspect ratio. Response: `200` with `Content-Type: image/png`, `image/webp` or `image/gif` (per `format`) and `Cache-Control: public, max-age=3600`. Invalid parameters return `400`. Identical requests are byte-identical and served from an in-memory SHA-256 keyed cache (1 hour TTL, 1000 entries), unless `CACHE_DISABLED=true` or `FRESH_TEMPLATE=true` (or its alias `FRESH_MANIFEST=true`) is set.
+
+### Animation profiles
+
+Templates declare profiles in the root-level `animations` array of `manifest.json`. Slugs match `/^[a-z0-9-]+$/` and must be unique. Animated profiles set `fps` and `durationMs`; the static `none` profile sets neither and yields exactly one frame. The default profile is `none` when declared, otherwise the first declared profile. `GET /api/v1/templates/:id` returns the profiles for each template.
+
+`animation` is validated against the declared profiles for every format, but only changes the output for `format=gif`; an unknown slug returns `400`. An animated profile requires the template to expose `window.setBadgeTime(t, slug)`: `t` is the frame time in milliseconds and `slug` is the selected profile. The backend calls it before capturing each frame. Templates with CSS animations must pause their own animations while frames are captured so renders stay deterministic — `mglaroute-badge` does this.
+
+GIF encoding shells out to `ffmpeg` (`process.env.FFMPEG_PATH || 'ffmpeg'`) with a two-pass `palettegen`/`paletteuse` pipeline. Install ffmpeg and put it on `PATH`, or set `FFMPEG_PATH` to the binary; PNG/WebP output does not need it.
 
 ## Swagger
 
@@ -117,7 +135,7 @@ npm test -- --runInBand
 npm run test:e2e
 ```
 
-Run e2e with `CACHE_DISABLED=false` and `FRESH_MANIFEST=false` in the environment so the cache-separation assertions are exercised.
+Run e2e with `CACHE_DISABLED=false` and `FRESH_MANIFEST=false` in the environment so the cache-separation assertions are exercised. GIF e2e tests invoke ffmpeg; set `FFMPEG_PATH` if the binary is not on `PATH`.
 
 Use `--runInBand` for the full unit suite: `template.service.spec.ts` temporarily rewrites `template.html` and restores the original bytes in `finally`.
 
@@ -126,7 +144,7 @@ Golden PNG regeneration is env-gated (no HTTP download needed). Provenance is re
 ```powershell
 npm run build
 $env:REGENERATE_GOLDEN = '1'
-npx jest --runInBand -t 'matches the committed hermit-frame'
+npx jest --runInBand -t 'matches the committed mglaroute-badge'
 Remove-Item Env:REGENERATE_GOLDEN
 npm test -- --runInBand
 ```

@@ -5,6 +5,8 @@ import {
   buildAbsoluteGenerateUrl,
   buildAbsoluteHtmlUrl,
   buildGenerateSearch,
+  defaultAnimation,
+  defaultAnimationValues,
   defaultValues,
 } from "@/lib/api";
 import type {
@@ -19,9 +21,11 @@ export interface GeneratorApi {
   values: ParameterValues;
   format: BadgeFormat;
   height: number;
+  animation: string;
   setParam: (name: string, value: string) => void;
   setFormat: (format: BadgeFormat) => void;
   setHeight: (height: number) => void;
+  setAnimation: (slug: string) => void;
   dirty: boolean;
   apply: () => void;
   previewUrl: string;
@@ -32,17 +36,26 @@ export interface GeneratorApi {
 
 export function useGenerator(template: TemplateMetadata | null): GeneratorApi {
   const [values, setValues] = useState<ParameterValues>(() =>
-    template ? defaultValues(template) : {},
+    template
+      ? {
+          ...defaultValues(template),
+          ...defaultAnimationValues(template, defaultAnimation(template)),
+        }
+      : {},
   );
   const [format, setFormat] = useState<BadgeFormat>("png");
   const [height, setHeight] = useState(DEFAULT_HEIGHT);
+  const [animation, setAnimationState] = useState(() =>
+    template ? defaultAnimation(template) : "",
+  );
   const [appliedSearch, setAppliedSearch] = useState(() =>
     template
       ? buildGenerateSearch({
           template: template.id,
           format: "png",
           height: DEFAULT_HEIGHT,
-          values: defaultValues(template),
+          values: values,
+          animation,
         })
       : "",
   );
@@ -50,9 +63,15 @@ export function useGenerator(template: TemplateMetadata | null): GeneratorApi {
   const draftSearch = useMemo(
     () =>
       template
-        ? buildGenerateSearch({ template: template.id, format, height, values })
+        ? buildGenerateSearch({
+            template: template.id,
+            format,
+            height,
+            values,
+            animation,
+          })
         : "",
-    [template, format, height, values],
+    [template, format, height, values, animation],
   );
   const dirty = draftSearch !== appliedSearch;
   const url = appliedSearch ? buildAbsoluteGenerateUrl(appliedSearch) : "";
@@ -61,11 +80,24 @@ export function useGenerator(template: TemplateMetadata | null): GeneratorApi {
     values,
     format,
     height,
+    animation,
     setParam(name, value) {
       setValues((current) => ({ ...current, [name]: value }));
     },
     setFormat,
     setHeight,
+    setAnimation(nextSlug) {
+      if (!template || nextSlug === animation) return;
+      const currentParameters =
+        template.animations?.find((profile) => profile.slug === animation)
+          ?.parameters ?? [];
+      setValues((current) => {
+        const next = { ...current };
+        for (const parameter of currentParameters) delete next[parameter.name];
+        return { ...next, ...defaultAnimationValues(template, nextSlug) };
+      });
+      setAnimationState(nextSlug);
+    },
     dirty,
     apply() {
       if (dirty) setAppliedSearch(draftSearch);

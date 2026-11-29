@@ -5,9 +5,8 @@ import {
   ResolvedValues,
   TemplateParamsService,
 } from '../templates/template-params.service';
-import { invalid } from '../templates/template-definition';
+import { defaultAnimationSlug, invalid } from '../templates/template-definition';
 
-export const DEFAULT_TEMPLATE = 'hermit-frame';
 export const DEFAULT_FORMAT: ImageFormat = 'png';
 export const DEFAULT_HEIGHT = 60;
 const MAX_HEIGHT = 1000;
@@ -16,6 +15,8 @@ export interface GenerateParams {
   templateId: string;
   format: ImageFormat;
   height: number;
+  /** Selected animation slug; '' means the template declares no profiles. */
+  animation: string;
   variables: ResolvedValues;
 }
 
@@ -33,11 +34,14 @@ export function parseGenerateParams(
   manifests: TemplateManifestService,
   params: TemplateParamsService,
 ): GenerateParams {
-  const templateId = stringParam(query, 'template') ?? DEFAULT_TEMPLATE;
+  const templateId = stringParam(query, 'template');
+  if (templateId === undefined) {
+    throw invalid('template', 'is required');
+  }
 
   const format = stringParam(query, 'format') ?? DEFAULT_FORMAT;
-  if (format !== 'png' && format !== 'webp') {
-    throw new BadRequestException('format: must be png or webp');
+  if (format !== 'png' && format !== 'webp' && format !== 'gif') {
+    throw new BadRequestException('format: must be png, webp or gif');
   }
 
   const rawHeight = stringParam(query, 'height');
@@ -52,18 +56,46 @@ export function parseGenerateParams(
     }
   }
 
+  const definition = manifests.get(templateId);
+  const requestedAnimation = stringParam(query, 'animation');
+  if (
+    requestedAnimation !== undefined &&
+    !(definition.animations ?? []).some(
+      (profile) => profile.slug === requestedAnimation,
+    )
+  ) {
+    throw invalid('animation', `unknown animation slug "${requestedAnimation}"`);
+  }
+  const animation =
+    requestedAnimation ?? defaultAnimationSlug(definition.animations) ?? '';
+
+  const profile = (definition.animations ?? []).find(
+    (candidate) => candidate.slug === animation,
+  );
+  const effectiveDefinition = profile?.variables?.length
+    ? {
+        ...definition,
+        variables: [...definition.variables, ...profile.variables],
+      }
+    : definition;
+
   const variables: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(query)) {
-    if (key !== 'template' && key !== 'format' && key !== 'height') {
+    if (
+      key !== 'template' &&
+      key !== 'format' &&
+      key !== 'height' &&
+      key !== 'animation'
+    ) {
       variables[key] = value;
     }
   }
 
-  const definition = manifests.get(templateId);
   return {
     templateId,
     format,
     height,
-    variables: params.resolve(definition, variables),
+    animation,
+    variables: params.resolve(effectiveDefinition, variables),
   };
 }

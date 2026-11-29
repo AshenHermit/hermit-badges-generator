@@ -5,6 +5,8 @@ import {
   buildAbsoluteHtmlUrl,
   buildGenerateSearch,
   buildThumbnailUrl,
+  defaultAnimation,
+  defaultAnimationValues,
   defaultValues,
   getTemplate,
   listTemplates,
@@ -79,6 +81,55 @@ describe("buildGenerateSearch", () => {
     ]);
   });
 
+  it("includes a non-empty animation and keeps keys sorted", () => {
+    const search = buildGenerateSearch({
+      template: "hermit-frame",
+      format: "gif",
+      height: 60,
+      values: { left: "Hello" },
+      animation: "hue",
+    });
+
+    expect(new URLSearchParams(search).get("animation")).toBe("hue");
+    expect([...new URLSearchParams(search).keys()]).toEqual([
+      "animation",
+      "format",
+      "height",
+      "left",
+      "template",
+    ]);
+  });
+
+  it("includes animation-scoped variable values", () => {
+    const search = buildGenerateSearch({
+      template: "animated",
+      format: "png",
+      height: 60,
+      values: { hueShift: "90" },
+      animation: "hue",
+    });
+    expect(new URLSearchParams(search).get("hueShift")).toBe("90");
+  });
+
+  it("omits the animation key when absent or empty", () => {
+    const withoutAnimation = buildGenerateSearch({
+      template: "hermit-frame",
+      format: "png",
+      height: 60,
+      values: {},
+    });
+    const withEmptyAnimation = buildGenerateSearch({
+      template: "hermit-frame",
+      format: "png",
+      height: 60,
+      values: {},
+      animation: "",
+    });
+
+    expect(new URLSearchParams(withoutAnimation).has("animation")).toBe(false);
+    expect(new URLSearchParams(withEmptyAnimation).has("animation")).toBe(false);
+  });
+
   it("clamps height to 1..1000", () => {
     const low = new URLSearchParams(
       buildGenerateSearch({
@@ -99,6 +150,40 @@ describe("buildGenerateSearch", () => {
 
     expect(low.get("height")).toBe("1");
     expect(high.get("height")).toBe("1000");
+  });
+});
+
+describe("defaultAnimationValues", () => {
+  const withProfile: TemplateMetadata = {
+    id: "animated",
+    parameters: [
+      { name: "left", placeholder: "LEFT", type: "string", required: true },
+    ],
+    animations: [
+      { slug: "none" },
+      {
+        slug: "hue",
+        fps: 24,
+        durationMs: 2000,
+        parameters: [
+          {
+            name: "hueShift",
+            placeholder: "HUE_SHIFT",
+            type: "integer",
+            required: false,
+            default: "0",
+          },
+        ],
+      },
+    ],
+  };
+
+  it("returns profile defaults for an animated profile", () => {
+    expect(defaultAnimationValues(withProfile, "hue")).toEqual({ hueShift: "0" });
+  });
+
+  it("returns no values for a profile without parameters", () => {
+    expect(defaultAnimationValues(withProfile, "none")).toEqual({});
   });
 });
 
@@ -145,6 +230,55 @@ describe("defaultValues", () => {
       theme: "dark",
       density: "compact",
     });
+  });
+
+  it("coerces a numeric backend default into a string value", () => {
+    // Backend manifests may declare integer defaults as JSON numbers even
+    // though the frontend type declares `default?: string`.
+    const numericDefault = {
+      id: "animated",
+      parameters: [
+        {
+          name: "hueShift",
+          placeholder: "HUE_SHIFT",
+          type: "integer",
+          required: false,
+          default: 0,
+        },
+      ],
+    } as unknown as TemplateMetadata;
+
+    expect(defaultValues(numericDefault)).toEqual({ hueShift: "0" });
+  });
+});
+
+describe("defaultAnimation", () => {
+  it("prefers the none profile even when it is not first", () => {
+    expect(
+      defaultAnimation({
+        id: "animated",
+        parameters: [],
+        animations: [
+          { slug: "hue", fps: 24, durationMs: 2000 },
+          { slug: "none" },
+        ],
+      }),
+    ).toBe("none");
+  });
+
+  it("uses the first profile when none is not declared", () => {
+    expect(
+      defaultAnimation({
+        id: "animated",
+        parameters: [],
+        animations: [{ slug: "hue", fps: 24, durationMs: 2000 }],
+      }),
+    ).toBe("hue");
+  });
+
+  it("returns an empty string when there are no profiles", () => {
+    expect(defaultAnimation(meta)).toBe("");
+    expect(defaultAnimation({ id: "animated", parameters: [], animations: [] })).toBe("");
   });
 });
 

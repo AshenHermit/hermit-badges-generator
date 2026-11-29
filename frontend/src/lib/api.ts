@@ -41,7 +41,7 @@ export function defaultValues(meta: TemplateMetadata): ParameterValues {
       continue;
     }
     if (parameter.default !== undefined) {
-      values[parameter.name] = parameter.default;
+      values[parameter.name] = String(parameter.default);
     } else if (parameter.required) {
       values[parameter.name] =
         SAMPLE_VALUES[parameter.name] ?? parameter.placeholder;
@@ -51,6 +51,24 @@ export function defaultValues(meta: TemplateMetadata): ParameterValues {
   }
 
   return values;
+}
+
+export function defaultAnimation(meta: TemplateMetadata): string {
+  const animations = meta.animations;
+  if (!animations?.length) return "";
+  return (
+    animations.find((profile) => profile.slug === "none")?.slug ??
+    animations[0].slug
+  );
+}
+
+export function defaultAnimationValues(
+  meta: TemplateMetadata,
+  slug: string,
+): ParameterValues {
+  const profile = meta.animations?.find((item) => item.slug === slug);
+  if (!profile?.parameters?.length) return {};
+  return defaultValues({ id: meta.id, parameters: profile.parameters });
 }
 
 function clampHeight(height: number): number {
@@ -63,11 +81,13 @@ export function buildGenerateSearch({
   format,
   height,
   values,
+  animation,
 }: {
   template: string;
   format: BadgeFormat;
   height: number;
   values: ParameterValues;
+  animation?: string;
 }): string {
   const all: ParameterValues = {
     template,
@@ -75,6 +95,7 @@ export function buildGenerateSearch({
     height: String(clampHeight(height)),
     ...values,
   };
+  if (animation) all.animation = animation;
 
   const params = new URLSearchParams();
   for (const key of Object.keys(all).sort()) {
@@ -93,11 +114,16 @@ export function buildAbsoluteHtmlUrl(search: string): string {
 }
 
 export function buildThumbnailUrl(id: string, meta: TemplateMetadata): string {
+  const animation = defaultAnimation(meta);
   const search = buildGenerateSearch({
     template: id,
     format: "png",
     height: 40,
-    values: defaultValues(meta),
+    values: {
+      ...defaultValues(meta),
+      ...defaultAnimationValues(meta, animation),
+    },
+    animation,
   });
 
   return buildAbsoluteGenerateUrl(search);

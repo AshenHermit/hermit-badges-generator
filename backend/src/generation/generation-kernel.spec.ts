@@ -35,6 +35,7 @@ describe('GenerationService resize kernel', () => {
       new TemplateManifestService(),
       new TemplateParamsService(),
       templates,
+      { render: jest.fn() } as never,
     );
     keySpy = jest.spyOn(CacheKeyFactory, 'create');
   });

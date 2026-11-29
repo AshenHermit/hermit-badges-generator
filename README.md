@@ -5,7 +5,7 @@
 
 # Hermit Badges Generator
 
-**HTTP service that renders frame-based badges to PNG or WebP.**
+**HTTP service that renders frame-based badges to PNG, WebP or animated GIF.**
 
 [![Deploy](https://img.shields.io/github/actions/workflow/status/AshenHermit/hermit-badges-generator/deploy.yml?style=flat-square&label=deploy)](https://github.com/AshenHermit/hermit-badges-generator/actions/workflows/deploy.yml)
 [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22.22-3c873a?style=flat-square)](https://nodejs.org)
@@ -20,7 +20,7 @@
 
 ## Overview
 
-Monorepo for the Hermit badges generator. The [`backend/`](backend/README.md) package is a NestJS service that turns parameterized text and colors into a framed badge image. Each template lives in `backend/assets/templates/<id>/` with a `template.html` (HTML/CSS/JS, inline SVG frame) and a `manifest.json` describing its replaceable variables, types, required flags, and defaults. Headless Chromium (`playwright-core`) loads the template locally over `file://` and screenshots the badge element; `sharp` resizes the screenshot to the requested height and encodes PNG or WebP. No network fetch is performed — the font is a local asset.
+Monorepo for the Hermit badges generator. The [`backend/`](backend/README.md) package is a NestJS service that turns parameterized text and colors into a framed badge image. Each template lives in `backend/assets/templates/<id>/` with a `template.html` (HTML/CSS/JS, inline SVG frame) and a `manifest.json` describing its replaceable variables, types, required flags, and defaults. Headless Chromium (`playwright-core`) loads the template locally over `file://` and screenshots the badge element; `sharp` resizes the screenshot to the requested height and encodes PNG or WebP. Animated GIFs are assembled from a sequence of captured frames by `ffmpeg`. No network fetch is performed — the font is a local asset.
 
 > [!NOTE]
 > Add or edit variables in the template's `manifest.json`. The query parameters accepted by `/api/v1/generate` are defined by that manifest, and clients can discover them through `GET /api/v1/templates/:id`.
@@ -30,7 +30,8 @@ Monorepo for the Hermit badges generator. The [`backend/`](backend/README.md) pa
 - **Frame badge rendering** — inline SVG frame with separately styled left and right halves; frame and text colors are query parameters.
 - **Manifest-driven templates** — declare variables with type (`string`, `color`, `integer`, `select`), required flag, default value, and constraints; unknown query parameters are rejected. `select` parameters expose `options` with `value` and `label`; the value is submitted, the label is displayed.
 - **Template metadata API** — list template ids and fetch their parameter definitions.
-- **PNG and WebP output** — resized to any height from 1 to 1000 pixels, preserving aspect ratio.
+- **PNG, WebP and GIF output** — resized to any height from 1 to 1000 pixels, preserving aspect ratio; GIF supports declared animation profiles.
+- **Animation profiles** — templates declare profiles in `manifest.json`; clients select one with `animation`, which only affects `format=gif`.
 - **Strict input handling** — 1–32 printable characters per half, HTML-escaped before insertion into the template.
 - **Deterministic, cached responses** — identical requests are byte-identical, keyed by SHA-256 over the endpoint and sorted query parameters.
 - **Two cache drivers** — bounded in-memory cache for development, shared Redis cache for production.
@@ -44,6 +45,7 @@ Prerequisites:
 - Node.js 22.22.2 or newer (frontend test tooling: `jsdom@31` / `undici@8`; backend's pinned `sharp@0.35.5` only needs 20.9.0)
 - pnpm 10.12.1 (enable with `corepack enable`)
 - Playwright Chromium: `pnpm --dir backend exec playwright-core install chromium` (the executable path is resolved at runtime, not hardcoded)
+- ffmpeg on `PATH` for GIF output (or set `FFMPEG_PATH` to the binary); not needed for PNG/WebP only
 
 ```bash
 git clone https://github.com/AshenHermit/hermit-badges-generator.git
@@ -56,7 +58,7 @@ pnpm backend:dev
 The service listens on port `3000` by default. Generate a badge:
 
 ```bash
-curl -o badge.png 'http://localhost:3000/api/v1/generate?left=Hello&right=World'
+curl -o badge.png 'http://localhost:3000/api/v1/generate?template=mglaroute-badge&left=Hello&right=World'
 ```
 
 Interactive API docs: [http://localhost:3000/api/docs](http://localhost:3000/api/docs).
@@ -78,15 +80,16 @@ It discovers templates and their parameters through the backend API. Browser met
 
 ### `GET /api/v1/generate`
 
-Only `template`, `format`, and `height` are fixed parameters. All other query parameters come from the chosen template's manifest (see below).
+Only `template`, `format`, `height`, and `animation` are fixed parameters. All other query parameters come from the chosen template's manifest (see below).
 
-| Parameter  | Required | Default        | Notes                                    |
-| ---------- | -------- | -------------- | ---------------------------------------- |
-| `template` | no       | `hermit-frame` | Template id; must have a `manifest.json` |
-| `format`   | no       | `png`          | `png` or `webp`                          |
-| `height`   | no       | `60`           | Integer 1–1000, output height in pixels  |
+| Parameter   | Required | Default         | Notes                                                     |
+| ----------- | -------- | --------------- | --------------------------------------------------------- |
+| `template`  | yes      | —               | Template id; must have a `manifest.json`                  |
+| `format`    | no       | `png`           | `png`, `webp` or `gif`                                    |
+| `height`    | no       | `60`            | Integer 1–1000, output height in pixels                   |
+| `animation` | no       | default profile | Validated for every format; only affects `format=gif`     |
 
-For `hermit-frame`, the manifest declares these variables:
+For `mglaroute-badge`, the manifest declares these variables:
 
 | Name           | Required | Default              | Type   | Notes                                      |
 | -------------- | -------- | -------------------- | ------ | ------------------------------------------ |
@@ -101,21 +104,40 @@ Colors accept `#RGB`, `#RRGGBB`, or `rgb(r, g, b)` (channels 0–255); they are 
 
 ```bash
 # PNG at the default height
-curl -o badge.png 'http://localhost:3000/api/v1/generate?left=Hello&right=World'
+curl -o badge.png 'http://localhost:3000/api/v1/generate?template=mglaroute-badge&left=Hello&right=World'
 
 # Colored badge, WebP at 120 px tall
-curl -o badge.webp 'http://localhost:3000/api/v1/generate?left=Hello&right=World&borderColor=%23ff0000&textColor=%2300ff00&format=webp&height=120'
+curl -o badge.webp 'http://localhost:3000/api/v1/generate?template=mglaroute-badge&left=Hello&right=World&borderColor=%23ff0000&textColor=%2300ff00&format=webp&height=120'
+
+# Animated GIF using the "hue" animation profile
+curl -o badge.gif 'http://localhost:3000/api/v1/generate?template=mglaroute-badge&left=Hello&right=World&format=gif&animation=hue'
 ```
 
-Success returns the image bytes with `Content-Type: image/png` or `image/webp` and `Cache-Control: public, max-age=3600`.
+Success returns the image bytes with `Content-Type: image/png`, `image/webp` or `image/gif` (per `format`) and `Cache-Control: public, max-age=3600`.
 
 ### `GET /api/v1/templates`
 
-Returns the sorted list of available template ids, e.g. `["hermit-frame"]`.
+Returns the sorted list of available template ids, e.g. `["garrison-cat-badge", "mglaroute-badge"]`.
 
 ### `GET /api/v1/templates/:id`
 
-Returns metadata for one template: `{ "id": "hermit-frame", "parameters": [{ "name": "left", "placeholder": "LEFT", "type": "string", "required": true, ... }] }`. Use this to discover which query parameters `/api/v1/generate` accepts for a given template. Unknown ids return `400`.
+Returns metadata for one template: `{ "id": "mglaroute-badge", "parameters": [{ "name": "left", "placeholder": "LEFT", "type": "string", "required": true, ... }], "animations": [{ "slug": "none" }, { "slug": "hue", "fps": 24, "durationMs": 2000 }] }`. Use this to discover which query parameters `/api/v1/generate` accepts, and which animation profiles a template declares. Unknown ids return `400`.
+
+### Animation profiles
+
+Templates may declare animation profiles in their `manifest.json`:
+
+```json
+"animations": [
+  { "slug": "none" },
+  { "slug": "hue", "fps": 24, "durationMs": 2000 }
+]
+```
+
+- Slugs match `/^[a-z0-9-]+$/` and must be unique. Animated profiles declare `fps` (frames per second) and `durationMs` (loop length in milliseconds); the static `none` profile declares neither and produces exactly one frame.
+- `animation` is checked against the declared profiles for every format, but only changes the output for `format=gif`. An unknown slug returns `400`. The default is `none` when declared, otherwise the first declared profile. For `mglaroute-badge` the default is `none`; pass `animation=hue` to animate.
+- An animated profile requires the template to expose `window.setBadgeTime(t, slug)`: `t` is the frame time in milliseconds and `slug` is the selected profile. The backend calls it before capturing each frame. Templates with CSS animations must pause their own animations while frames are captured so renders stay deterministic — `mglaroute-badge` does this.
+- GIF encoding shells out to `ffmpeg` (`process.env.FFMPEG_PATH || 'ffmpeg'`) with a two-pass `palettegen`/`paletteuse` pipeline, so ffmpeg must be installed for GIF output (see [Configuration](#configuration)).
 
 > [!IMPORTANT]
 > Cached results skip rendering entirely. Set `CACHE_DISABLED=true` to disable reads and writes, or `FRESH_TEMPLATE=true` to re-read the template and manifest on every generation and bypass cached images (`FRESH_MANIFEST` is an alias). Both flags are read at startup and accept `1`, `true`, or `yes` (case-insensitive).
@@ -148,6 +170,9 @@ Local development defaults live in [`backend/.env.example`](backend/.env.example
 | `REDIS_PORT`        | `6379`      | Redis port                                              |
 | `REDIS_PASSWORD`    | `change-me` | Redis `requirepass` and client auth                     |
 | `REDIS_DB`          | `0`         | Redis database index                                    |
+| `FFMPEG_PATH`       | `ffmpeg`    | ffmpeg binary used for GIF encoding (resolved on `PATH`)|
+
+GIF output requires ffmpeg. It is installed in the `backend-prod` image and in CI; locally, install it and put it on `PATH`, or set `FFMPEG_PATH` to the binary. PNG/WebP output does not need ffmpeg.
 
 ### Production stack
 
@@ -188,7 +213,7 @@ pnpm backend:test:e2e
 ```
 
 > [!NOTE]
-> Run the unit suite serially (`cd backend && npm test -- --runInBand`): `template.service.spec.ts` temporarily rewrites `template.html` and restores the original bytes in `finally`. Run e2e with `CACHE_DISABLED=false` and `FRESH_MANIFEST=false` so cache-separation assertions are exercised.
+> Run the unit suite serially (`cd backend && npm test -- --runInBand`): `template.service.spec.ts` temporarily rewrites `template.html` and restores the original bytes in `finally`. Run e2e with `CACHE_DISABLED=false` and `FRESH_MANIFEST=false` so cache-separation assertions are exercised. GIF e2e tests invoke ffmpeg; set `FFMPEG_PATH` if the binary is not on `PATH`.
 
 `src/generation/golden.spec.ts` compares rendered bytes against a checked-in PNG. Regenerate it only with the toolchain recorded in [`backend/test/golden/README.md`](backend/test/golden/README.md); OS, Node, Playwright, or Chromium changes can alter PNG bytes.
 
@@ -198,7 +223,7 @@ The production stack runs three containers: `redis` (internal cache with append-
 
 `.github/workflows/deploy.yml` runs on a push to `master` or via `workflow_dispatch` (with an optional `ref`, used for rollbacks):
 
-1. **verify** — install, run unit tests, build.
+1. **verify** — install Chromium and ffmpeg, run unit and e2e tests, build.
 2. **build** — push `backend-prod` and `caddy-prod` images to GHCR with immutable `sha-<short>` tags plus `latest`.
 3. **deploy** — validate env locally, write `.env` on the host, copy the compose file, and run `scripts/deploy-remote.sh` over SSH. The host only pulls images and recreates the stack; it never builds.
 

@@ -3,6 +3,9 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { isFreshTemplate } from '../rendering/template.service';
 import {
+  ANIMATION_SLUG_PATTERN,
+  AnimationProfile,
+  NO_ANIMATION,
   RESERVED_PARAMS,
   RESIZE_KERNELS,
   TEMPLATE_ID_PATTERN,
@@ -30,6 +33,101 @@ export function parseResizeKernel(raw: unknown): ResizeKernel | undefined {
     return raw as ResizeKernel;
   }
   throw fail(`resizeKernel: must be one of ${RESIZE_KERNELS.join(', ')}`);
+}
+
+const MAX_ANIMATION_FPS = 60;
+const MAX_ANIMATION_DURATION_MS = 10_000;
+const MAX_ANIMATION_FRAMES = 600;
+
+function parseAnimationTiming(
+  raw: unknown,
+  slug: string,
+  field: 'fps' | 'durationMs',
+  max: number,
+): number {
+  if (typeof raw !== 'number' || !Number.isInteger(raw) || raw < 1 || raw > max) {
+    throw fail(`animation "${slug}" ${field} must be an integer 1-${max}`);
+  }
+  return raw;
+}
+
+function parseProfileVariables(
+  raw: unknown,
+  slug: string,
+): TemplateVariable[] | undefined {
+  if (raw === undefined) return undefined;
+  if (!Array.isArray(raw)) {
+    throw fail(`animation "${slug}" variables must be an array`);
+  }
+  const variables = raw.map((value, index) => {
+    try {
+      return parseVariable(value);
+    } catch (error) {
+      throw fail(
+        `animation "${slug}" variables[${index}]: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  });
+  const names = new Set<string>();
+  const placeholders = new Set<string>();
+  for (const variable of variables) {
+    if (names.has(variable.name)) {
+      throw fail(`animation "${slug}" duplicate variable "${variable.name}"`);
+    }
+    if (placeholders.has(variable.placeholder)) {
+      throw fail(`animation "${slug}" duplicate placeholder "${variable.placeholder}"`);
+    }
+    names.add(variable.name);
+    placeholders.add(variable.placeholder);
+  }
+  return variables;
+}
+
+export function parseAnimations(raw: unknown): AnimationProfile[] | undefined {
+  if (raw === undefined) return undefined;
+  if (!Array.isArray(raw)) {
+    throw fail('animations: must be an array');
+  }
+  const slugs = new Set<string>();
+  const animations: AnimationProfile[] = [];
+  for (const value of raw) {
+    if (typeof value !== 'object' || value === null) {
+      throw fail('animation: must be an object');
+    }
+    const rawProfile = value as Record<string, unknown>;
+    const { slug } = rawProfile;
+    if (typeof slug !== 'string' || !ANIMATION_SLUG_PATTERN.test(slug)) {
+      throw fail('animation slug must match /^[a-z0-9-]+$/');
+    }
+    if (slugs.has(slug)) {
+      throw fail(`duplicate animation slug "${slug}"`);
+    }
+    slugs.add(slug);
+
+    if (slug === NO_ANIMATION) {
+      if (rawProfile.fps !== undefined || rawProfile.durationMs !== undefined) {
+        throw fail(`animation "${slug}" must not declare fps or durationMs`);
+      }
+      const variables = parseProfileVariables(rawProfile.variables, slug);
+      animations.push({ slug, ...(variables ? { variables } : {}) });
+      continue;
+    }
+
+    const variables = parseProfileVariables(rawProfile.variables, slug);
+
+    const fps = parseAnimationTiming(rawProfile.fps, slug, 'fps', MAX_ANIMATION_FPS);
+    const durationMs = parseAnimationTiming(
+      rawProfile.durationMs,
+      slug,
+      'durationMs',
+      MAX_ANIMATION_DURATION_MS,
+    );
+    if (Math.round((fps * durationMs) / 1000) > MAX_ANIMATION_FRAMES) {
+      throw fail(`animation "${slug}" must not exceed ${MAX_ANIMATION_FRAMES} frames`);
+    }
+    animations.push({ slug, fps, durationMs, ...(variables ? { variables } : {}) });
+  }
+  return animations;
 }
 
 export function parseVariable(value: unknown): TemplateVariable {
@@ -171,7 +269,28 @@ function parseManifest(id: string, dir: string, raw: unknown): TemplateDefinitio
     throw fail(`template file "${manifest.template}" does not exist`);
   }
   const resizeKernel = parseResizeKernel(manifest.resizeKernel);
-  return { id, file, variables, ...(resizeKernel ? { resizeKernel } : {}) };
+  const animations = parseAnimations(manifest.animations);
+  for (const profile of animations ?? []) {
+    for (const variable of profile.variables ?? []) {
+      if (names.has(variable.name)) {
+        throw fail(
+          `animation "${profile.slug}" variable "${variable.name}" collides with a base variable name`,
+        );
+      }
+      if (placeholders.has(variable.placeholder)) {
+        throw fail(
+          `animation "${profile.slug}" placeholder "${variable.placeholder}" collides with a base placeholder`,
+        );
+      }
+    }
+  }
+  return {
+    id,
+    file,
+    variables,
+    ...(resizeKernel ? { resizeKernel } : {}),
+    ...(animations ? { animations } : {}),
+  };
 }
 
 @Injectable()

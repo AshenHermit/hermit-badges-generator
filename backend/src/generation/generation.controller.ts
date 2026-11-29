@@ -27,9 +27,15 @@ export class GenerationController {
   @ApiResponse({ status: 400, description: 'Invalid query parameters' })
   @ApiQuery({
     name: 'template',
-    required: false,
+    required: true,
     description: 'Template id (see GET /api/v1/templates)',
-    schema: { type: 'string', default: 'hermit-frame' },
+    schema: { type: 'string', example: 'mglaroute-badge' },
+  })
+  @ApiQuery({
+    name: 'animation',
+    required: false,
+    description: 'Animation profile slug (see GET /api/v1/templates/:id)',
+    schema: { type: 'string' },
   })
   html(@RawQuery() query: Record<string, unknown>): string {
     return this.generationService.generateHtml(query);
@@ -41,21 +47,28 @@ export class GenerationController {
     summary:
       'Generate a badge image. Template-specific query parameters are listed by GET /api/v1/templates/:id',
   })
-  @ApiProduces('image/png', 'image/webp')
+  @ApiProduces('image/png', 'image/webp', 'image/gif')
   @ApiResponse({
     status: 200,
     content: {
       'image/png': { schema: { type: 'string', format: 'binary' } },
       'image/webp': { schema: { type: 'string', format: 'binary' } },
+      'image/gif': { schema: { type: 'string', format: 'binary' } },
     },
   })
   @ApiQuery({
     name: 'template',
-    required: false,
+    required: true,
     description: 'Template id (see GET /api/v1/templates)',
-    schema: { type: 'string', default: 'hermit-frame' },
+    schema: { type: 'string', example: 'mglaroute-badge' },
   })
-  @ApiQuery({ name: 'format', required: false, description: 'Image format', enum: ['png', 'webp'] })
+  @ApiQuery({ name: 'format', required: false, description: 'Image format', enum: ['png', 'webp', 'gif'] })
+  @ApiQuery({
+    name: 'animation',
+    required: false,
+    description: 'Animation profile slug (see GET /api/v1/templates/:id); only affects format=gif',
+    schema: { type: 'string' },
+  })
   @ApiQuery({
     name: 'height',
     required: false,
@@ -67,7 +80,14 @@ export class GenerationController {
     @Res() res: ImageResponse,
   ): Promise<Buffer> {
     const { image, format } = await this.generationService.generate(query);
-    res.setHeader('Content-Type', format === 'webp' ? 'image/webp' : 'image/png');
+    res.setHeader(
+      'Content-Type',
+      format === 'webp'
+        ? 'image/webp'
+        : format === 'gif'
+          ? 'image/gif'
+          : 'image/png',
+    );
     res.send(image);
     return image;
   }

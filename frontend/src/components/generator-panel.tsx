@@ -17,7 +17,7 @@ import {
 import { Check, Copy } from "lucide-react";
 
 import type { GeneratorApi } from "@/hooks/use-generator";
-import type { TemplateMetadata } from "@/types/template";
+import type { BadgeFormat, TemplateMetadata } from "@/types/template";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -40,6 +40,10 @@ const TAB_TRIGGER_CLASS =
   "data-[state=active]:text-foreground text-muted-foreground inline-flex h-[calc(100%-1px)] w-full flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium whitespace-nowrap transition-colors duration-500 ease-in-out focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] focus-visible:outline-ring focus-visible:outline-1 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
 
 export function GeneratorPanel({ template, generator }: GeneratorPanelProps) {
+  const profile = template?.animations?.find(
+    (item) => item.slug === generator.animation,
+  );
+
   return (
     <GlassPanel className="min-w-0 flex-1 p-5 sm:p-7">
       <h1 className="text-center text-lg font-medium tracking-wide">
@@ -144,9 +148,7 @@ export function GeneratorPanel({ template, generator }: GeneratorPanelProps) {
           <Label htmlFor="format">format</Label>
           <Select
             value={generator.format}
-            onValueChange={(value) =>
-              generator.setFormat(value as "png" | "webp")
-            }
+            onValueChange={(value) => generator.setFormat(value as BadgeFormat)}
           >
             <SelectTrigger id="format" className="w-full">
               <SelectValue />
@@ -154,6 +156,7 @@ export function GeneratorPanel({ template, generator }: GeneratorPanelProps) {
             <SelectContent>
               <SelectItem value="png">png</SelectItem>
               <SelectItem value="webp">webp</SelectItem>
+              <SelectItem value="gif">gif</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -172,6 +175,27 @@ export function GeneratorPanel({ template, generator }: GeneratorPanelProps) {
         </div>
       </div>
 
+      {template?.animations?.length ? (
+        <div className="mt-4 space-y-2">
+          <Label htmlFor="animation">animation</Label>
+          <Select
+            value={generator.animation || template.animations[0].slug}
+            onValueChange={generator.setAnimation}
+          >
+            <SelectTrigger id="animation" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {template.animations.map((profile) => (
+                <SelectItem key={profile.slug} value={profile.slug}>
+                  {profile.slug}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      ) : null}
+
       {template ? (
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
           {template.parameters.map((parameter) => (
@@ -183,6 +207,24 @@ export function GeneratorPanel({ template, generator }: GeneratorPanelProps) {
             />
           ))}
         </div>
+      ) : null}
+
+      {profile?.parameters?.length ? (
+        <section className="mt-6 border-t border-white/10 pt-5">
+          <h2 className="mb-4 text-sm font-medium">
+            Animation: {profile.slug}
+          </h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {profile.parameters.map((parameter) => (
+              <ParameterField
+                key={parameter.name}
+                parameter={parameter}
+                value={generator.values[parameter.name] ?? ""}
+                onChange={(value) => generator.setParam(parameter.name, value)}
+              />
+            ))}
+          </div>
+        </section>
       ) : null}
     </GlassPanel>
   );

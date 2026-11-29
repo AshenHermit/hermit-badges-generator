@@ -8,6 +8,11 @@ import { useGenerator } from "@/hooks/use-generator";
 import { listTemplates } from "@/lib/api";
 import type { TemplateMetadata } from "@/types/template";
 
+// Radix Select calls scrollIntoView, which jsdom does not implement.
+if (!HTMLElement.prototype.scrollIntoView) {
+  HTMLElement.prototype.scrollIntoView = () => {};
+}
+
 vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
   return { ...actual, listTemplates: vi.fn(actual.listTemplates) };
@@ -22,6 +27,27 @@ const template: TemplateMetadata = {
   ],
 };
 
+const animatedTemplate: TemplateMetadata = {
+  ...template,
+  animations: [
+    { slug: "none" },
+    {
+      slug: "hue",
+      fps: 24,
+      durationMs: 2000,
+      parameters: [
+        {
+          name: "hueShift",
+          placeholder: "HUE_SHIFT",
+          type: "integer",
+          required: false,
+          default: "0",
+        },
+      ],
+    },
+  ],
+};
+
 function Harness({ current = template }: { current?: TemplateMetadata }) {
   const generator = useGenerator(current);
   return <GeneratorPanel template={current} generator={generator} />;
@@ -33,9 +59,11 @@ function stubGenerator(overrides: Partial<GeneratorApi> = {}): GeneratorApi {
     values: {},
     format: "png",
     height: 60,
+    animation: "",
     setParam: vi.fn(),
     setFormat: vi.fn(),
     setHeight: vi.fn(),
+    setAnimation: vi.fn(),
     dirty: false,
     apply: vi.fn(),
     previewUrl,
@@ -67,6 +95,71 @@ describe("GeneratorPanel", () => {
     for (const parameter of template.parameters) {
       expect(screen.getByLabelText(parameter.name)).toBeInTheDocument();
     }
+  });
+
+  test("format dropdown offers gif alongside png and webp", async () => {
+    render(<GeneratorPanel template={template} generator={stubGenerator()} />);
+    fireEvent.keyDown(screen.getByLabelText("format"), { key: "ArrowDown" });
+
+    expect(await screen.findByRole("option", { name: "gif" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "png" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "webp" })).toBeInTheDocument();
+  });
+
+  test("animation select is hidden when the template has no profiles", () => {
+    const { unmount } = render(
+      <GeneratorPanel template={template} generator={stubGenerator()} />,
+    );
+    expect(screen.queryByLabelText("animation")).not.toBeInTheDocument();
+    unmount();
+
+    render(
+      <GeneratorPanel
+        template={{ ...template, animations: [] }}
+        generator={stubGenerator()}
+      />,
+    );
+    expect(screen.queryByLabelText("animation")).not.toBeInTheDocument();
+  });
+
+  test("animation select lists profiles and selecting one calls setAnimation", async () => {
+    const generator = stubGenerator({ animation: "none" });
+    render(<GeneratorPanel template={animatedTemplate} generator={generator} />);
+
+    const trigger = screen.getByLabelText("animation");
+    fireEvent.keyDown(trigger, { key: "ArrowDown" });
+
+    expect(await screen.findByRole("option", { name: "none" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "hue" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("option", { name: "hue" }));
+    expect(generator.setAnimation).toHaveBeenCalledWith("hue");
+  });
+
+  test("renders a separated section for the active profile's variables", () => {
+    const setParam = vi.fn();
+    render(
+      <GeneratorPanel
+        template={animatedTemplate}
+        generator={stubGenerator({ animation: "hue", setParam })}
+      />,
+    );
+
+    expect(screen.getByText("Animation: hue")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("hueShift"), {
+      target: { value: "90" },
+    });
+    expect(setParam).toHaveBeenCalledWith("hueShift", "90");
+  });
+
+  test("hides the profile section when the active profile has no parameters", () => {
+    render(
+      <GeneratorPanel
+        template={animatedTemplate}
+        generator={stubGenerator({ animation: "none" })}
+      />,
+    );
+    expect(screen.queryByText(/^Animation:/)).not.toBeInTheDocument();
   });
 
   test("Apply glows after an edit and only then updates the preview URL", () => {
