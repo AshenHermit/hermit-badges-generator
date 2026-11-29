@@ -6,6 +6,7 @@ import {
   buildGenerateSearch,
   buildThumbnailUrl,
   defaultAnimation,
+  defaultAnimationValues,
   defaultValues,
   getTemplate,
   listTemplates,
@@ -99,6 +100,17 @@ describe("buildGenerateSearch", () => {
     ]);
   });
 
+  it("includes animation-scoped variable values", () => {
+    const search = buildGenerateSearch({
+      template: "animated",
+      format: "png",
+      height: 60,
+      values: { hueShift: "90" },
+      animation: "hue",
+    });
+    expect(new URLSearchParams(search).get("hueShift")).toBe("90");
+  });
+
   it("omits the animation key when absent or empty", () => {
     const withoutAnimation = buildGenerateSearch({
       template: "hermit-frame",
@@ -138,6 +150,40 @@ describe("buildGenerateSearch", () => {
 
     expect(low.get("height")).toBe("1");
     expect(high.get("height")).toBe("1000");
+  });
+});
+
+describe("defaultAnimationValues", () => {
+  const withProfile: TemplateMetadata = {
+    id: "animated",
+    parameters: [
+      { name: "left", placeholder: "LEFT", type: "string", required: true },
+    ],
+    animations: [
+      { slug: "none" },
+      {
+        slug: "hue",
+        fps: 24,
+        durationMs: 2000,
+        parameters: [
+          {
+            name: "hueShift",
+            placeholder: "HUE_SHIFT",
+            type: "integer",
+            required: false,
+            default: "0",
+          },
+        ],
+      },
+    ],
+  };
+
+  it("returns profile defaults for an animated profile", () => {
+    expect(defaultAnimationValues(withProfile, "hue")).toEqual({ hueShift: "0" });
+  });
+
+  it("returns no values for a profile without parameters", () => {
+    expect(defaultAnimationValues(withProfile, "none")).toEqual({});
   });
 });
 

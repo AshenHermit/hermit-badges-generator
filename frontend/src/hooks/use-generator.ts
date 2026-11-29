@@ -6,6 +6,7 @@ import {
   buildAbsoluteHtmlUrl,
   buildGenerateSearch,
   defaultAnimation,
+  defaultAnimationValues,
   defaultValues,
 } from "@/lib/api";
 import type {
@@ -35,11 +36,16 @@ export interface GeneratorApi {
 
 export function useGenerator(template: TemplateMetadata | null): GeneratorApi {
   const [values, setValues] = useState<ParameterValues>(() =>
-    template ? defaultValues(template) : {},
+    template
+      ? {
+          ...defaultValues(template),
+          ...defaultAnimationValues(template, defaultAnimation(template)),
+        }
+      : {},
   );
   const [format, setFormat] = useState<BadgeFormat>("png");
   const [height, setHeight] = useState(DEFAULT_HEIGHT);
-  const [animation, setAnimation] = useState(() =>
+  const [animation, setAnimationState] = useState(() =>
     template ? defaultAnimation(template) : "",
   );
   const [appliedSearch, setAppliedSearch] = useState(() =>
@@ -48,7 +54,7 @@ export function useGenerator(template: TemplateMetadata | null): GeneratorApi {
           template: template.id,
           format: "png",
           height: DEFAULT_HEIGHT,
-          values: defaultValues(template),
+          values: values,
           animation,
         })
       : "",
@@ -80,7 +86,18 @@ export function useGenerator(template: TemplateMetadata | null): GeneratorApi {
     },
     setFormat,
     setHeight,
-    setAnimation,
+    setAnimation(nextSlug) {
+      if (!template || nextSlug === animation) return;
+      const currentParameters =
+        template.animations?.find((profile) => profile.slug === animation)
+          ?.parameters ?? [];
+      setValues((current) => {
+        const next = { ...current };
+        for (const parameter of currentParameters) delete next[parameter.name];
+        return { ...next, ...defaultAnimationValues(template, nextSlug) };
+      });
+      setAnimationState(nextSlug);
+    },
     dirty,
     apply() {
       if (dirty) setAppliedSearch(draftSearch);

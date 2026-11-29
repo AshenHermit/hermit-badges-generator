@@ -62,6 +62,15 @@ export function defaultAnimation(meta: TemplateMetadata): string {
   );
 }
 
+export function defaultAnimationValues(
+  meta: TemplateMetadata,
+  slug: string,
+): ParameterValues {
+  const profile = meta.animations?.find((item) => item.slug === slug);
+  if (!profile?.parameters?.length) return {};
+  return defaultValues({ id: meta.id, parameters: profile.parameters });
+}
+
 function clampHeight(height: number): number {
   if (!Number.isFinite(height)) return 60;
   return Math.max(1, Math.min(1000, Math.round(height)));
@@ -105,11 +114,16 @@ export function buildAbsoluteHtmlUrl(search: string): string {
 }
 
 export function buildThumbnailUrl(id: string, meta: TemplateMetadata): string {
+  const animation = defaultAnimation(meta);
   const search = buildGenerateSearch({
     template: id,
     format: "png",
     height: 40,
-    values: defaultValues(meta),
+    values: {
+      ...defaultValues(meta),
+      ...defaultAnimationValues(meta, animation),
+    },
+    animation,
   });
 
   return buildAbsoluteGenerateUrl(search);

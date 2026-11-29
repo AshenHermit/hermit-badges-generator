@@ -21,7 +21,23 @@ const template: TemplateMetadata = {
 
 const animatedTemplate: TemplateMetadata = {
   ...template,
-  animations: [{ slug: "hue", fps: 24, durationMs: 2000 }, { slug: "none" }],
+  animations: [
+    {
+      slug: "hue",
+      fps: 24,
+      durationMs: 2000,
+      parameters: [
+        {
+          name: "hueShift",
+          placeholder: "HUE_SHIFT",
+          type: "integer",
+          required: false,
+          default: "0",
+        },
+      ],
+    },
+    { slug: "none" },
+  ],
 };
 
 describe("useGenerator", () => {
@@ -123,6 +139,22 @@ describe("useGenerator", () => {
     const search = new URLSearchParams(result.current.search);
     expect(search.get("format")).toBe("gif");
     expect(search.get("animation")).toBe("hue");
+  });
+
+  it("resets profile values when the animation changes", () => {
+    const { result } = renderHook(() => useGenerator(animatedTemplate));
+
+    expect(result.current.values).not.toHaveProperty("hueShift");
+
+    act(() => result.current.setAnimation("hue"));
+    expect(result.current.values.hueShift).toBe("0");
+
+    act(() => result.current.setParam("hueShift", "90"));
+    act(() => result.current.setAnimation("none"));
+    expect(result.current.values).not.toHaveProperty("hueShift");
+
+    act(() => result.current.apply());
+    expect(new URLSearchParams(result.current.search).has("hueShift")).toBe(false);
   });
 
   it("has an empty preview when no template is selected", () => {

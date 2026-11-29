@@ -29,7 +29,23 @@ const template: TemplateMetadata = {
 
 const animatedTemplate: TemplateMetadata = {
   ...template,
-  animations: [{ slug: "none" }, { slug: "hue", fps: 24, durationMs: 2000 }],
+  animations: [
+    { slug: "none" },
+    {
+      slug: "hue",
+      fps: 24,
+      durationMs: 2000,
+      parameters: [
+        {
+          name: "hueShift",
+          placeholder: "HUE_SHIFT",
+          type: "integer",
+          required: false,
+          default: "0",
+        },
+      ],
+    },
+  ],
 };
 
 function Harness({ current = template }: { current?: TemplateMetadata }) {
@@ -118,6 +134,32 @@ describe("GeneratorPanel", () => {
 
     fireEvent.click(screen.getByRole("option", { name: "hue" }));
     expect(generator.setAnimation).toHaveBeenCalledWith("hue");
+  });
+
+  test("renders a separated section for the active profile's variables", () => {
+    const setParam = vi.fn();
+    render(
+      <GeneratorPanel
+        template={animatedTemplate}
+        generator={stubGenerator({ animation: "hue", setParam })}
+      />,
+    );
+
+    expect(screen.getByText("Animation: hue")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("hueShift"), {
+      target: { value: "90" },
+    });
+    expect(setParam).toHaveBeenCalledWith("hueShift", "90");
+  });
+
+  test("hides the profile section when the active profile has no parameters", () => {
+    render(
+      <GeneratorPanel
+        template={animatedTemplate}
+        generator={stubGenerator({ animation: "none" })}
+      />,
+    );
+    expect(screen.queryByText(/^Animation:/)).not.toBeInTheDocument();
   });
 
   test("Apply glows after an edit and only then updates the preview URL", () => {

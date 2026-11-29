@@ -16,6 +16,7 @@ export interface AnimationProfile {
   slug: string;
   fps?: number;
   durationMs?: number;
+  parameters?: TemplateParameter[];
 }
 
 export interface TemplateMetadata {
