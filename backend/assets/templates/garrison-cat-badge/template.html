@@ -73,10 +73,24 @@
       window.__jitterArmed = false;
       window.__jitterFailed = false;
       window.__jitterInit = null;
+      window.__liveBadgeReadyResolve = null;
+      window.__liveBadgeReadyReject = null;
+      window.__liveBadgeReadyPromise = new Promise(function (resolve, reject) {
+        window.__liveBadgeReadyResolve = resolve;
+        window.__liveBadgeReadyReject = reject;
+      });
+      window.__liveBadgeReadyPromise.catch(function () {});
       window.setBadgeTime = function (t, slug, sourceDataUrl) {
         if (slug !== 'jitter') {
           if (window.__jitterReady) window.__jitterApply(t, slug);
           return Promise.resolve();
+        }
+        if (window.__badgeLivePreview === true) {
+          return window.__liveBadgeReadyPromise.then(function () {
+            if (typeof window.__liveBadgeRender === "function") {
+              window.__liveBadgeRender(t);
+            }
+          });
         }
         if (sourceDataUrl) window.__jitterSource = sourceDataUrl;
         if (window.__jitterFailed) {
@@ -535,13 +549,22 @@
       };
       if (window.__jitterArmed) window.__jitterInit();
       if (window.__badgeLivePreview === true) {
-        initLiveJitter().catch(function (error) {
-          const shader = document.querySelector("canvas[data-badge-live-shader]");
-          if (shader) shader.remove();
-          const source = window.__liveBadgeSource;
-          if (source) source.style.opacity = "";
-          console.warn("live badge shader unavailable; showing plain DOM", error);
-        });
+        initLiveJitter()
+          .then(function () {
+            if (typeof window.__liveBadgeReadyResolve === "function") {
+              window.__liveBadgeReadyResolve();
+            }
+          })
+          .catch(function (error) {
+            const shader = document.querySelector("canvas[data-badge-live-shader]");
+            if (shader) shader.remove();
+            const source = window.__liveBadgeSource;
+            if (source) source.style.opacity = "";
+            console.warn("live badge shader unavailable; showing plain DOM", error);
+            if (typeof window.__liveBadgeReadyReject === "function") {
+              window.__liveBadgeReadyReject(error);
+            }
+          });
       } else {
         startLivePreview().catch(function (error) {
           console.warn("live badge preview unavailable; showing plain DOM", error);

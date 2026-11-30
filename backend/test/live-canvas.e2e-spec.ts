@@ -140,4 +140,40 @@ describe('live badge source canvas', () => {
     expect(errors).toEqual([]);
     await page.close();
   }, 60000);
+
+  it('resolves setBadgeTime without a source data URL in live mode', async () => {
+    const page = await open();
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.waitForSelector('canvas[data-badge-live-shader]', {
+      timeout: 10000,
+    });
+    await page.evaluate(() =>
+      (window as any).setBadgeTime(0, 'jitter'),
+    );
+    expect(errors).toEqual([]);
+    await page.close();
+  }, 60000);
+
+  it('shades the current DOM when uTime is fixed', async () => {
+    const page = await open();
+    await page.waitForSelector('canvas[data-badge-live-shader]', {
+      timeout: 10000,
+    });
+    const shader = page.locator('canvas[data-badge-live-shader]');
+    await page.evaluate(async () => {
+      await (window as any).setBadgeTime(0, 'jitter');
+    });
+    const before = await shader.screenshot();
+    await page.evaluate(() => {
+      (document.querySelector('.badge-left-part span') as HTMLElement).textContent = 'NEW TEXT';
+    });
+    await page.waitForTimeout(700);
+    await page.evaluate(async () => {
+      await (window as any).setBadgeTime(0, 'jitter');
+    });
+    const after = await shader.screenshot();
+    expect(Buffer.compare(before, after)).not.toBe(0);
+    await page.close();
+  }, 60000);
 });
