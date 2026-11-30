@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger, OnModuleDestroy, Optional } from '@nestjs/common';
 import Redis from 'ioredis';
+import { isCacheDisabled } from '../config/env';
 import { BadgeCache } from './badge-cache';
 
 export const REDIS_CLIENT: symbol = Symbol('REDIS_CLIENT');
@@ -73,8 +74,6 @@ export class RedisCacheService implements BadgeCache, OnModuleDestroy {
   }
 
   private isDisabled(): boolean {
-    return ['1', 'true', 'yes'].includes(
-      (process.env.CACHE_DISABLED ?? '').trim().toLowerCase(),
-    );
+    return isCacheDisabled();
   }
 }

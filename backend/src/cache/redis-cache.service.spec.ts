@@ -4,6 +4,7 @@ import { RedisCacheService } from './redis-cache.service';
 describe('RedisCacheService', () => {
   const originalTtlMs = process.env.CACHE_TTL_MS;
   const originalDisabled = process.env.CACHE_DISABLED;
+  const originalWatch = process.env.WATCH;
 
   let client: { get: jest.Mock; set: jest.Mock; quit: jest.Mock };
   let svc: RedisCacheService;
@@ -12,6 +13,7 @@ describe('RedisCacheService', () => {
   beforeEach(() => {
     process.env.CACHE_TTL_MS = '3600000';
     delete process.env.CACHE_DISABLED;
+    delete process.env.WATCH;
     client = {
       get: jest.fn(),
       set: jest.fn(),
@@ -35,6 +37,11 @@ describe('RedisCacheService', () => {
     } else {
       process.env.CACHE_DISABLED = originalDisabled;
     }
+    if (originalWatch === undefined) {
+      delete process.env.WATCH;
+    } else {
+      process.env.WATCH = originalWatch;
+    }
   });
 
   it('stores base64 with EX seconds and restores byte-identical Buffer', async () => {
@@ -52,6 +59,15 @@ describe('RedisCacheService', () => {
 
   it('does not touch redis when CACHE_DISABLED is true', async () => {
     process.env.CACHE_DISABLED = 'true';
+    await svc.set('k', Buffer.from('x'));
+    expect(await svc.get('k')).toBeUndefined();
+    expect(client.set).not.toHaveBeenCalled();
+    expect(client.get).not.toHaveBeenCalled();
+  });
+
+  it('does not touch redis when WATCH=1 even if CACHE_DISABLED is false', async () => {
+    process.env.WATCH = '1';
+    process.env.CACHE_DISABLED = 'false';
     await svc.set('k', Buffer.from('x'));
     expect(await svc.get('k')).toBeUndefined();
     expect(client.set).not.toHaveBeenCalled();
