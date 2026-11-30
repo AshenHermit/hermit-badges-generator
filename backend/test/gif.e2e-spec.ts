@@ -90,7 +90,7 @@ describe('animated gif generation', () => {
           .digest('hex'),
       );
     }
-    expect(unique.size).toBeGreaterThan(1);
+    expect(unique.size).toBeGreaterThan(24);
   }, 90000);
 
   it('serves a single-frame gif for animation=none on the demo template', async () => {

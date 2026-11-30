@@ -71,11 +71,15 @@
       window.__jitterPending = null;
       window.__jitterWaiters = [];
       window.__jitterArmed = false;
+      window.__jitterFailed = false;
       window.__jitterInit = null;
       window.setBadgeTime = function (t, slug) {
         if (slug !== 'jitter') {
           if (window.__jitterReady) window.__jitterApply(t, slug);
           return Promise.resolve();
+        }
+        if (window.__jitterFailed) {
+          return Promise.reject(new Error("jitter initialization failed"));
         }
         if (!window.__jitterArmed) {
           window.__jitterArmed = true;
@@ -87,8 +91,8 @@
         } else if (!window.__jitterPending) {
           window.__jitterPending = { t: t, slug: slug };
         }
-        return new Promise(function (resolve) {
-          window.__jitterWaiters.push(resolve);
+        return new Promise(function (resolve, reject) {
+          window.__jitterWaiters.push({ resolve: resolve, reject: reject });
         });
       };
     </script>
@@ -204,7 +208,8 @@
         const css = Array.from(document.querySelectorAll("style"))
           .map((style) => style.textContent || "")
           .join("\n")
-          .replace(`"${fontUrl}"`, `"${fontDataUrl}"`);
+          .split(`"${fontUrl}"`)
+          .join(`"${fontDataUrl}"`);
 
         const rect = badge.getBoundingClientRect();
         const width = Math.max(1, Math.round(rect.width));
@@ -233,10 +238,10 @@
         const svgUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 
         const source = new Image();
-        source.src = svgUrl;
         await new Promise((resolve, reject) => {
           source.onload = resolve;
           source.onerror = () => reject(new Error("badge SVG failed to load"));
+          source.src = svgUrl;
         });
 
         const canvas = document.createElement("canvas");
@@ -375,8 +380,8 @@
           window.__jitterApply(pending.t, pending.slug);
           window.__jitterPending = null;
         }
-        window.__jitterWaiters.splice(0).forEach(function (resolve) {
-          resolve();
+        window.__jitterWaiters.splice(0).forEach(function (waiter) {
+          waiter.resolve();
         });
       }
 
@@ -392,8 +397,10 @@
       window.__jitterInit = function () {
         initJitter().catch(function (error) {
           console.error("jitter init failed", error);
-          window.__jitterWaiters.splice(0).forEach(function (resolve) {
-            resolve();
+          window.__jitterPending = null;
+          window.__jitterFailed = true;
+          window.__jitterWaiters.splice(0).forEach(function (waiter) {
+            waiter.reject(new Error("jitter initialization failed"));
           });
         });
       };
