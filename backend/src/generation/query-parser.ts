@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { ImageFormat } from '../rendering/image-transformer';
+import { TemplateDefinition } from '../templates/template-definition';
 import { TemplateManifestService } from '../templates/template-manifest.service';
 import {
   ResolvedValues,
@@ -17,6 +18,8 @@ export interface GenerateParams {
   height: number;
   /** Selected animation slug; '' means the template declares no profiles. */
   animation: string;
+  /** Definition with the selected profile's variables merged in. */
+  definition: TemplateDefinition;
   variables: ResolvedValues;
 }
 
@@ -96,6 +99,7 @@ export function parseGenerateParams(
     format,
     height,
     animation,
+    definition: effectiveDefinition,
     variables: params.resolve(effectiveDefinition, variables),
   };
 }

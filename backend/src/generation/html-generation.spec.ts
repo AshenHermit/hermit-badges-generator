@@ -48,6 +48,31 @@ describe('GenerationService.generateHtml', () => {
     );
   });
 
+  it('substitutes animation variables and drives the animation in the preview', () => {
+    const html = service.generateHtml({
+      template: 'mglaroute-badge',
+      left: 'Hello',
+      right: 'World',
+      animation: 'hue',
+      hueShift: '90',
+    });
+
+    expect(html).not.toContain('{{HUE_SHIFT}}');
+    expect(html).toContain('Number("90")');
+    expect(html).toContain('data-badge-animation="hue"');
+  });
+
+  it('does not drive a preview without an animated profile', () => {
+    const html = service.generateHtml({
+      template: 'mglaroute-badge',
+      left: 'Hello',
+      right: 'World',
+      animation: 'none',
+    });
+
+    expect(html).not.toContain('data-badge-animation=');
+  });
+
   it('does not render, transform, or cache the HTML', () => {
     service.generateHtml(query);
 

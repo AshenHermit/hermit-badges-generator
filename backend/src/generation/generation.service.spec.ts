@@ -230,7 +230,10 @@ describe('GenerationService', () => {
     expect(rendererRegistry.get).not.toHaveBeenCalled();
     expect(transformer.transform).not.toHaveBeenCalled();
     expect(gifRenderer.render).toHaveBeenCalledWith({
-      template: definition,
+      template: {
+        ...definition,
+        variables: [...definition.variables, ...definition.animations![1].variables!],
+      },
       values: { ...expectedValues(), hueShift: '0' },
       profile: {
         slug: 'hue',
@@ -247,7 +250,10 @@ describe('GenerationService', () => {
     await service.generate(queryWith({ animation: 'hue', hueShift: '90' }));
 
     expect(render).toHaveBeenCalledWith({
-      template: definition,
+      template: {
+        ...definition,
+        variables: [...definition.variables, ...definition.animations![1].variables!],
+      },
       values: { ...expectedValues(), hueShift: '90' },
     });
   });

@@ -37,6 +37,26 @@ describe('animated gif generation', () => {
     expect(meta.pages).toBe(48);
   }, 60000);
 
+  it('produces visually distinct frames for the hue animation', async () => {
+    const res = await get(`${BASE}&animation=hue&height=80`).expect(200);
+    const body = res.body as Buffer;
+    const meta = await sharp(body).metadata();
+    const pages = await sharp(body, { animated: true })
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    const perFrame = pages.info.size / (meta.pages ?? 1);
+    const unique = new Set<string>();
+    const { createHash } = await import('node:crypto');
+    for (let i = 0; i < (meta.pages ?? 1); i += 1) {
+      unique.add(
+        createHash('sha256')
+          .update(pages.data.subarray(i * perFrame, (i + 1) * perFrame))
+          .digest('hex'),
+      );
+    }
+    expect(unique.size).toBeGreaterThan(1);
+  }, 60000);
+
   it('rejects an unknown animation slug with 400', async () => {
     await get(`${BASE}&animation=bogus`).expect(400);
   });
