@@ -83,6 +83,10 @@ script reject an empty key before the stack is touched.
 The host never runs `git`, `pnpm`, or a Docker build: it logs into GHCR with
 the workflow token (`--password-stdin`, never logged), pulls the three images,
 and recreates the stack with `docker compose up -d --force-recreate --wait`.
+After a successful `up -d`, the script removes local `sha-*` images for our
+three repos except the three refs currently in `.env`, then prunes dangling
+images to reclaim disk. GHCR retains all `sha-*` tags, so rollback is
+unchanged.
 
 ### Prerequisites
 
