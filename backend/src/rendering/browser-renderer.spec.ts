@@ -178,6 +178,57 @@ describe('BrowserRenderer.renderFrames', () => {
     expect(result).toEqual([PNG, PNG]);
   });
 
+  it('awaits the setBadgeTime hook result before each screenshot', async () => {
+    let resolveHook!: () => void;
+    const hookPromise = new Promise<void>((resolve) => {
+      resolveHook = resolve;
+    });
+    let hookResolved = false;
+    void hookPromise.then(() => {
+      hookResolved = true;
+    });
+    (globalThis as unknown as { window: unknown }).window = {
+      setBadgeTime: () => hookPromise,
+    };
+    const goto = jest.fn().mockResolvedValue(undefined);
+    const evaluate = jest.fn().mockImplementation(async (fn: unknown) => {
+      const source = String(fn);
+      if (source.includes('fonts.check')) return true;
+      if (source.includes('typeof')) return true;
+      if (source.includes('setBadgeTime')) {
+        return (fn as (arg: unknown) => unknown)({ t: 0, slug: 'hue' });
+      }
+      return undefined;
+    });
+    const screenshot = jest.fn().mockImplementation(async () => {
+      if (!hookResolved) throw new Error('screenshot before hook resolved');
+      return PNG;
+    });
+    const locator = jest.fn().mockReturnValue({ screenshot });
+    const close = jest.fn().mockResolvedValue(undefined);
+    const page = { goto, evaluate, locator, close } as unknown as PageLike;
+    const injected = {
+      newPage: jest.fn().mockResolvedValue(page),
+      close: jest.fn().mockResolvedValue(undefined),
+    } as unknown as BrowserLike;
+    const templates = { prepare: jest.fn().mockReturnValue(TEMP_HTML) } as unknown as TemplateService;
+    const renderer = new BrowserRenderer(templates, injected);
+
+    const promise = renderer.renderFrames({
+      template: definition,
+      values,
+      frames: [{ time: 0, slug: 'hue' }],
+    });
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(hookCalls(evaluate)).toHaveLength(1);
+    expect(screenshot).not.toHaveBeenCalled();
+
+    resolveHook();
+    await expect(promise).resolves.toEqual([PNG]);
+    expect(screenshot).toHaveBeenCalledTimes(1);
+    delete (globalThis as unknown as { window?: unknown }).window;
+  });
+
   it('rejects with BadRequestException when the template has no setBadgeTime hook', async () => {
     const { page, screenshot, close } = fakeFramePage(false);
     const injected = {

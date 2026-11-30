@@ -363,20 +363,11 @@ describe('manifest animations', () => {
     ]);
   });
 
-  it('exposes the jitter profile with its typed variables', () => {
+  it('exposes the jitter profile without shader variables', () => {
     const definition = manifests.get('garrison-cat-badge');
     expect(definition.animations).toEqual([
       { slug: 'none' },
-      expect.objectContaining({
-        slug: 'jitter',
-        fps: 24,
-        durationMs: 2000,
-        variables: expect.arrayContaining([
-          expect.objectContaining({ name: 'paintStrength', type: 'string' }),
-          expect.objectContaining({ name: 'jitterFrames', type: 'integer' }),
-          expect.objectContaining({ name: 'disable', type: 'select' }),
-        ]),
-      }),
+      { slug: 'jitter', fps: 24, durationMs: 2000 },
     ]);
     expect(defaultAnimationSlug(definition.animations)).toBe('none');
   });

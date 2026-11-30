@@ -117,9 +117,9 @@ export class BrowserRenderer implements Renderer, OnModuleDestroy {
         if (slug !== undefined) {
           await page.evaluate(
             ({ t, slug: profile }: { t: number; slug: string }) => {
-              (
+              return (
                 window as unknown as {
-                  setBadgeTime(t: number, slug: string): void;
+                  setBadgeTime(t: number, slug: string): void | Promise<void>;
                 }
               ).setBadgeTime(t, profile);
             },
