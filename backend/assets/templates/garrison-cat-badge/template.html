@@ -74,12 +74,19 @@
       window.__jitterFailed = false;
       window.__jitterInit = null;
       window.__liveBadgeReadyResolve = null;
-      window.__liveBadgeReadyReject = null;
-      window.__liveBadgeReadyPromise = new Promise(function (resolve, reject) {
+      window.__liveBadgeReadySettled = false;
+      window.__liveBadgeModuleStarted = false;
+      window.__liveBadgeReadyPromise = new Promise(function (resolve) {
         window.__liveBadgeReadyResolve = resolve;
-        window.__liveBadgeReadyReject = reject;
       });
-      window.__liveBadgeReadyPromise.catch(function () {});
+      window.__settleLiveBadgeReady = function () {
+        if (window.__liveBadgeReadySettled) return;
+        window.__liveBadgeReadySettled = true;
+        window.__liveBadgeReadyResolve();
+      };
+      setTimeout(function () {
+        if (!window.__liveBadgeModuleStarted) window.__settleLiveBadgeReady();
+      }, 3000);
       window.setBadgeTime = function (t, slug, sourceDataUrl) {
         if (slug !== 'jitter') {
           if (window.__jitterReady) window.__jitterApply(t, slug);
@@ -115,6 +122,7 @@
     <span class="font-probe">x</span>
     <script type="module">
       import { Jimp } from "https://esm.sh/jimp@1.6.0";
+      window.__liveBadgeModuleStarted = true;
       const DEFAULT_COLOR = "#7EC17E";
 
       const TEXTURES_DIVISION = 4;
@@ -211,6 +219,15 @@
       ears.src = ears_data;
 
       let livePreviewPromise;
+      let disposeLiveSource = function () {};
+      let liveSourceUpdated = null;
+      let livePreviewWarned = false;
+      function warnLivePreview(error) {
+        if (livePreviewWarned) return;
+        livePreviewWarned = true;
+        console.warn("live badge preview unavailable; showing plain DOM", error);
+      }
+
       async function startLivePreview() {
         if (livePreviewPromise) return livePreviewPromise;
         livePreviewPromise = startLivePreviewOnce();
@@ -218,9 +235,6 @@
       }
 
       async function startLivePreviewOnce() {
-        const unavailable = function (error) {
-          console.warn("live badge preview unavailable; showing plain DOM", error);
-        };
         if (
           window.__badgeLivePreview !== true ||
           typeof CanvasRenderingContext2D.prototype.drawElementImage !== 'function'
@@ -250,15 +264,43 @@
         canvas.height = Math.ceil(rect.height * dpr);
         const ctx = canvas.getContext("2d");
         if (!ctx) {
-          unavailable();
+          warnLivePreview(new Error("2D canvas context is unavailable"));
           return;
         }
+
+        let resizeObserver = null;
+        let refreshTimer = null;
+        let resolveFirstPaint = null;
+        let rejectFirstPaint = null;
+        const firstPaint = new Promise(function (resolve, reject) {
+          resolveFirstPaint = resolve;
+          rejectFirstPaint = reject;
+        });
+
+        disposeLiveSource = function () {
+          if (refreshTimer !== null) {
+            clearInterval(refreshTimer);
+            refreshTimer = null;
+          }
+          if (resizeObserver) {
+            resizeObserver.disconnect();
+            resizeObserver = null;
+          }
+          canvas.onpaint = null;
+          if (badge.parentNode === canvas && canvas.parentNode) {
+            canvas.parentNode.insertBefore(badge, canvas);
+          }
+          canvas.remove();
+          badge.removeAttribute("drawable");
+          if (window.__liveBadgeSource === canvas) {
+            delete window.__liveBadgeSource;
+          }
+        };
 
         badge.parentNode.insertBefore(canvas, badge);
         canvas.appendChild(badge);
         badge.setAttribute("drawable", "");
 
-        let warned = false;
         canvas.onpaint = () => {
           try {
             ctx.reset();
@@ -270,13 +312,23 @@
               badge.offsetWidth,
               badge.offsetHeight,
             );
-            warned = false;
-          } catch (error) {
-            if (!warned) {
-              unavailable(error);
-              warned = true;
+            if (resolveFirstPaint) {
+              const resolve = resolveFirstPaint;
+              resolveFirstPaint = null;
+              rejectFirstPaint = null;
+              resolve();
             }
-            requestAnimationFrame(() => canvas.requestPaint());
+            if (typeof liveSourceUpdated === "function") liveSourceUpdated();
+          } catch (error) {
+            if (rejectFirstPaint) {
+              const reject = rejectFirstPaint;
+              resolveFirstPaint = null;
+              rejectFirstPaint = null;
+              reject(error);
+              return;
+            }
+            warnLivePreview(error);
+            disposeLiveSource();
           }
         };
 
@@ -299,11 +351,13 @@
           }
           canvas.requestPaint();
         };
-        new ResizeObserver(resize).observe(badge);
+        resizeObserver = new ResizeObserver(resize);
+        resizeObserver.observe(badge);
 
         window.__liveBadgeSource = canvas;
         canvas.requestPaint();
-        setInterval(() => canvas.requestPaint(), 500);
+        await firstPaint;
+        refreshTimer = setInterval(() => canvas.requestPaint(), 500);
       }
 
       async function createJitterApp(width, height) {
@@ -508,19 +562,19 @@
             texture.source.update();
           }
         };
+        let lastTime = 0;
         const render = function (t) {
+          lastTime = t;
           uniforms.uTime = t / 1000;
-          updateTexture();
           app.render();
         };
         window.__liveBadgeRender = render;
-        source.style.opacity = "0";
-
-        const animate = function (now) {
-          render(now);
-          requestAnimationFrame(animate);
+        liveSourceUpdated = function () {
+          updateTexture();
+          render(lastTime);
         };
-        requestAnimationFrame(animate);
+        source.style.opacity = "0";
+        render(0);
 
         new ResizeObserver(function (entries) {
           const entry = entries[0];
@@ -532,6 +586,7 @@
           sprite.height = nextHeight;
           app.canvas.style.width = `${entry.contentRect.width}px`;
           app.canvas.style.height = `${entry.contentRect.height}px`;
+          render(lastTime);
         }).observe(source);
 
         window.__jitterReady = true;
@@ -551,24 +606,18 @@
       if (window.__badgeLivePreview === true) {
         initLiveJitter()
           .then(function () {
-            if (typeof window.__liveBadgeReadyResolve === "function") {
-              window.__liveBadgeReadyResolve();
-            }
+            window.__settleLiveBadgeReady();
           })
           .catch(function (error) {
             const shader = document.querySelector("canvas[data-badge-live-shader]");
             if (shader) shader.remove();
-            const source = window.__liveBadgeSource;
-            if (source) source.style.opacity = "";
-            console.warn("live badge shader unavailable; showing plain DOM", error);
-            if (typeof window.__liveBadgeReadyReject === "function") {
-              window.__liveBadgeReadyReject(error);
-            }
+            liveSourceUpdated = null;
+            disposeLiveSource();
+            warnLivePreview(error);
+            window.__settleLiveBadgeReady();
           });
       } else {
-        startLivePreview().catch(function (error) {
-          console.warn("live badge preview unavailable; showing plain DOM", error);
-        });
+        startLivePreview().catch(warnLivePreview);
       }
     </script>
     <div class="github-badge">

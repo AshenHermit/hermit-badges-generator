@@ -52,10 +52,14 @@ describe('live badge source canvas', () => {
     }
   });
 
-  async function open(mutate?: (html: string) => string): Promise<Page> {
+  async function open(
+    mutate?: (html: string) => string,
+    initScript?: string,
+  ): Promise<Page> {
     const tempPath = prepareTemplate(mutate);
     tempPaths.push(tempPath);
     const page = await browser.newPage();
+    if (initScript) await page.addInitScript(initScript);
     await page.goto(pathToFileURL(tempPath).href);
     await page.evaluate(() => document.fonts.ready);
     return page;
@@ -176,4 +180,81 @@ describe('live badge source canvas', () => {
     expect(Buffer.compare(before, after)).not.toBe(0);
     await page.close();
   }, 60000);
+
+  it('settles setBadgeTime without unhandled rejections when drawElementImage is unavailable', async () => {
+    const page = await open(
+      (html) =>
+        html.replace(
+          '<script type="module">',
+          '<script>delete CanvasRenderingContext2D.prototype.drawElementImage;</script><script type="module">',
+        ),
+      `window.__unhandledRejections = []; window.addEventListener('unhandledrejection', function (event) { window.__unhandledRejections.push(String(event.reason)); });`,
+    );
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.waitForTimeout(1000);
+    await page.evaluate(() => {
+      void (window as any).setBadgeTime(0, 'jitter');
+    });
+    await page.waitForTimeout(500);
+    const unhandled = await page.evaluate(
+      () => (window as any).__unhandledRejections,
+    );
+    expect(unhandled).toEqual([]);
+    expect(errors).toEqual([]);
+    expect(await page.locator('canvas[data-badge-live-source]').count()).toBe(0);
+    expect(await page.locator('canvas[data-badge-live-shader]').count()).toBe(0);
+    expect(await page.locator('.github-badge').isVisible()).toBe(true);
+    await page.close();
+  }, 60000);
+
+  it('keeps the shader clock pinned between explicit setBadgeTime calls', async () => {
+    const page = await open();
+    await page.waitForSelector('canvas[data-badge-live-shader]', {
+      timeout: 10000,
+    });
+    const shader = page.locator('canvas[data-badge-live-shader]');
+    await page.evaluate(async () => {
+      await (window as any).setBadgeTime(0, 'jitter');
+    });
+    const first = await shader.screenshot();
+    await page.waitForTimeout(800);
+    const second = await shader.screenshot();
+    expect(Buffer.compare(first, second)).toBe(0);
+    await page.close();
+  }, 60000);
+
+  it('falls back to plain DOM when the live DOM draw fails', async () => {
+    const page = await open((html) =>
+      html.replace(
+        '<script type="module">',
+        '<script>CanvasRenderingContext2D.prototype.drawElementImage = function () { throw new Error("draw failed"); };</script><script type="module">',
+      ),
+    );
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.waitForTimeout(1200);
+    expect(await page.locator('canvas[data-badge-live-source]').count()).toBe(0);
+    expect(await page.locator('canvas[data-badge-live-shader]').count()).toBe(0);
+    expect(await page.locator('.github-badge').isVisible()).toBe(true);
+    expect(errors).toEqual([]);
+    await page.close();
+  }, 60000);
+
+  it('settles setBadgeTime when the preview module never starts', async () => {
+    const page = await open((html) =>
+      html.replace(/<script type="module">[\s\S]*?<\/script>/, ''),
+    );
+    const result = await page.evaluate(async () => {
+      const promise = (window as any)
+        .setBadgeTime(0, 'jitter')
+        .then(() => 'settled');
+      return await Promise.race([
+        promise,
+        new Promise((resolve) => setTimeout(() => resolve('timeout'), 4500)),
+      ]);
+    });
+    expect(result).toBe('settled');
+    await page.close();
+  }, 10000);
 });
