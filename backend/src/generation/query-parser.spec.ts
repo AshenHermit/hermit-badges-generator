@@ -64,6 +64,15 @@ describe('parseGenerateParams', () => {
     expect(parse({ ...badge, animation: 'none' }).animation).toBe('none');
   });
 
+  it('ignores the reserved cache-buster parameter', () => {
+    expect(parse({ ...badge, _: '1' }).variables).toEqual(
+      params.resolve(manifests.get('mglaroute-badge'), {
+        left: 'Hello',
+        right: 'World',
+      }),
+    );
+  });
+
   it('defaults to the first profile and rejects none when none is not declared', () => {
     const definition = {
       ...manifests.get('mglaroute-badge'),

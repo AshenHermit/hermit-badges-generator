@@ -88,7 +88,8 @@ export function parseGenerateParams(
       key !== 'template' &&
       key !== 'format' &&
       key !== 'height' &&
-      key !== 'animation'
+      key !== 'animation' &&
+      key !== '_'
     ) {
       variables[key] = value;
     }
