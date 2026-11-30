@@ -196,6 +196,95 @@
       const ears = document.querySelector(".ears");
       ears.src = ears_data;
 
+      async function startLivePreview() {
+        const unavailable = function (error) {
+          console.warn("live badge preview unavailable; showing plain DOM", error);
+        };
+        if (
+          window.__badgeLivePreview !== true ||
+          typeof CanvasRenderingContext2D.prototype.drawElementImage !== 'function'
+        ) {
+          return;
+        }
+        const badge = document.querySelector(".github-badge");
+        if (!badge) return;
+
+        await document.fonts.ready;
+        if (ears.naturalWidth === 0 && typeof ears.decode === "function") {
+          await ears.decode();
+        }
+
+        const rect = badge.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+        const dpr = window.devicePixelRatio || 1;
+
+        const canvas = document.createElement("canvas");
+        canvas.setAttribute("content", "drawable");
+        canvas.setAttribute("layoutsubtree", "");
+        canvas.setAttribute("data-badge-live-source", "");
+        canvas.style.display = "block";
+        canvas.style.width = `${rect.width}px`;
+        canvas.style.height = `${rect.height}px`;
+        canvas.width = Math.ceil(rect.width * dpr);
+        canvas.height = Math.ceil(rect.height * dpr);
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          unavailable();
+          return;
+        }
+
+        badge.parentNode.insertBefore(canvas, badge);
+        canvas.appendChild(badge);
+        badge.setAttribute("drawable", "");
+
+        let warned = false;
+        canvas.onpaint = () => {
+          try {
+            ctx.reset();
+            ctx.scale(dpr, dpr);
+            ctx.drawElementImage(
+              badge,
+              0,
+              0,
+              badge.offsetWidth,
+              badge.offsetHeight,
+            );
+            warned = false;
+          } catch (error) {
+            if (!warned) {
+              unavailable(error);
+              warned = true;
+            }
+            requestAnimationFrame(() => canvas.requestPaint());
+          }
+        };
+
+        const resize = (entries) => {
+          const entry = entries[0];
+          if (!entry) return;
+          const ratio = window.devicePixelRatio || 1;
+          const box = entry.devicePixelContentBoxSize?.[0];
+          const width = box
+            ? Math.ceil(box.inlineSize)
+            : Math.ceil(entry.contentRect.width * ratio);
+          const height = box
+            ? Math.ceil(box.blockSize)
+            : Math.ceil(entry.contentRect.height * ratio);
+          canvas.style.width = `${entry.contentRect.width}px`;
+          canvas.style.height = `${entry.contentRect.height}px`;
+          if (canvas.width !== width || canvas.height !== height) {
+            canvas.width = width;
+            canvas.height = height;
+          }
+          canvas.requestPaint();
+        };
+        new ResizeObserver(resize).observe(badge);
+
+        window.__liveBadgeSource = canvas;
+        canvas.requestPaint();
+        setInterval(() => canvas.requestPaint(), 500);
+      }
+
       // The badge is rasterized from its own DOM only when the animated profile
       // is requested. Static renders keep the original element and byte output.
       async function initJitter() {
@@ -364,6 +453,9 @@
         });
       };
       if (window.__jitterArmed) window.__jitterInit();
+      startLivePreview().catch(function (error) {
+        console.warn("live badge preview unavailable; showing plain DOM", error);
+      });
     </script>
     <div class="github-badge">
       <img class="ears ears-pos-{{EARS_POSITION}}" src="" />

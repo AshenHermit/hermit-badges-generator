@@ -1,0 +1,119 @@
+import 'reflect-metadata';
+import { randomUUID } from 'node:crypto';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { chromium, type Browser, type Page } from 'playwright-core';
+
+const TEMPLATE_DIR = path.resolve(
+  __dirname,
+  '../assets/templates/garrison-cat-badge',
+);
+const SOURCE_TEMPLATE = path.join(TEMPLATE_DIR, 'template.html');
+
+function prepareTemplate(mutate?: (html: string) => string): string {
+  let html = fs.readFileSync(SOURCE_TEMPLATE, 'utf8');
+  html = html
+    .replace(/\{\{LEFT\}\}/g, 'LEFT')
+    .replace(/\{\{RIGHT\}\}/g, 'RIGHT')
+    .replace(/\{\{COLOR\}\}/g, '#7EC17E')
+    .replace(/\{\{TEXT_COLOR\}\}/g, '#e8e6df')
+    .replace(/\{\{EARS_POSITION\}\}/g, 'left');
+  html = html.replace(
+    '<script type="module">',
+    '<script>window.__badgeLivePreview = true;</script><script type="module">',
+  );
+  if (mutate) html = mutate(html);
+  const tempPath = path.join(TEMPLATE_DIR, `live-canvas-test-${randomUUID()}.html`);
+  fs.writeFileSync(tempPath, html, 'utf8');
+  return tempPath;
+}
+
+describe('live badge source canvas', () => {
+  let browser: Browser;
+  const tempPaths: string[] = [];
+
+  beforeAll(async () => {
+    browser = await chromium.launch({
+      executablePath: chromium.executablePath(),
+      args: ['--allow-file-access-from-files'],
+      headless: true,
+    });
+  });
+
+  afterAll(async () => {
+    await browser.close();
+    for (const tempPath of tempPaths) {
+      try {
+        fs.unlinkSync(tempPath);
+      } catch {
+        // Best effort cleanup.
+      }
+    }
+  });
+
+  async function open(mutate?: (html: string) => string): Promise<Page> {
+    const tempPath = prepareTemplate(mutate);
+    tempPaths.push(tempPath);
+    const page = await browser.newPage();
+    await page.goto(pathToFileURL(tempPath).href);
+    await page.evaluate(() => document.fonts.ready);
+    return page;
+  }
+
+  it('draws the live badge DOM into a drawable canvas', async () => {
+    const page = await open();
+    await page.waitForSelector('canvas[data-badge-live-source]', {
+      timeout: 10000,
+    });
+    const result = await page.evaluate(() => {
+      const canvas = document.querySelector(
+        'canvas[data-badge-live-source]',
+      ) as HTMLCanvasElement;
+      const badge = document.querySelector('.github-badge') as HTMLElement;
+      const data = canvas.toDataURL('image/png');
+      return {
+        hasDrawable: canvas.hasAttribute('content'),
+        badgeMarked: badge.hasAttribute('drawable'),
+        blank: data.length < 5000,
+      };
+    });
+    expect(result.hasDrawable).toBe(true);
+    expect(result.badgeMarked).toBe(true);
+    expect(result.blank).toBe(false);
+    await page.close();
+  }, 60000);
+
+  it('reflects a DOM edit in the next periodic repaint', async () => {
+    const page = await open();
+    await page.waitForSelector('canvas[data-badge-live-source]', {
+      timeout: 10000,
+    });
+    const before = await page.evaluate(() =>
+      (document.querySelector('canvas[data-badge-live-source]') as HTMLCanvasElement).toDataURL(),
+    );
+    await page.evaluate(() => {
+      (document.querySelector('.badge-left-part span') as HTMLElement).textContent =
+        'EDITED IN DEVTOOLS';
+    });
+    await page.waitForTimeout(700);
+    const after = await page.evaluate(() =>
+      (document.querySelector('canvas[data-badge-live-source]') as HTMLCanvasElement).toDataURL(),
+    );
+    expect(after).not.toBe(before);
+    await page.close();
+  }, 60000);
+
+  it('falls back to plain DOM when drawElementImage is unavailable', async () => {
+    const page = await open((html) =>
+      html.replace(
+        '<script type="module">',
+        '<script>delete CanvasRenderingContext2D.prototype.drawElementImage;</script><script type="module">',
+      ),
+    );
+    await page.waitForTimeout(800);
+    expect(await page.locator('canvas[data-badge-live-source]').count()).toBe(0);
+    expect(await page.locator('.github-badge').isVisible()).toBe(true);
+    await page.close();
+  }, 60000);
+});
