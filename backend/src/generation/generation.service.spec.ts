@@ -13,6 +13,7 @@ describe('GenerationService', () => {
   const TEMP_HTML = 'C:\\badges\\template-generation.html';
   const originalFreshTemplate = process.env.FRESH_TEMPLATE;
   const originalFreshManifest = process.env.FRESH_MANIFEST;
+  const originalWatch = process.env.WATCH;
 
   let badgeCache: { get: jest.Mock; set: jest.Mock };
   let rendererRegistry: { get: jest.Mock };
@@ -71,6 +72,7 @@ describe('GenerationService', () => {
   beforeEach(() => {
     delete process.env.FRESH_TEMPLATE;
     delete process.env.FRESH_MANIFEST;
+    delete process.env.WATCH;
     badgeCache = {
       get: jest.fn().mockResolvedValue(undefined),
       set: jest.fn().mockResolvedValue(undefined),
@@ -94,6 +96,8 @@ describe('GenerationService', () => {
     else process.env.FRESH_TEMPLATE = originalFreshTemplate;
     if (originalFreshManifest === undefined) delete process.env.FRESH_MANIFEST;
     else process.env.FRESH_MANIFEST = originalFreshManifest;
+    if (originalWatch === undefined) delete process.env.WATCH;
+    else process.env.WATCH = originalWatch;
   });
 
   it('renders, transforms and caches on a cache miss', async () => {
@@ -210,6 +214,19 @@ describe('GenerationService', () => {
       definition,
       expectedValues({ right: 'There' }),
     );
+  });
+
+  it('bypasses the response cache when WATCH=1 even if FRESH_TEMPLATE is false', async () => {
+    process.env.WATCH = '1';
+    process.env.FRESH_TEMPLATE = 'false';
+    badgeCache.get.mockResolvedValue(PNG);
+    const freshService = makeService();
+
+    await freshService.generate(queryWith());
+
+    expect(badgeCache.get).not.toHaveBeenCalled();
+    expect(badgeCache.set).not.toHaveBeenCalled();
+    expect(prepare).toHaveBeenCalledTimes(1);
   });
 
   it('renders a gif through GifRenderer and includes animation in the cache key', async () => {

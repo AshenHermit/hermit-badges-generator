@@ -1,10 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { BADGE_CACHE, BadgeCache } from '../cache/badge-cache';
 import { CacheKeyFactory } from '../cache/cache-key.factory';
+import { isFreshTemplate } from '../config/env';
 import { GifRenderer } from '../rendering/gif-renderer';
 import { ImageFormat, ImageTransformer } from '../rendering/image-transformer';
 import { RendererRegistry } from '../rendering/renderer.registry';
-import { isFreshTemplate, TemplateService } from '../rendering/template.service';
+import { TemplateService } from '../rendering/template.service';
 import { NO_ANIMATION } from '../templates/template-definition';
 import { TemplateManifestService } from '../templates/template-manifest.service';
 import { TemplateParamsService } from '../templates/template-params.service';

@@ -2,18 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { isFreshTemplate } from '../config/env';
 import {
   TemplateDefinition,
 } from '../templates/template-definition';
 import { ResolvedValues } from '../templates/template-params.service';
 
-const FRESH_VALUES = ['1', 'true', 'yes'];
-
-/** Startup-read: FRESH_TEMPLATE wins when set; FRESH_MANIFEST is the alias when it is empty or unset. */
-export function isFreshTemplate(): boolean {
-  const raw = process.env.FRESH_TEMPLATE || process.env.FRESH_MANIFEST || '';
-  return FRESH_VALUES.includes(raw.trim().toLowerCase());
-}
+export { isFreshTemplate } from '../config/env';
 
 function escapeHtml(value: string): string {
   return value

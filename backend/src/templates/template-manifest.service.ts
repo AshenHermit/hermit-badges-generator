@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { isFreshTemplate } from '../rendering/template.service';
+import { isFreshTemplate } from '../config/env';
 import {
   ANIMATION_SLUG_PATTERN,
   AnimationProfile,

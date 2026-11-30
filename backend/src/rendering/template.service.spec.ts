@@ -11,10 +11,12 @@ describe('TemplateService', () => {
   const originalTemplate = fs.readFileSync(definition.file, 'utf8');
   const originalFreshTemplate = process.env.FRESH_TEMPLATE;
   const originalFreshManifest = process.env.FRESH_MANIFEST;
+  const originalWatch = process.env.WATCH;
 
   function clearFreshFlags(): void {
     delete process.env.FRESH_TEMPLATE;
     delete process.env.FRESH_MANIFEST;
+    delete process.env.WATCH;
   }
 
   function restoreFreshFlags(): void {
@@ -22,6 +24,8 @@ describe('TemplateService', () => {
     else process.env.FRESH_TEMPLATE = originalFreshTemplate;
     if (originalFreshManifest === undefined) delete process.env.FRESH_MANIFEST;
     else process.env.FRESH_MANIFEST = originalFreshManifest;
+    if (originalWatch === undefined) delete process.env.WATCH;
+    else process.env.WATCH = originalWatch;
   }
 
   function values(overrides: Record<string, string> = {}) {
@@ -104,6 +108,25 @@ describe('TemplateService', () => {
     try {
       expect(fs.readFileSync(first, 'utf8')).toContain('<!-- first marker -->');
       expect(fs.readFileSync(second, 'utf8')).toContain('<!-- second marker -->');
+    } finally {
+      fs.unlinkSync(first);
+      fs.unlinkSync(second);
+    }
+  });
+
+  it('re-reads the template on every prepare when WATCH=1 even if fresh flags are false', () => {
+    clearFreshFlags();
+    process.env.WATCH = '1';
+    process.env.FRESH_TEMPLATE = 'false';
+    const service = new TemplateService();
+
+    fs.writeFileSync(definition.file, `${originalTemplate}\n<!-- watch first -->`, 'utf8');
+    const first = service.prepare(definition, values());
+    fs.writeFileSync(definition.file, `${originalTemplate}\n<!-- watch second -->`, 'utf8');
+    const second = service.prepare(definition, values());
+    try {
+      expect(fs.readFileSync(first, 'utf8')).toContain('<!-- watch first -->');
+      expect(fs.readFileSync(second, 'utf8')).toContain('<!-- watch second -->');
     } finally {
       fs.unlinkSync(first);
       fs.unlinkSync(second);
