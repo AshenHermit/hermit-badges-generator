@@ -76,9 +76,11 @@ npm run start
 
 The server listens on port `3000` by default. Override it with the `PORT` environment variable.
 
-Set `CACHE_DISABLED=true` to disable caching: no result is stored and every request is rendered again. Accepted values are `1`, `true`, and `yes` (case-insensitive). The variable is read at startup, so restart the app after changing it.
+Set `WATCH=true` for badge-template development: it disables the image cache entirely (no reads, no writes) and re-reads the template and its manifest on every generation, so edits take effect on the next request without clearing the cache or changing any parameter. It replaces setting both `CACHE_DISABLED=true` and `FRESH_TEMPLATE=true`. Accepted values are `1`, `true`, and `yes` (case-insensitive). The variable is read at startup, so restart the app after changing it.
 
-Set `FRESH_TEMPLATE=true` to re-read the template and its manifest on every generation and bypass cached images, so edits take effect without restarting or clearing the cache. `FRESH_MANIFEST` remains accepted as an alias. Accepted values are `1`, `true`, and `yes` (case-insensitive). The variable is read at startup, so restart the app after changing it.
+The two flags still work individually: `CACHE_DISABLED=true` disables caching (no result is stored and every request is rendered again), while `FRESH_TEMPLATE=true` re-reads the template and its manifest and bypasses cached images. `FRESH_MANIFEST` remains accepted as a deprecated alias of `FRESH_TEMPLATE`. Both accept `1`, `true`, and `yes` (case-insensitive) and are read at startup.
+
+On the frontend, set `NEXT_PUBLIC_WATCH=true` at build time so the Apply button always re-requests the badge even when parameters have not changed.
 
 ## Generate a badge
 
@@ -135,7 +137,7 @@ npm test -- --runInBand
 npm run test:e2e
 ```
 
-Run e2e with `CACHE_DISABLED=false` and `FRESH_MANIFEST=false` in the environment so the cache-separation assertions are exercised. GIF e2e tests invoke ffmpeg; set `FFMPEG_PATH` if the binary is not on `PATH`.
+Run e2e with `WATCH=false`, `CACHE_DISABLED=false`, and `FRESH_MANIFEST=false` in the environment so the cache-separation assertions are exercised. GIF e2e tests invoke ffmpeg; set `FFMPEG_PATH` if the binary is not on `PATH`.
 
 Use `--runInBand` for the full unit suite: `template.service.spec.ts` temporarily rewrites `template.html` and restores the original bytes in `finally`.
 

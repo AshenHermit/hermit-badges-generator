@@ -140,7 +140,7 @@ Templates may declare animation profiles in their `manifest.json`:
 - GIF encoding shells out to `ffmpeg` (`process.env.FFMPEG_PATH || 'ffmpeg'`) with a two-pass `palettegen`/`paletteuse` pipeline, so ffmpeg must be installed for GIF output (see [Configuration](#configuration)).
 
 > [!IMPORTANT]
-> Cached results skip rendering entirely. Set `CACHE_DISABLED=true` to disable reads and writes, or `FRESH_TEMPLATE=true` to re-read the template and manifest on every generation and bypass cached images (`FRESH_MANIFEST` is an alias). Both flags are read at startup and accept `1`, `true`, or `yes` (case-insensitive).
+> Cached results skip rendering entirely. Set `WATCH=true` for badge-template development: it bypasses all caches and re-reads the template and manifest on every generation, replacing the need to set both `CACHE_DISABLED=true` and `FRESH_TEMPLATE=true`. Those flags still work individually (`FRESH_MANIFEST` is a deprecated alias of `FRESH_TEMPLATE`). All flags are read at startup and accept `1`, `true`, or `yes` (case-insensitive). In the frontend, set `NEXT_PUBLIC_WATCH=true` at build time so the Apply button always refreshes the badge even when no parameters changed.
 
 | Endpoint                | Purpose                               |
 | ----------------------- | ------------------------------------- |
@@ -163,6 +163,7 @@ Local development defaults live in [`backend/.env.example`](backend/.env.example
 | `CACHE_DRIVER`      | `memory`    | `memory` or `redis`                                     |
 | `CACHE_TTL_MS`      | `3600000`   | Entry TTL; Redis TTL is `ceil(ms / 1000)` seconds       |
 | `CACHE_MAX_ENTRIES` | `1000`      | Memory driver only                                      |
+| `WATCH`             | `false`     | Dev switch: implies both bypass flags below             |
 | `CACHE_DISABLED`    | `false`     | No cache reads/writes when truthy (`1`, `true`, `yes`)  |
 | `FRESH_TEMPLATE`    | `false`     | Re-read template and manifest, bypass cache when truthy |
 | `FRESH_MANIFEST`    | —           | Alias of `FRESH_TEMPLATE`                               |
@@ -173,6 +174,14 @@ Local development defaults live in [`backend/.env.example`](backend/.env.example
 | `FFMPEG_PATH`       | `ffmpeg`    | ffmpeg binary used for GIF encoding (resolved on `PATH`)|
 
 GIF output requires ffmpeg. It is installed in the `backend-prod` image and in CI; locally, install it and put it on `PATH`, or set `FFMPEG_PATH` to the binary. PNG/WebP output does not need ffmpeg.
+
+### Frontend
+
+| Variable             | Default     | Purpose                                                        |
+| -------------------- | ----------- | -------------------------------------------------------------- |
+| `NEXT_PUBLIC_WATCH`  | `false`     | Make Apply refresh the badge even when no parameter changed    |
+
+`NEXT_PUBLIC_WATCH` is inlined at build time; restart/rebuild the frontend after changing it. Pair it with backend `WATCH=true` for a "edit template → click Apply → see result" loop.
 
 ### Production stack
 
@@ -213,7 +222,7 @@ pnpm backend:test:e2e
 ```
 
 > [!NOTE]
-> Run the unit suite serially (`cd backend && npm test -- --runInBand`): `template.service.spec.ts` temporarily rewrites `template.html` and restores the original bytes in `finally`. Run e2e with `CACHE_DISABLED=false` and `FRESH_MANIFEST=false` so cache-separation assertions are exercised. GIF e2e tests invoke ffmpeg; set `FFMPEG_PATH` if the binary is not on `PATH`.
+> Run the unit suite serially (`cd backend && npm test -- --runInBand`): `template.service.spec.ts` temporarily rewrites `template.html` and restores the original bytes in `finally`. Run e2e with `WATCH=false`, `CACHE_DISABLED=false`, and `FRESH_MANIFEST=false` so cache-separation assertions are exercised. GIF e2e tests invoke ffmpeg; set `FFMPEG_PATH` if the binary is not on `PATH`.
 
 `src/generation/golden.spec.ts` compares rendered bytes against a checked-in PNG. Regenerate it only with the toolchain recorded in [`backend/test/golden/README.md`](backend/test/golden/README.md); OS, Node, Playwright, or Chromium changes can alter PNG bytes.
 
