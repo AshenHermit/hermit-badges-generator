@@ -83,7 +83,14 @@ describe('parseGenerateParams', () => {
     );
   });
 
+  const withoutProfiles = () => ({
+    ...manifests.get('garrison-cat-badge'),
+    animations: [],
+  });
+
   it('rejects any animation for a template without profiles', () => {
+    jest.spyOn(manifests, 'get').mockReturnValue(withoutProfiles());
+
     expect(() => parse({ ...cat, animation: 'none' })).toThrow(
       /unknown animation slug "none"/,
     );
@@ -93,6 +100,8 @@ describe('parseGenerateParams', () => {
   });
 
   it('uses an empty animation sentinel for a template without profiles', () => {
+    jest.spyOn(manifests, 'get').mockReturnValue(withoutProfiles());
+
     expect(parse(cat).animation).toBe('');
   });
 

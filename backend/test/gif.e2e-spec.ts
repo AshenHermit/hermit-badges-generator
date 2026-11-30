@@ -61,16 +61,37 @@ describe('animated gif generation', () => {
     await get(`${BASE}&animation=bogus`).expect(400);
   });
 
-  it('rejects animation=none when the template has no profiles', async () => {
-    await get('/api/v1/generate?template=garrison-cat-badge&left=Hello&right=World&format=gif&animation=none').expect(400);
-  });
-
-  it('serves a single-frame gif for a template without profiles', async () => {
-    const res = await get('/api/v1/generate?template=garrison-cat-badge&left=Hello&right=World&format=gif').expect(200);
+  it('serves a single-frame gif for animation=none on the garrison template', async () => {
+    const res = await get('/api/v1/generate?template=garrison-cat-badge&left=Hello&right=World&format=gif&animation=none').expect(200);
     const body = res.body as Buffer;
     expect(body.subarray(0, 6).equals(GIF_MAGIC)).toBe(true);
     expect((await sharp(body).metadata()).pages).toBe(1);
   }, 30000);
+
+  it('serves a distinct-frame jitter gif for the garrison template', async () => {
+    const res = await get('/api/v1/generate?template=garrison-cat-badge&left=Hello&right=World&format=gif&animation=jitter&height=80').expect(200);
+    const body = res.body as Buffer;
+    expect(body.subarray(0, 6).equals(GIF_MAGIC)).toBe(true);
+
+    const meta = await sharp(body).metadata();
+    expect(meta.height).toBe(80);
+    expect(meta.pages).toBe(48);
+
+    const pages = await sharp(body, { animated: true })
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    const perFrame = pages.info.size / (meta.pages ?? 1);
+    const unique = new Set<string>();
+    const { createHash } = await import('node:crypto');
+    for (let i = 0; i < (meta.pages ?? 1); i += 1) {
+      unique.add(
+        createHash('sha256')
+          .update(pages.data.subarray(i * perFrame, (i + 1) * perFrame))
+          .digest('hex'),
+      );
+    }
+    expect(unique.size).toBeGreaterThan(24);
+  }, 90000);
 
   it('serves a single-frame gif for animation=none on the demo template', async () => {
     const res = await get(`${BASE}&animation=none`).expect(200);

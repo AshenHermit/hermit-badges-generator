@@ -59,5 +59,15 @@
         }
       ]
     }
+  ],
+  "animations": [
+    {
+      "slug": "none"
+    },
+    {
+      "slug": "jitter",
+      "fps": 24,
+      "durationMs": 2000
+    }
   ]
 }
