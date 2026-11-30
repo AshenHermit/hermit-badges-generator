@@ -111,19 +111,45 @@ export class BrowserRenderer implements Renderer, OnModuleDestroy {
           );
         }
       }
+      let jitterSource: string | undefined;
+      if (input.frames.some((frame) => frame.slug === 'jitter')) {
+        // Rasterize the real DOM here instead of in the template: SVG
+        // foreignObject rendering changes the font metrics of the badge.
+        const sourcePng = await page.locator('.github-badge').screenshot({
+          path: undefined,
+          type: 'png',
+          omitBackground: true,
+        });
+        jitterSource = `data:image/png;base64,${sourcePng.toString('base64')}`;
+      }
+
       const screenshots: Buffer[] = [];
       for (const frame of input.frames) {
         const slug = frame.slug;
         if (slug !== undefined) {
+          const source = slug === 'jitter' ? jitterSource : undefined;
+          if (slug === 'jitter') jitterSource = undefined;
           await page.evaluate(
-            ({ t, slug: profile }: { t: number; slug: string }) => {
+            ({
+              t,
+              slug: profile,
+              source: sourceData,
+            }: {
+              t: number;
+              slug: string;
+              source?: string;
+            }) => {
               return (
                 window as unknown as {
-                  setBadgeTime(t: number, slug: string): void | Promise<void>;
+                  setBadgeTime(
+                    t: number,
+                    slug: string,
+                    source?: string,
+                  ): void | Promise<void>;
                 }
-              ).setBadgeTime(t, profile);
+              ).setBadgeTime(t, profile, sourceData);
             },
-            { t: frame.time, slug },
+            { t: frame.time, slug, source },
           );
         }
         await page.evaluate(

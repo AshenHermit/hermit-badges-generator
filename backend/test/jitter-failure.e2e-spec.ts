@@ -35,16 +35,31 @@ async function twoFrames(page: Page): Promise<void> {
   );
 }
 
-async function callWithTimeout(page: Page, t: number): Promise<string> {
+async function sourceFor(page: Page): Promise<string> {
+  const png = await page
+    .locator('.github-badge')
+    .screenshot({ type: 'png', omitBackground: true });
+  return `data:image/png;base64,${png.toString('base64')}`;
+}
+
+async function callWithTimeout(
+  page: Page,
+  t: number,
+  source: string,
+): Promise<string> {
   const call = page
     .evaluate(
-      (time) =>
+      ({ time, sourceData }) =>
         (
           window as unknown as {
-            setBadgeTime(t: number, slug: string): void | Promise<void>;
+            setBadgeTime(
+              t: number,
+              slug: string,
+              source?: string,
+            ): void | Promise<void>;
           }
-        ).setBadgeTime(time, 'jitter'),
-      t,
+        ).setBadgeTime(time, 'jitter', sourceData),
+      { time: t, sourceData: source },
     )
     .then(
       () => 'resolved',
@@ -95,19 +110,20 @@ describe('garrison jitter hook failure handling', () => {
 
   it('reports no console errors and renders changing frames for jitter', async () => {
     const page = await open();
+    const source = await sourceFor(page);
     const errors: string[] = [];
     page.on('console', (message) => {
       if (message.type() === 'error') errors.push(message.text());
     });
     page.on('pageerror', (error) => errors.push(error.message));
 
-    await page.evaluate(() =>
+    await page.evaluate((sourceData) =>
       (
         window as unknown as {
-          setBadgeTime(t: number, slug: string): void | Promise<void>;
+          setBadgeTime(t: number, slug: string, source?: string): void | Promise<void>;
         }
-      ).setBadgeTime(0, 'jitter'),
-    );
+      ).setBadgeTime(0, 'jitter', sourceData),
+    source);
     expect(
       await page.evaluate(
         () =>
@@ -123,13 +139,13 @@ describe('garrison jitter hook failure handling', () => {
       .locator('.github-badge')
       .screenshot({ type: 'png', omitBackground: true });
 
-    await page.evaluate(() =>
+    await page.evaluate((sourceData) =>
       (
         window as unknown as {
-          setBadgeTime(t: number, slug: string): void | Promise<void>;
+          setBadgeTime(t: number, slug: string, source?: string): void | Promise<void>;
         }
-      ).setBadgeTime(500, 'jitter'),
-    );
+      ).setBadgeTime(500, 'jitter', sourceData),
+    source);
     await twoFrames(page);
     const second = await page
       .locator('.github-badge')
@@ -143,14 +159,15 @@ describe('garrison jitter hook failure handling', () => {
   it('rejects every later jitter frame when initialization fails', async () => {
     const page = await open((html) =>
       html.replace(
-        'const fontResponse = await fetch(fontUrl);',
-        "throw new Error('forced init failure');",
+        'async function initJitter() {',
+        "async function initJitter() { throw new Error('forced init failure');",
       ),
     );
+    const source = await sourceFor(page);
 
     const results = await Promise.all([
-      callWithTimeout(page, 0),
-      callWithTimeout(page, 500),
+      callWithTimeout(page, 0, source),
+      callWithTimeout(page, 500, source),
     ]);
 
     expect(results).toEqual(['rejected', 'rejected']);

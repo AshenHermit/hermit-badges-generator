@@ -252,6 +252,34 @@ describe('BrowserRenderer.renderFrames', () => {
     expect(close).toHaveBeenCalledTimes(1);
   });
 
+  it('passes a DOM screenshot as the source for jitter frames', async () => {
+    const { page, evaluate, screenshot, close } = fakeFramePage(true);
+    const injected = {
+      newPage: jest.fn().mockResolvedValue(page),
+      close: jest.fn().mockResolvedValue(undefined),
+    } as unknown as BrowserLike;
+    const templates = {
+      prepare: jest.fn().mockReturnValue(TEMP_HTML),
+    } as unknown as TemplateService;
+    const renderer = new BrowserRenderer(templates, injected);
+
+    await renderer.renderFrames({
+      template: definition,
+      values,
+      frames: [{ time: 0, slug: 'jitter' }],
+    });
+
+    expect(screenshot).toHaveBeenCalledTimes(2);
+    expect(screenshot.mock.calls[0][0]).toEqual(SCREENSHOT_OPTIONS);
+    const source = `data:image/png;base64,${PNG.toString('base64')}`;
+    expect(
+      hookCalls(evaluate).some(
+        (call) => (call[1] as { source?: string } | undefined)?.source === source,
+      ),
+    ).toBe(true);
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
   it('never calls setBadgeTime for a frame without a slug', async () => {
     const { page, evaluate, screenshot } = fakeFramePage(true);
     const injected = {

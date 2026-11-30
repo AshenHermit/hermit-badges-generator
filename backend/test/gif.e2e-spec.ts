@@ -93,6 +93,32 @@ describe('animated gif generation', () => {
     expect(unique.size).toBeGreaterThan(24);
   }, 90000);
 
+  it('keeps the jitter badge layout close to the static badge', async () => {
+    const left = encodeURIComponent('Howooeased asdasd asd');
+    const base = `/api/v1/generate?template=garrison-cat-badge&left=${left}&right=Wov&height=80`;
+    const staticBody = (await get(`${base}&format=png&animation=none`).expect(200)).body as Buffer;
+    const gifBody = (await get(`${base}&format=gif&animation=jitter`).expect(200)).body as Buffer;
+
+    const normalize = (input: Buffer, page?: number) =>
+      sharp(input, page === undefined ? {} : { page })
+        .resize(240, 60)
+        .greyscale()
+        .raw()
+        .toBuffer();
+    const [staticRaw, jitterRaw] = await Promise.all([
+      normalize(staticBody),
+      normalize(gifBody, 0),
+    ]);
+    let diff = 0;
+    for (let i = 0; i < staticRaw.length; i += 1) {
+      diff += Math.abs(staticRaw[i] - jitterRaw[i]);
+    }
+
+    // The shader shifts pixels by ~1px; a wrapped second text line or a
+    // cropped frame (the old SVG rasterization bug) moves this above 50.
+    expect(diff / staticRaw.length).toBeLessThan(35);
+  }, 90000);
+
   it('serves a single-frame gif for animation=none on the demo template', async () => {
     const res = await get(`${BASE}&animation=none`).expect(200);
     const body = res.body as Buffer;

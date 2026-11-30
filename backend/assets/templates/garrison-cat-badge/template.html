@@ -73,11 +73,12 @@
       window.__jitterArmed = false;
       window.__jitterFailed = false;
       window.__jitterInit = null;
-      window.setBadgeTime = function (t, slug) {
+      window.setBadgeTime = function (t, slug, sourceDataUrl) {
         if (slug !== 'jitter') {
           if (window.__jitterReady) window.__jitterApply(t, slug);
           return Promise.resolve();
         }
+        if (sourceDataUrl) window.__jitterSource = sourceDataUrl;
         if (window.__jitterFailed) {
           return Promise.reject(new Error("jitter initialization failed"));
         }
@@ -199,50 +200,17 @@
       // is requested. Static renders keep the original element and byte output.
       async function initJitter() {
         const badge = document.querySelector(".github-badge");
-        const root = document.documentElement;
-        const fontUrl = "../../fonts/Qilka-Bold.otf";
-        const fontResponse = await fetch(fontUrl);
-        const fontBase64 = arrayBufferToBase64(await fontResponse.arrayBuffer());
-        const fontDataUrl = `data:font/otf;base64,${fontBase64}`;
-
-        const css = Array.from(document.querySelectorAll("style"))
-          .map((style) => style.textContent || "")
-          .join("\n")
-          .split(`"${fontUrl}"`)
-          .join(`"${fontDataUrl}"`);
-
-        const rect = badge.getBoundingClientRect();
-        const width = Math.max(1, Math.round(rect.width));
-        const height = Math.max(1, Math.round(rect.height));
-        const bodyStyle = getComputedStyle(document.body);
-        const wrapper = document.createElement("div");
-        wrapper.setAttribute("xmlns", "http://www.w3.org/1999/xhtml");
-        wrapper.style.cssText = [
-          `width:${width}px`,
-          `height:${height}px`,
-          `font-size:${bodyStyle.fontSize}`,
-          `line-height:${bodyStyle.lineHeight}`,
-          `color:${bodyStyle.color}`,
-          "--tex-div:4",
-          `--left-frame-data:${root.style.getPropertyValue("--left-frame-data")}`,
-          `--right-frame-data:${root.style.getPropertyValue("--right-frame-data")}`,
-        ].join(";");
-        wrapper.appendChild(badge.cloneNode(true));
-
-        const svg =
-          `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">` +
-          `<foreignObject width="100%" height="100%">` +
-          `<div xmlns="http://www.w3.org/1999/xhtml" style="width:${width}px;height:${height}px">` +
-          `<style>${css}</style>${new XMLSerializer().serializeToString(wrapper)}</div>` +
-          `</foreignObject></svg>`;
-        const svgUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-
         const source = new Image();
         await new Promise((resolve, reject) => {
           source.onload = resolve;
-          source.onerror = () => reject(new Error("badge SVG failed to load"));
-          source.src = svgUrl;
+          source.onerror = () => reject(new Error("badge source image failed to load"));
+          source.src = window.__jitterSource;
         });
+        const width = source.naturalWidth;
+        const height = source.naturalHeight;
+        if (width === 0 || height === 0) {
+          throw new Error("badge source image is empty");
+        }
 
         const canvas = document.createElement("canvas");
         canvas.width = width * 2;
@@ -383,15 +351,6 @@
         window.__jitterWaiters.splice(0).forEach(function (waiter) {
           waiter.resolve();
         });
-      }
-
-      function arrayBufferToBase64(buffer) {
-        const bytes = new Uint8Array(buffer);
-        let binary = "";
-        for (let i = 0; i < bytes.length; i += 1) {
-          binary += String.fromCharCode(bytes[i]);
-        }
-        return btoa(binary);
       }
 
       window.__jitterInit = function () {
