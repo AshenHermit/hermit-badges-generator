@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
+import { chromium } from 'playwright-core';
 import { createApp } from './helpers/create-app';
 
 describe('HTML badge endpoint', () => {
@@ -37,6 +38,34 @@ describe('HTML badge endpoint', () => {
 
     expect(res.text).toContain('&lt;script&gt;');
   });
+
+  it('animates the hue profile in an embedded browser', async () => {
+    const res = await get(
+      '/api/v1/generate/html?template=mglaroute-badge&left=A&right=B&animation=hue',
+    ).expect(200);
+    const browser = await chromium.launch({
+      executablePath: chromium.executablePath(),
+      headless: true,
+    });
+    try {
+      const page = await browser.newPage();
+      await page.setContent(res.text);
+      await page.waitForTimeout(120);
+      const first = await page.evaluate(
+        () =>
+          (document.querySelector('.github-badge') as HTMLElement).style.filter,
+      );
+      await page.waitForTimeout(550);
+      const second = await page.evaluate(
+        () =>
+          (document.querySelector('.github-badge') as HTMLElement).style.filter,
+      );
+      expect(first).toMatch(/hue-rotate/);
+      expect(first).not.toBe(second);
+    } finally {
+      await browser.close();
+    }
+  }, 30000);
 
   it('rejects an unknown template', async () => {
     await get('/api/v1/generate/html?template=nope').expect(400);

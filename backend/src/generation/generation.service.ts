@@ -50,7 +50,7 @@ export class GenerationService {
       }
     }
 
-    const definition = this.manifests.get(query.templateId);
+    const definition = query.definition;
     if (query.format === 'gif') {
       const profile =
         definition.animations?.find((item) => item.slug === query.animation) ??
@@ -85,11 +85,23 @@ export class GenerationService {
 
   generateHtml(rawQuery: Record<string, unknown>): string {
     const query = this.parse(rawQuery);
-    const definition = this.manifests.get(query.templateId);
-    return this.templates.withBase(
-      this.templates.renderHtml(definition, query.variables),
-      definition.id,
+    const html = this.templates.withBase(
+      this.templates.renderHtml(query.definition, query.variables),
+      query.definition.id,
     );
+    const profile = query.definition.animations?.find(
+      (item) => item.slug === query.animation,
+    );
+    if (
+      !profile ||
+      profile.slug === NO_ANIMATION ||
+      profile.fps === undefined ||
+      profile.durationMs === undefined
+    ) {
+      return html;
+    }
+    const script = `<script data-badge-animation="${profile.slug}">\nconst badgeStart = performance.now();\nfunction tick(now) { window.setBadgeTime((now - badgeStart) % ${profile.durationMs}, "${profile.slug}"); requestAnimationFrame(tick); }\nrequestAnimationFrame(tick);\n</script>`;
+    return html.replace(/<\/body>/i, `${script}</body>`);
   }
 
   parse(rawQuery: Record<string, unknown>): GenerateParams {

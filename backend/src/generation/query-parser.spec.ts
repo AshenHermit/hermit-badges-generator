@@ -37,6 +37,12 @@ describe('parseGenerateParams', () => {
   it('resolves animation-scoped variables for every format', () => {
     const result = parse({ ...badge, animation: 'hue', hueShift: '90' });
 
+    const effective = result as unknown as {
+      definition: { variables: { name: string }[] };
+    };
+    expect(effective.definition.variables.map((v) => v.name)).toContain(
+      'hueShift',
+    );
     expect(result.variables.hueShift).toBe('90');
     expect(
       parse({ ...badge, animation: 'hue', hueShift: '90', format: 'gif' })
