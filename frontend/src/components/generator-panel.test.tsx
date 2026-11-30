@@ -65,6 +65,7 @@ function stubGenerator(overrides: Partial<GeneratorApi> = {}): GeneratorApi {
     setHeight: vi.fn(),
     setAnimation: vi.fn(),
     dirty: false,
+    watch: false,
     apply: vi.fn(),
     previewUrl,
     linkUrl: previewUrl,
@@ -176,6 +177,20 @@ describe("GeneratorPanel", () => {
     fireEvent.click(apply);
     expect(apply).toHaveAttribute("data-dirty", "false");
     expect(preview).toHaveAttribute("src", expect.stringContaining("height=140"));
+  });
+
+  test("Apply stays visually active while clean in watch mode", () => {
+    render(
+      <GeneratorPanel
+        template={template}
+        generator={stubGenerator({ watch: true })}
+      />,
+    );
+    const apply = screen.getByRole("button", { name: "Apply" });
+
+    expect(apply).toHaveAttribute("data-dirty", "false");
+    expect(apply.className).toContain("ring-");
+    expect(apply.className).not.toContain("opacity-60");
   });
 
   test("after Apply, preview src and link value stay identical", () => {

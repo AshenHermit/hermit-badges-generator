@@ -133,7 +133,7 @@ export function GeneratorPanel({ template, generator }: GeneratorPanelProps) {
           aria-label="Apply"
           data-dirty={generator.dirty}
           className={
-            generator.dirty
+            generator.dirty || generator.watch
               ? "ring-2 ring-fuchsia-400/70 shadow-[0_0_18px_rgba(232,121,249,0.65)]"
               : "opacity-60"
           }

@@ -179,6 +179,7 @@ describe("useGenerator in watch mode", () => {
     const { result } = renderHook(() => watchGenerator(template));
     const initialUrl = result.current.previewUrl;
     const initialIframeUrl = result.current.iframeUrl;
+    expect(result.current.watch).toBe(true);
     expect(result.current.dirty).toBe(false);
 
     act(() => result.current.apply());

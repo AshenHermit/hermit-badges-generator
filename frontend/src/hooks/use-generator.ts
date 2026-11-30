@@ -30,6 +30,7 @@ export interface GeneratorApi {
   setHeight: (height: number) => void;
   setAnimation: (slug: string) => void;
   dirty: boolean;
+  watch: boolean;
   apply: () => void;
   previewUrl: string;
   linkUrl: string;
@@ -110,6 +111,7 @@ export function useGenerator(template: TemplateMetadata | null): GeneratorApi {
       setAnimationState(nextSlug);
     },
     dirty,
+    watch: WATCH,
     apply() {
       if (WATCH && !dirty) {
         setRefreshNonce((current) => current + 1);
