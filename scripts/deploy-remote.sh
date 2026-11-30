@@ -154,6 +154,10 @@ prune_sha_images() {
   local -A keep_refs=()
   for key in $IMAGE_KEYS; do
     keep=$(env_value "$env_file" "$key")
+    if [ -z "$keep" ]; then
+      log "empty image tag for $key in $env_file; prune aborted"
+      return 1
+    fi
     keep_refs["$keep"]=1
   done
 
@@ -163,7 +167,12 @@ prune_sha_images() {
     return 0
   fi
 
+  local listing
   for repo in "${repos[@]}"; do
+    if ! listing=$(docker image ls --format '{{.Repository}}:{{.Tag}}' "$repo"); then
+      log "failed to list images for $repo; prune aborted"
+      return 1
+    fi
     while IFS= read -r ref; do
       [ -n "$ref" ] || continue
       case "$ref" in
@@ -174,9 +183,12 @@ prune_sha_images() {
         continue
       fi
       log "pruning stale image $ref"
-      run docker rmi "$ref" || true
-      removed=$((removed + 1))
-    done < <(docker image ls --format '{{.Repository}}:{{.Tag}}' "$repo")
+      if run docker rmi "$ref"; then
+        removed=$((removed + 1))
+      else
+        log "failed to remove $ref"
+      fi
+    done <<< "$listing"
   done
 
   log "pruned $removed stale sha image(s)"
