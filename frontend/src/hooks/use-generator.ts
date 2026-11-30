@@ -16,6 +16,9 @@ import type {
 } from "@/types/template";
 
 const DEFAULT_HEIGHT = 60;
+const WATCH = ['1', 'true', 'yes'].includes(
+  (process.env.NEXT_PUBLIC_WATCH ?? '').trim().toLowerCase(),
+);
 
 export interface GeneratorApi {
   values: ParameterValues;
@@ -48,7 +51,7 @@ export function useGenerator(template: TemplateMetadata | null): GeneratorApi {
   const [animation, setAnimationState] = useState(() =>
     template ? defaultAnimation(template) : "",
   );
-  const [appliedSearch, setAppliedSearch] = useState(() =>
+  const [appliedDraft, setAppliedDraft] = useState(() =>
     template
       ? buildGenerateSearch({
           template: template.id,
@@ -58,6 +61,14 @@ export function useGenerator(template: TemplateMetadata | null): GeneratorApi {
           animation,
         })
       : "",
+  );
+  const [refreshNonce, setRefreshNonce] = useState(0);
+  const appliedSearch = useMemo(
+    () =>
+      WATCH && refreshNonce
+        ? `${appliedDraft}${appliedDraft ? "&" : "?"}_=${refreshNonce}`
+        : appliedDraft,
+    [appliedDraft, refreshNonce],
   );
 
   const draftSearch = useMemo(
@@ -73,7 +84,7 @@ export function useGenerator(template: TemplateMetadata | null): GeneratorApi {
         : "",
     [template, format, height, values, animation],
   );
-  const dirty = draftSearch !== appliedSearch;
+  const dirty = draftSearch !== appliedDraft;
   const url = appliedSearch ? buildAbsoluteGenerateUrl(appliedSearch) : "";
 
   return {
@@ -100,7 +111,12 @@ export function useGenerator(template: TemplateMetadata | null): GeneratorApi {
     },
     dirty,
     apply() {
-      if (dirty) setAppliedSearch(draftSearch);
+      if (WATCH && !dirty) {
+        setRefreshNonce((current) => current + 1);
+      } else if (dirty) {
+        setAppliedDraft(draftSearch);
+        setRefreshNonce(0);
+      }
     },
     previewUrl: url,
     linkUrl: url,

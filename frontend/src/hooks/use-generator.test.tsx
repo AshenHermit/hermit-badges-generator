@@ -1,5 +1,5 @@
 import { act, renderHook } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildAbsoluteHtmlUrl, defaultValues } from "@/lib/api";
 import type { TemplateMetadata } from "@/types/template";
 import { useGenerator } from "@/hooks/use-generator";
@@ -163,5 +163,42 @@ describe("useGenerator", () => {
     expect(result.current.linkUrl).toBe("");
     expect(result.current.iframeUrl).toBe("");
     expect(result.current.dirty).toBe(false);
+  });
+});
+
+describe("useGenerator in watch mode", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it("forces a refreshed URL when Apply is clicked while clean", async () => {
+    vi.stubEnv("NEXT_PUBLIC_WATCH", "true");
+    vi.resetModules();
+    const { useGenerator: watchGenerator } = await import("@/hooks/use-generator");
+    const { result } = renderHook(() => watchGenerator(template));
+    const initialUrl = result.current.previewUrl;
+    const initialIframeUrl = result.current.iframeUrl;
+    expect(result.current.dirty).toBe(false);
+
+    act(() => result.current.apply());
+
+    expect(result.current.previewUrl).not.toBe(initialUrl);
+    expect(result.current.previewUrl).toContain("_=");
+    expect(result.current.linkUrl).toBe(result.current.previewUrl);
+    expect(result.current.iframeUrl).not.toBe(initialIframeUrl);
+    expect(result.current.iframeUrl).toContain("_=");
+  });
+
+  it("keeps the URL unchanged when Apply is clicked while clean without watch", async () => {
+    vi.stubEnv("NEXT_PUBLIC_WATCH", "false");
+    vi.resetModules();
+    const { useGenerator: plainGenerator } = await import("@/hooks/use-generator");
+    const { result } = renderHook(() => plainGenerator(template));
+    const initialUrl = result.current.previewUrl;
+
+    act(() => result.current.apply());
+
+    expect(result.current.previewUrl).toBe(initialUrl);
   });
 });
