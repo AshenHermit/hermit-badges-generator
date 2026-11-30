@@ -45,10 +45,11 @@ export function GeneratorPanel({ template, generator }: GeneratorPanelProps) {
   );
 
   return (
-    <GlassPanel className="min-w-0 flex-1 p-5 sm:p-7">
-      <h1 className="text-center text-lg font-medium tracking-wide">
-        {template?.id ?? "No template selected"}
-      </h1>
+    <GlassPanel className="min-w-0 px-2.5 sm:px-3.5 py-5 sm:py-7 h-full w-full gap-4 grid grid-rows-[auto_1fr]">
+      <div>
+        <h1 className="text-center text-lg font-medium tracking-wide">
+          {template?.id ?? "No template selected"}
+        </h1>
 
       <Tabs defaultValue="render" className="mt-6 flex w-full flex-col gap-2">
         <TabsHighlight className="absolute z-0 inset-0 rounded-md border border-transparent bg-background shadow-sm dark:border-input dark:bg-input/30">
@@ -93,7 +94,7 @@ export function GeneratorPanel({ template, generator }: GeneratorPanelProps) {
                 <iframe
                   title="Badge HTML preview"
                   src={generator.iframeUrl}
-                  className="w-full h-full"
+                  className="w-full h-full absolute"
                 />
               ) : (
                 <p className="text-sm text-muted-foreground">
@@ -104,7 +105,6 @@ export function GeneratorPanel({ template, generator }: GeneratorPanelProps) {
           </TabsContents>
         </div>
       </Tabs>
-
       <div className="mt-5 flex gap-2">
         <Label htmlFor="generated-link" className="sr-only">
           Generated link
@@ -142,6 +142,12 @@ export function GeneratorPanel({ template, generator }: GeneratorPanelProps) {
           Apply
         </Button>
       </div>
+      </div>
+
+
+    <div className="flex-1 relative">
+      <div className="overflow-auto absolute w-full h-full flex-1 px-2.5 sm:px-3.5 rounded-xl border border-white/10 bg-black/20 p-4">
+
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
@@ -225,7 +231,9 @@ export function GeneratorPanel({ template, generator }: GeneratorPanelProps) {
             ))}
           </div>
         </section>
-      ) : null}
+        ) : null}
+    </div>
+      </div>
     </GlassPanel>
   );
 }
