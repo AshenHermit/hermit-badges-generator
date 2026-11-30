@@ -116,4 +116,28 @@ describe('live badge source canvas', () => {
     expect(await page.locator('.github-badge').isVisible()).toBe(true);
     await page.close();
   }, 60000);
+
+  it('initializes the shader from the live canvas without a backend screenshot', async () => {
+    const page = await open();
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.waitForSelector('canvas[data-badge-live-shader]', {
+      timeout: 10000,
+    });
+    const result = await page.evaluate(() => {
+      const w = window as any;
+      return {
+        ready: w.__jitterReady,
+        hasRender: typeof w.__liveBadgeRender === 'function',
+      };
+    });
+    const screenshot = await page
+      .locator('canvas[data-badge-live-shader]')
+      .screenshot();
+    expect(result.ready).toBe(true);
+    expect(result.hasRender).toBe(true);
+    expect(screenshot.length).toBeGreaterThan(1000);
+    expect(errors).toEqual([]);
+    await page.close();
+  }, 60000);
 });
