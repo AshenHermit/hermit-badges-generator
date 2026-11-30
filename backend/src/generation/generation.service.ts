@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { BADGE_CACHE, BadgeCache } from '../cache/badge-cache';
 import { CacheKeyFactory } from '../cache/cache-key.factory';
-import { isFreshTemplate } from '../config/env';
+import { isFreshTemplate, isWatchMode } from '../config/env';
 import { GifRenderer } from '../rendering/gif-renderer';
 import { ImageFormat, ImageTransformer } from '../rendering/image-transformer';
 import { RendererRegistry } from '../rendering/renderer.registry';
@@ -93,15 +93,19 @@ export class GenerationService {
     const profile = query.definition.animations?.find(
       (item) => item.slug === query.animation,
     );
+    const liveBootstrap =
+      isWatchMode() && profile?.slug === 'jitter'
+        ? '<script data-badge-live-preview="jitter">window.__badgeLivePreview = true;</script>\n'
+        : '';
     if (
       !profile ||
       profile.slug === NO_ANIMATION ||
       profile.fps === undefined ||
       profile.durationMs === undefined
     ) {
-      return html;
+      return `${liveBootstrap}${html}`;
     }
-    const script = `<script data-badge-animation="${profile.slug}">\nconst badgeStart = performance.now();\nfunction tick(now) { window.setBadgeTime((now - badgeStart) % ${profile.durationMs}, "${profile.slug}"); requestAnimationFrame(tick); }\nrequestAnimationFrame(tick);\n</script>`;
+    const script = `${liveBootstrap}<script data-badge-animation="${profile.slug}">\nconst badgeStart = performance.now();\nfunction tick(now) { window.setBadgeTime((now - badgeStart) % ${profile.durationMs}, "${profile.slug}"); requestAnimationFrame(tick); }\nrequestAnimationFrame(tick);\n</script>`;
     return html.replace(/<\/body>/i, `${script}</body>`);
   }
 

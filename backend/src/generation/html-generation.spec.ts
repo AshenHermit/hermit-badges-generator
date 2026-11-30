@@ -7,6 +7,7 @@ import { TemplateParamsService } from '../templates/template-params.service';
 import { GenerationService } from './generation.service';
 
 describe('GenerationService.generateHtml', () => {
+  const originalWatch = process.env.WATCH;
   const manifests = new TemplateManifestService();
   const params = new TemplateParamsService();
   const templates = new TemplateService();
@@ -23,6 +24,7 @@ describe('GenerationService.generateHtml', () => {
   };
 
   beforeEach(() => {
+    delete process.env.WATCH;
     badgeCache = { get: jest.fn(), set: jest.fn() };
     rendererRegistry = { get: jest.fn() };
     imageTransformer = { transform: jest.fn() };
@@ -36,6 +38,14 @@ describe('GenerationService.generateHtml', () => {
       templates,
       gifRenderer as never,
     );
+  });
+
+  afterEach(() => {
+    if (originalWatch === undefined) {
+      delete process.env.WATCH;
+    } else {
+      process.env.WATCH = originalWatch;
+    }
   });
 
   it('returns substituted HTML with the asset base tag', () => {
@@ -91,5 +101,44 @@ describe('GenerationService.generateHtml', () => {
     expect(() =>
       service.generateHtml({ ...query, mystery: 'x' }),
     ).toThrow();
+  });
+
+  it('injects the live-preview bootstrap for jitter in WATCH mode', () => {
+    process.env.WATCH = 'true';
+
+    const html = service.generateHtml({
+      template: 'garrison-cat-badge',
+      left: 'Hello',
+      right: 'World',
+      animation: 'jitter',
+    });
+
+    expect(html).toContain(
+      '<script data-badge-live-preview="jitter">window.__badgeLivePreview = true;</script>',
+    );
+  });
+
+  it('does not inject the live-preview bootstrap outside WATCH mode', () => {
+    const html = service.generateHtml({
+      template: 'garrison-cat-badge',
+      left: 'Hello',
+      right: 'World',
+      animation: 'jitter',
+    });
+
+    expect(html).not.toContain('data-badge-live-preview');
+  });
+
+  it('does not inject the live-preview bootstrap for a non-jitter profile', () => {
+    process.env.WATCH = 'true';
+
+    const html = service.generateHtml({
+      template: 'mglaroute-badge',
+      left: 'Hello',
+      right: 'World',
+      animation: 'none',
+    });
+
+    expect(html).not.toContain('data-badge-live-preview');
   });
 });
