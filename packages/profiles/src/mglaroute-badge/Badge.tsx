@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { scriptJson, type Values } from '../define-profile.js';
 import { manifest } from './manifest.js';
+import cssText from './badge.css.ts';
 
 export type BadgeProps = Values<typeof manifest>;
 
@@ -10,42 +11,7 @@ const HUE_SHIFT_DEFAULT = String(
 
 export default function Badge(props: BadgeProps) {
   const hueShift = props.hueShift ?? HUE_SHIFT_DEFAULT;
-  const style = `
-      @font-face {
-        font-family: "CustomFont";
-        src: url("../../fonts/Lipstick-Rage.ttf") format("truetype");
-      }
-
-      body {
-        margin: 0;
-        color: ${props.textColor};
-        line-height: 1.625;
-        font-size: 60px;
-      }
-
-      .github-badge {
-        font-family: "CustomFont", sans-serif;
-        --panel-face: #808080;
-      }
-
-      .github-badge {
-        display: flex;
-        width: fit-content;
-        box-sizing: border-box;
-      }
-
-      .badge-left-part {
-        border-image: var(--frame-data) 66 10 48 53 fill / 66px 10px 48px 53px
-          repeat;
-        padding: 49px 20px 41px 53px;
-      }
-
-      .badge-right-part {
-        border-image: var(--frame-data) 66 53 48 25 fill / 66px 53px 48px 25px
-          repeat;
-        padding: 49px 68px 41px 35px;
-      }
-    `;
+  const style = cssText.replace('__textColor__', props.textColor);
   const frameScript = `
       let colors = {
         "rgb(41,39,45)": ${scriptJson(props.borderColor)},

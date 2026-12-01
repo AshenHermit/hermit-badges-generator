@@ -14,7 +14,10 @@
   },
   "dependencies": {
     "react": "19.2.0",
-    "react-dom": "19.2.0"
+    "react-dom": "19.2.0",
+    "colorjs.io": "^0.7.1",
+    "jimp": "^1.6.0",
+    "pixi.js": "^8.23.0"
   },
   "devDependencies": {
     "@types/node": "^22",

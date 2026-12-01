@@ -1,68 +1,12 @@
 import type { CSSProperties } from 'react';
 import { scriptJson, type Values } from '../define-profile.js';
 import { manifest } from './manifest.js';
+import cssText from './badge.css.ts';
 
 export type BadgeProps = Values<typeof manifest>;
 
 export default function Badge(props: BadgeProps) {
-  const style = `      @font-face {
-        font-family: "CustomFont";
-        src: url("../../fonts/Qilka-Bold.otf") format("opentype");
-      }
-
-      @font-face {
-        font-family: "Lipstick Rage";
-        src: url("../../fonts/Qilka-Bold.otf") format("opentype");
-      }
-
-      .font-probe {
-        font-family: "Lipstick Rage";
-        font-size: 1px;
-        position: absolute;
-        left: -9999px;
-        opacity: 0;
-      }
-
-      body {
-        margin: 0;
-        color: ${props.textColor};
-        line-height: 1.625;
-        font-size: calc(60px/var(--tex-div));
-      }
-
-      .github-badge {
-        font-family: "CustomFont", sans-serif;
-        --panel-face: #808080;
-
-        padding-top: calc(82px/var(--tex-div));
-        position: relative;
-      }
-
-      .github-badge {
-        display: flex;
-        width: fit-content;
-        box-sizing: border-box;
-      }
-
-      .badge-left-part {
-        border-image: var(--frame-data) calc(192/var(--tex-div)) calc(16/var(--tex-div)) calc(192/var(--tex-div)) calc(239/var(--tex-div)) fill / calc(192px/var(--tex-div)) calc(16px/var(--tex-div)) calc(192px/var(--tex-div))
-          calc(239px/var(--tex-div)) repeat;
-        padding: calc(43px/var(--tex-div)) calc(34px/var(--tex-div)) calc(46px/var(--tex-div)) calc(83px/var(--tex-div));
-      }
-
-      .badge-right-part {
-        border-image: var(--frame-data) calc(192/var(--tex-div)) calc(235/var(--tex-div)) calc(192/var(--tex-div)) calc(30/var(--tex-div)) fill / calc(192px/var(--tex-div)) calc(235px/var(--tex-div)) calc(192px/var(--tex-div))
-          calc(30px/var(--tex-div)) repeat;
-        padding: calc(43px/var(--tex-div)) calc(83px/var(--tex-div)) calc(46px/var(--tex-div)) calc(34px/var(--tex-div));
-      }
-
-      .ears {
-        position: absolute;
-        z-index: -1;
-        height: calc(120px/var(--tex-div));
-        left: calc(31px/var(--tex-div));
-        top: 0px;
-      }`;
+  const style = cssText.replace('__textColor__', props.textColor);
   const setupScript = `      window.__jitterReady = false;
       window.__jitterPending = null;
       window.__jitterWaiters = [];
@@ -113,7 +57,7 @@ export default function Badge(props: BadgeProps) {
           window.__jitterWaiters.push({ resolve: resolve, reject: reject });
         });
       };`;
-  const jitterScript = `      import { Jimp } from "https://esm.sh/jimp@1.6.0";
+  const jitterScript = `      import { Jimp, Color, PIXI } from "../../js/browser-libs.mjs";
       window.__liveBadgeModuleStarted = true;
       const DEFAULT_COLOR = "#7EC17E";
 
@@ -644,11 +588,9 @@ export default function Badge(props: BadgeProps) {
         <meta charSet="utf-8" />
         <title>Hermit frame badge</title>
         <style dangerouslySetInnerHTML={{ __html: style }} />
-        <script src="../../lib/color.global.js" />
       </head>
       <body>
         <script dangerouslySetInnerHTML={{ __html: setupScript }} />
-        <script src="../../lib/pixi.min.js" />
         <span className="font-probe">x</span>
         <script type="module" dangerouslySetInnerHTML={{ __html: jitterScript }} />
         <div className="github-badge">

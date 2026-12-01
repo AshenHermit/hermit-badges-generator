@@ -18,6 +18,7 @@ const CONTENT_TYPES: Record<string, string> = {
   '.otf': 'font/otf',
   '.ttf': 'font/ttf',
   '.js': 'text/javascript',
+  '.mjs': 'text/javascript',
 };
 
 @Controller('v1/assets')
