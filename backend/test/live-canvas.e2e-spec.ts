@@ -113,6 +113,35 @@ describe('live badge source canvas', () => {
     await page.close();
   }, 60000);
 
+  it('sizes the source and shader canvases to the full badge box', async () => {
+    const page = await open();
+    await page.waitForSelector('canvas[data-badge-live-shader]', {
+      timeout: 10000,
+    });
+    const sizes = await page.evaluate(() => {
+      const box = (selector: string) => {
+        const element = document.querySelector(selector) as HTMLElement;
+        const rect = element.getBoundingClientRect();
+        return {
+          w: Math.round(rect.width),
+          h: Math.round(rect.height),
+          offsetW: element.offsetWidth,
+          offsetH: element.offsetHeight,
+        };
+      };
+      return {
+        badge: box('.github-badge'),
+        source: box('canvas[data-badge-live-source]'),
+        shader: box('canvas[data-badge-live-shader]'),
+      };
+    });
+    expect(sizes.source.w).toBe(sizes.badge.offsetW);
+    expect(sizes.source.h).toBe(sizes.badge.offsetH);
+    expect(sizes.shader.w).toBe(sizes.badge.offsetW);
+    expect(sizes.shader.h).toBe(sizes.badge.offsetH);
+    await page.close();
+  }, 60000);
+
   it('reflects a DOM edit in the next periodic repaint', async () => {
     const page = await open();
     await page.waitForSelector('canvas[data-badge-live-source]', {

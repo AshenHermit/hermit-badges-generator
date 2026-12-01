@@ -351,15 +351,16 @@
           const entry = entries[0];
           if (!entry) return;
           const ratio = window.devicePixelRatio || 1;
-          const box = entry.devicePixelContentBoxSize?.[0];
-          const width = box
-            ? Math.ceil(box.inlineSize)
-            : Math.ceil(entry.contentRect.width * ratio);
-          const height = box
-            ? Math.ceil(box.blockSize)
-            : Math.ceil(entry.contentRect.height * ratio);
-          canvas.style.width = `${entry.contentRect.width}px`;
-          canvas.style.height = `${entry.contentRect.height}px`;
+          // contentRect excludes the badge's padding-top. Size the canvas to
+          // the full border box so drawElementImage never clips the frame.
+          const borderBox = entry.borderBoxSize?.[0];
+          const badgeRect = badge.getBoundingClientRect();
+          const cssWidth = borderBox ? borderBox.inlineSize : badgeRect.width;
+          const cssHeight = borderBox ? borderBox.blockSize : badgeRect.height;
+          const width = Math.ceil(cssWidth * ratio);
+          const height = Math.ceil(cssHeight * ratio);
+          canvas.style.width = `${cssWidth}px`;
+          canvas.style.height = `${cssHeight}px`;
           if (canvas.width !== width || canvas.height !== height) {
             canvas.width = width;
             canvas.height = height;
