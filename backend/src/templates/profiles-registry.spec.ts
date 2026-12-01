@@ -1,6 +1,12 @@
+import { createRequire } from 'node:module';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { ProfilesRegistry } from './profiles-registry';
+
+// The registry evaluates the bundle through Node's module cache
+// (Module._cache); clear both that and this spec's require.cache so a
+// restored bundle is really re-read on the next load.
+const nodeRequire = createRequire(__filename);
 
 const bundlePath = path.resolve(
   process.cwd(),
@@ -11,6 +17,7 @@ const originalWatch = process.env.WATCH;
 
 function restore(): void {
   fs.writeFileSync(bundlePath, originalBundle);
+  delete nodeRequire.cache[bundlePath];
   delete require.cache[bundlePath];
   if (originalWatch === undefined) delete process.env.WATCH;
   else process.env.WATCH = originalWatch;
@@ -29,7 +36,9 @@ describe('ProfilesRegistry', () => {
     const definition = registry.get('mglaroute-badge');
     expect(definition).toBeDefined();
     expect(definition!.id).toBe('mglaroute-badge');
-    expect(definition!.variables[0]).not.toHaveProperty('placeholder');
+    expect(
+      definition!.variables.every((v) => !('placeholder' in v)),
+    ).toBe(true);
     expect(definition!.assetDir).toBe(
       path.resolve(process.cwd(), 'assets/templates', 'mglaroute-badge'),
     );
@@ -63,6 +72,7 @@ describe('ProfilesRegistry', () => {
 
       fs.writeFileSync(bundlePath, marked);
       delete process.env.WATCH;
+      registry.reload();
       expect(registry.list()).not.toContain('watch-marker');
       expect(registry.list()).toContain('mglaroute-badge');
     } finally {

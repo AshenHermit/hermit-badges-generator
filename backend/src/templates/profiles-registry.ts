@@ -8,15 +8,15 @@ import type { TemplateDefinition } from './template-definition';
 type ProfilesModule = typeof import('@badges/profiles');
 
 // Use Node's own CJS loader so a cache drop re-executes the rebuilt bundle
-// even under a test runner's module registry.
+// even under a test runner's module registry. Its cache is Module._cache.
 const nodeRequire = createRequire(__filename);
 
 export const TEMPLATES_DIR = path.resolve(process.cwd(), 'assets/templates');
 
 /**
  * Adapts the compiled profile registry to the backend's TemplateDefinition.
- * In WATCH mode every read evaluates the current bundle bytes, so an esbuild
- * rebuild is visible without restarting the backend.
+ * In WATCH mode every read re-evaluates the current bundle bytes, so an
+ * esbuild --watch rebuild is visible without restarting the backend.
  */
 export class ProfilesRegistry {
   private readonly modulePath: string;
@@ -36,14 +36,12 @@ export class ProfilesRegistry {
 
   reload(): void {
     this.definitions = undefined;
-    delete require.cache[this.modulePath];
     delete nodeRequire.cache[this.modulePath];
   }
 
   private all(): readonly TemplateDefinition[] {
     if (isWatchMode()) {
       this.definitions = undefined;
-      delete require.cache[this.modulePath];
       delete nodeRequire.cache[this.modulePath];
     }
     if (!this.definitions) {
@@ -58,8 +56,8 @@ export class ProfilesRegistry {
   }
 
   /**
-   * Evaluate the compiled CJS bundle without consulting any module cache.
-   * The build writes via a temp file + rename, so these bytes are always one
+   * Evaluate the compiled CJS bundle directly from disk, bypassing any module
+   * cache. The build writes via a temp file + rename, so these bytes are one
    * complete version of the bundle, never a partially written one.
    */
   private loadFresh(): ProfilesModule {

@@ -5,8 +5,6 @@ import * as path from 'node:path';
 import { TemplateDefinition } from '../templates/template-definition';
 import { ResolvedValues } from '../templates/template-params.service';
 
-export { isFreshTemplate } from '../config/env';
-
 @Injectable()
 export class TemplateService {
   prepare(template: TemplateDefinition, values: ResolvedValues): string {
