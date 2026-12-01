@@ -72,6 +72,7 @@ script reject an empty key before the stack is touched.
 
 1. `verify` — `pnpm install --frozen-lockfile`, assets, backend unit tests and
    build, plus frontend type-check and Vitest suite.
+   - `@badges/profiles` is a pnpm workspace package bundled into the backend image.
 2. `build` — builds the `backend-prod`, `frontend-prod` and `caddy-prod` targets
    and pushes immutable `sha-<short>` tags plus `latest` for all three images
    to GHCR.

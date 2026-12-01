@@ -76,7 +76,7 @@ npm run start
 
 The server listens on port `3000` by default. Override it with the `PORT` environment variable.
 
-Set `WATCH=true` for badge-template development: it disables the image cache entirely (no reads, no writes) and re-reads the template and its manifest on every generation, so edits take effect on the next request without clearing the cache or changing any parameter. It replaces setting both `CACHE_DISABLED=true` and `FRESH_TEMPLATE=true`. Accepted values are `1`, `true`, and `yes` (case-insensitive). The variable is read at startup, so restart the app after changing it.
+Set `WATCH=true` for badge-template development: it disables the image cache entirely (no reads, no writes) and re-reads the template and its manifest on every generation, so edits take effect on the next request without clearing the cache or changing any parameter. It replaces setting both `CACHE_DISABLED=true` and `FRESH_TEMPLATE=true`. Accepted values are `1`, `true`, and `yes` (case-insensitive). The variable is read at startup, so restart the app after changing it. With `pnpm dev`, profile packages rebuild on file change and the next request serves the new HTML; `WATCH` itself is still read at startup, but profile rebuilds no longer require a restart.
 
 The two flags still work individually: `CACHE_DISABLED=true` disables caching (no result is stored and every request is rendered again), while `FRESH_TEMPLATE=true` re-reads the template and its manifest and bypasses cached images. `FRESH_MANIFEST` remains accepted as a deprecated alias of `FRESH_TEMPLATE`. Both accept `1`, `true`, and `yes` (case-insensitive) and are read at startup.
 

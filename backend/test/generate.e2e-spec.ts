@@ -241,7 +241,6 @@ describe('template parameters endpoint', () => {
         parameters: [
           {
             name: 'hueShift',
-            placeholder: 'HUE_SHIFT',
             type: 'integer',
             required: false,
             default: 0,
