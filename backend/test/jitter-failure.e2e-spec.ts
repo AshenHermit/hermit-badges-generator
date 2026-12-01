@@ -4,24 +4,31 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium, type Browser, type Page } from 'playwright-core';
+import { TemplateManifestService } from '../src/templates/template-manifest.service';
+import { TemplateService } from '../src/rendering/template.service';
+import { TemplateParamsService } from '../src/templates/template-params.service';
 
 const TEMPLATE_DIR = path.resolve(
   __dirname,
   '../assets/templates/garrison-cat-badge',
 );
-const SOURCE_TEMPLATE = path.join(TEMPLATE_DIR, 'template.html');
 const TIMEOUT_MS = 12000;
 
 function prepareTemplate(mutate?: (html: string) => string): string {
-  let html = fs.readFileSync(SOURCE_TEMPLATE, 'utf8');
-  html = html
-    .replace(/\{\{LEFT\}\}/g, 'LEFT')
-    .replace(/\{\{RIGHT\}\}/g, 'RIGHT')
-    .replace(/\{\{COLOR\}\}/g, '#7EC17E')
-    .replace(/\{\{TEXT_COLOR\}\}/g, '#e8e6df')
-    .replace(/\{\{EARS_POSITION\}\}/g, 'left');
+  const definition = new TemplateManifestService().get('garrison-cat-badge');
+  const normalized = new TemplateParamsService().resolve(definition, {
+    left: 'LEFT',
+    right: 'RIGHT',
+    color: '#7EC17E',
+    textColor: '#e8e6df',
+    earsPosition: 'left',
+  });
+  let html = new TemplateService().renderHtml(definition, normalized);
   if (mutate) html = mutate(html);
-  const tempPath = path.join(TEMPLATE_DIR, `jitter-test-${randomUUID()}.html`);
+  const tempPath = path.join(
+    definition.assetDir,
+    `jitter-test-${randomUUID()}.html`,
+  );
   fs.writeFileSync(tempPath, html, 'utf8');
   return tempPath;
 }
