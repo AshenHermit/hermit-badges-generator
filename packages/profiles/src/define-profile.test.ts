@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defineProfile } from './define-profile.js';
+import { defineProfile, type Values } from './define-profile.js';
 
 const INVALID = /Invalid profile manifest/;
 
@@ -129,3 +129,45 @@ describe('defineProfile validation', () => {
     ).not.toThrow();
   });
 });
+
+// Compile-time assertions for Values<>: checked by `check-types`, not at runtime.
+const valuesManifest = defineProfile({
+  id: 'values-check',
+  variables: [
+    { name: 'left', type: 'string', required: true },
+    {
+      name: 'tone',
+      type: 'select',
+      required: false,
+      default: 'a',
+      options: [{ value: 'a', label: 'A' }],
+    },
+  ],
+  animations: [
+    { slug: 'none' },
+    {
+      slug: 'hue',
+      fps: 24,
+      durationMs: 2000,
+      variables: [
+        { name: 'hueShift', type: 'integer', required: false, default: 0, min: 0, max: 360 },
+        { name: 'hueMode', type: 'string', required: true },
+      ],
+    },
+  ],
+});
+
+type TestValues = Values<typeof valuesManifest>;
+
+// @ts-expect-error `tone` is a base variable: required even though it has a default.
+const missingBaseWithDefault: TestValues = { left: 'x' };
+
+// Animation variable with a default is optional; the required one is supplied.
+const animationDefaultOmitted: TestValues = { left: 'x', tone: 'a', hueMode: 'fast' };
+
+// @ts-expect-error `hueMode` is animation-scoped without a default, so it is required.
+const missingAnimationRequired: TestValues = { left: 'x', tone: 'a' };
+
+void missingBaseWithDefault;
+void animationDefaultOmitted;
+void missingAnimationRequired;

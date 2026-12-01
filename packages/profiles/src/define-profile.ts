@@ -18,7 +18,13 @@ type UnionToIntersection<U> = (
   ? I
   : never;
 
-type VariableValues<V> = V extends { name: infer N extends string }
+/** Base variables are always required props, even when they declare a default. */
+type BaseValues<V> = V extends { name: infer N extends string }
+  ? { [K in N]: string }
+  : never;
+
+/** Animation-scoped variables are optional only when they declare a default. */
+type AnimationVariableValues<V> = V extends { name: infer N extends string }
   ? 'default' extends keyof V
     ? { [K in N]?: string }
     : { [K in N]: string }
@@ -39,7 +45,8 @@ type AnimationVariables<C extends ProfileConfig> = C extends {
  * animation-scoped variables are optional only when they declare a default.
  */
 export type Values<C extends ProfileConfig> = UnionToIntersection<
-  VariableValues<C['variables'][number]> | VariableValues<AnimationVariables<C>>
+  | BaseValues<C['variables'][number]>
+  | AnimationVariableValues<AnimationVariables<C>>
 >;
 
 const TYPES: TemplateVariableType[] = ['string', 'color', 'integer', 'select'];
