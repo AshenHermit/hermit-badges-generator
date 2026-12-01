@@ -1,4 +1,4 @@
-import { createElement } from 'react';
+import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { defineProfile, scriptJson } from './define-profile.js';
 import Badge, { type BadgeProps } from './mglaroute-badge/Badge.js';
@@ -10,9 +10,14 @@ import type { Profile } from './types.js';
 const registry: Profile[] = [];
 export const profiles: readonly Profile[] = registry;
 
+/** React SSR omits the doctype; full documents need it to avoid quirks mode. */
+export function renderDocument(element: ReactElement): string {
+  return `<!doctype html>${renderToStaticMarkup(element)}`;
+}
+
 registry.push({
   ...mglarouteBadgeManifest,
-  render: (values) => renderToStaticMarkup(createElement(Badge, values as BadgeProps)),
+  render: (values) => renderDocument(createElement(Badge, values as BadgeProps)),
 });
 
 export function getProfile(id: string): Profile | undefined {

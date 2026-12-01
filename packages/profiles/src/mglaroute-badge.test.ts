@@ -15,6 +15,7 @@ describe('mglaroute-badge SSR', () => {
   it('interpolates values without token placeholders', () => {
     const html = renderProfile('mglaroute-badge', values);
 
+    expect(html.startsWith('<!doctype html>')).toBe(true);
     expect(html).toContain('"rgb(255, 0, 0)"');
     expect(html).toContain('Number("90")');
     expect(html).toContain('Hello');
