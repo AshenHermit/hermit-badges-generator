@@ -67,7 +67,7 @@ describe('GenerationService.generateHtml', () => {
       hueShift: '90',
     });
 
-    expect(html).not.toContain('{{HUE_SHIFT}}');
+    expect(html).not.toContain('{{');
     expect(html).toContain('Number("90")');
     expect(html).toContain('data-badge-animation="hue"');
   });

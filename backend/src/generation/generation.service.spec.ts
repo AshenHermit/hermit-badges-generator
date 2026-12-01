@@ -26,7 +26,8 @@ describe('GenerationService', () => {
   let createKeySpy: jest.SpyInstance;
   let service: GenerationService;
   const manifests = new TemplateManifestService();
-  const definition = manifests.get('mglaroute-badge');
+  // WATCH-mode reload replaces definition objects; re-read for each test.
+  let definition = manifests.get('mglaroute-badge');
 
   function queryWith(overrides: Record<string, unknown> = {}): Record<string, string> {
     // HTTP query strings are always strings; keep unit inputs realistic.
@@ -73,6 +74,7 @@ describe('GenerationService', () => {
     delete process.env.FRESH_TEMPLATE;
     delete process.env.FRESH_MANIFEST;
     delete process.env.WATCH;
+    definition = manifests.get('mglaroute-badge');
     badgeCache = {
       get: jest.fn().mockResolvedValue(undefined),
       set: jest.fn().mockResolvedValue(undefined),

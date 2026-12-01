@@ -1,59 +1,31 @@
 import { BadRequestException } from '@nestjs/common';
+import { NO_ANIMATION } from '@badges/profiles';
+import type {
+  AnimationProfile,
+  Profile,
+  TemplateVariable,
+} from '@badges/profiles';
 
-export type TemplateVariableType = 'string' | 'color' | 'integer' | 'select';
+export type {
+  AnimationProfile,
+  Profile,
+  ProfileConfig,
+  ResizeKernel,
+  SelectOption,
+  TemplateVariable,
+  TemplateVariableType,
+  Values,
+} from '@badges/profiles';
+export {
+  ANIMATION_SLUG_PATTERN,
+  NO_ANIMATION,
+  RESERVED_PARAMS,
+  RESIZE_KERNELS,
+} from '@badges/profiles';
 
-export interface SelectOption {
-  value: string;
-  label: string;
-}
-
-export interface TemplateVariable {
-  name: string;
-  placeholder: string;
-  type: TemplateVariableType;
-  required: boolean;
-  default?: string | number;
-  description?: string;
-  maxLength?: number;
-  pattern?: string;
-  min?: number;
-  max?: number;
-  options?: SelectOption[];
-}
-
-export interface AnimationProfile {
-  slug: string;
-  /** Frames per second; absent only for the static `none` profile. */
-  fps?: number;
-  /** Loop duration in milliseconds; absent only for the static `none` profile. */
-  durationMs?: number;
-  /** Variables activated while this profile is selected, in addition to the base variables. */
-  variables?: TemplateVariable[];
-}
-
-export interface TemplateDefinition {
-  id: string;
-  /** Absolute path to the HTML template file. */
-  file: string;
-  variables: TemplateVariable[];
-  /** Sharp resampling kernel used for the final resize; undefined keeps sharp's default. */
-  resizeKernel?: ResizeKernel;
-  /** Animation profiles declared by the manifest; absent when the manifest omits the field. */
-  animations?: AnimationProfile[];
-}
+export type TemplateDefinition = Profile & { assetDir: string };
 
 export const TEMPLATE_ID_PATTERN = /^[a-z0-9-]+$/;
-export const NO_ANIMATION = 'none';
-export const ANIMATION_SLUG_PATTERN = /^[a-z0-9-]+$/;
-export const RESERVED_PARAMS = ['template', 'format', 'height', 'animation'] as const;
-export const RESIZE_KERNELS = [
-  'nearest',
-  'cubic',
-  'mitchell',
-  'lanczos2',
-  'lanczos3',
-] as const;
-export type ResizeKernel = (typeof RESIZE_KERNELS)[number];
 
 const RGB_PATTERN =
   /^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/;

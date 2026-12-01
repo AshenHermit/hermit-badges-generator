@@ -9,7 +9,6 @@ import { TemplateManifestService } from './template-manifest.service';
 function toParameter(variable: TemplateVariable): Record<string, unknown> {
   return {
     name: variable.name,
-    placeholder: variable.placeholder,
     type: variable.type,
     required: variable.required,
     ...(variable.default !== undefined ? { default: variable.default } : {}),

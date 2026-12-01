@@ -6,6 +6,7 @@
   "targets": {
     "dev": {
       "executor": "nx:run-commands",
+      "dependsOn": ["profiles:build"],
       "options": {
         "command": "pnpm run start:dev",
         "cwd": "backend"
@@ -23,6 +24,7 @@
     },
     "test": {
       "executor": "nx:run-commands",
+      "dependsOn": ["profiles:build"],
       "options": {
         "command": "pnpm run test",
         "cwd": "backend"
@@ -30,6 +32,7 @@
     },
     "test:e2e": {
       "executor": "nx:run-commands",
+      "dependsOn": ["profiles:build"],
       "options": {
         "command": "pnpm run test:e2e",
         "cwd": "backend"
@@ -37,6 +40,7 @@
     },
     "serve": {
       "executor": "nx:run-commands",
+      "dependsOn": ["profiles:build"],
       "options": {
         "command": "pnpm run start",
         "cwd": "backend"
