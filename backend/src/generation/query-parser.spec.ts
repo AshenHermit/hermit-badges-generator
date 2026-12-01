@@ -140,7 +140,6 @@ describe('parseGenerateParams', () => {
           variables: [
             {
               name: 'hueShift',
-              placeholder: 'HUE_SHIFT',
               type: 'integer' as const,
               required: true,
               min: 0,

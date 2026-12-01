@@ -16,7 +16,7 @@ describe('TemplateManifestService', () => {
     const definition = manifests.get('mglaroute-badge');
 
     expect(definition.id).toBe('mglaroute-badge');
-    expect(definition.variables[0]).not.toHaveProperty('placeholder');
+    expect(definition.variables.every((v) => !('placeholder' in v))).toBe(true);
     expect(definition.animations).toEqual([
       { slug: 'none' },
       {

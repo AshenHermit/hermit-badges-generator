@@ -1,6 +1,5 @@
 import type { CSSProperties } from 'react';
-import { scriptJson } from '../define-profile.js';
-import type { Values } from '../define-profile.js';
+import { scriptJson, type Values } from '../define-profile.js';
 import { manifest } from './manifest.js';
 
 export type BadgeProps = Values<typeof manifest>;

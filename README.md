@@ -121,7 +121,7 @@ Returns the sorted list of available template ids, e.g. `["garrison-cat-badge", 
 
 ### `GET /api/v1/templates/:id`
 
-Returns metadata for one template: `{ "id": "mglaroute-badge", "parameters": [{ "name": "left", "placeholder": "LEFT", "type": "string", "required": true, ... }], "animations": [{ "slug": "none" }, { "slug": "hue", "fps": 24, "durationMs": 2000 }] }`. Use this to discover which query parameters `/api/v1/generate` accepts, and which animation profiles a template declares. Unknown ids return `400`.
+Returns metadata for one template: `{ "id": "mglaroute-badge", "parameters": [{ "name": "left", "type": "string", "required": true, ... }], "animations": [{ "slug": "none" }, { "slug": "hue", "fps": 24, "durationMs": 2000 }] }`. Use this to discover which query parameters `/api/v1/generate` accepts, and which animation profiles a template declares. Unknown ids return `400`.
 
 ### Animation profiles
 

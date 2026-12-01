@@ -39,12 +39,14 @@ describe('mglaroute-badge SSR', () => {
     const html = renderProfile('mglaroute-badge', {
       ...values,
       borderColor: '</script><script>alert(1)</script>',
-      hueShift: '1</script><script>alert(2)</script>',
+      hueShift: '1\u2028<script>\u2029alert(2)</script>',
     });
 
     expect(html).not.toContain('<script>alert(1)</script>');
     expect(html).not.toContain('<script>alert(2)</script>');
     expect(html).toContain('"\\u003c/script>');
+    expect(html).not.toContain('\u2028');
+    expect(html).not.toContain('\u2029');
   });
 
   it('declares both animation slugs with hue timing', () => {

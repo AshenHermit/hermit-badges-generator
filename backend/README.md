@@ -17,40 +17,39 @@ npm install
 
 ## Templates and manifest
 
-`assets/templates/<id>/template.html` is the editable source. It may contain `{{PLACEHOLDER}}` tokens; each token is backed by a variable declared in the sibling `manifest.json`. A manifest has this shape:
+`assets/templates/<id>/` holds the compiled profile module (`manifest.ts` + `Badge.tsx` + assets) published by the `@badges/profiles` workspace package. Variables are declared in `manifest.ts` via `defineProfile`; there are no `{{PLACEHOLDER}}` tokens — text values are escaped by React SSR, script values are serialized through `scriptJson()`. A manifest module looks like this:
 
-```json
-{
-  "id": "mglaroute-badge",
-  "template": "template.html",
-  "variables": [
+```ts
+import { defineProfile } from '@badges/profiles';
+
+export const manifest = defineProfile({
+  id: 'mglaroute-badge',
+  variables: [
     {
-      "name": "left",
-      "placeholder": "LEFT",
-      "type": "string",
-      "required": true,
-      "maxLength": 32,
-      "pattern": "^[^\\p{Cc}\\p{Cf}]+$"
+      name: 'left',
+      type: 'string',
+      required: true,
+      maxLength: 32,
+      pattern: '^[^\\p{Cc}\\p{Cf}]+$',
     },
     {
-      "name": "borderColor",
-      "placeholder": "BORDER_COLOR",
-      "type": "color",
-      "required": false,
-      "default": "rgb(41, 39, 45)"
-    }
+      name: 'borderColor',
+      type: 'color',
+      required: false,
+      default: 'rgb(41, 39, 45)',
+    },
   ],
-  "animations": [
-    { "slug": "none" },
-    { "slug": "hue", "fps": 24, "durationMs": 2000 }
-  ]
-}
+  animations: [
+    { slug: 'none' },
+    { slug: 'hue', fps: 24, durationMs: 2000 },
+  ],
+});
 ```
 
 Rules:
 
 - `name` is the query parameter name (`/^[a-z][A-Za-z0-9]*$/`); `template`, `format`, `height`, and `animation` are reserved.
-- `placeholder` is the `{{TOKEN}}` name (`/^[A-Z][A-Z0-9_]*$/`). String values are HTML-escaped before substitution; color and integer values are inserted after validation.
+- Type is `string`, `color`, `integer`, or `select`. String values are HTML-escaped by the SSR renderer; color and integer values are inserted into style/script text after validation.
 - `type` is `string`, `color`, `integer`, or `select`. Colors accept `#RGB`, `#RRGGBB`, or `rgb(r, g, b)` and are normalized to `rgb(r, g, b)`; integers are validated against `min`/`max`.
 - `select` requires `options`: a non-empty array of `{ "value": "...", "label": "..." }`. The query value must equal a `value`; `label` is shown in clients. `default` is a `value`.
 - `required: true` has no `default`; `required: false` must have one. Malformed manifests fail at load time.
@@ -118,7 +117,7 @@ All formats are resized by `height` from the native-size render, preserving aspe
 
 ### Animation profiles
 
-Templates declare profiles in the root-level `animations` array of `manifest.json`. Slugs match `/^[a-z0-9-]+$/` and must be unique. Animated profiles set `fps` and `durationMs`; the static `none` profile sets neither and yields exactly one frame. The default profile is `none` when declared, otherwise the first declared profile. `GET /api/v1/templates/:id` returns the profiles for each template.
+Templates declare profiles in the `animations` array of `manifest.ts` (via `defineProfile`). Slugs match `/^[a-z0-9-]+$/` and must be unique. Animated profiles set `fps` and `durationMs`; the static `none` profile sets neither and yields exactly one frame. The default profile is `none` when declared, otherwise the first declared profile. `GET /api/v1/templates/:id` returns the profiles for each template.
 
 `animation` is validated against the declared profiles for every format, but only changes the output for `format=gif`; an unknown slug returns `400`. An animated profile requires the template to expose `window.setBadgeTime(t, slug)`: `t` is the frame time in milliseconds and `slug` is the selected profile. The backend calls it before capturing each frame. Templates with CSS animations must pause their own animations while frames are captured so renders stay deterministic — `mglaroute-badge` does this.
 
@@ -139,7 +138,7 @@ npm run test:e2e
 
 Run e2e with `WATCH=false`, `CACHE_DISABLED=false`, and `FRESH_MANIFEST=false` in the environment so the cache-separation assertions are exercised. GIF e2e tests invoke ffmpeg; set `FFMPEG_PATH` if the binary is not on `PATH`.
 
-Use `--runInBand` for the full unit suite: `template.service.spec.ts` temporarily rewrites `template.html` and restores the original bytes in `finally`.
+Use `--runInBand` for the full unit suite: `template.service.spec.ts` temporarily rewrites a temp template file and restores the original bytes in `finally`.
 
 Golden PNG regeneration is env-gated (no HTTP download needed). Provenance is recorded in `test/golden/README.md`.
 
