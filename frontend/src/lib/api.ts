@@ -44,7 +44,7 @@ export function defaultValues(meta: TemplateMetadata): ParameterValues {
       values[parameter.name] = String(parameter.default);
     } else if (parameter.required) {
       values[parameter.name] =
-        SAMPLE_VALUES[parameter.name] ?? parameter.placeholder;
+        SAMPLE_VALUES[parameter.name] ?? parameter.name;
     } else {
       values[parameter.name] = "";
     }

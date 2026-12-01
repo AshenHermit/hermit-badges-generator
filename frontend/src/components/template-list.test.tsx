@@ -8,8 +8,8 @@ const templates: TemplateMetadata[] = [
   {
     id: "hermit-frame",
     parameters: [
-      { name: "left", placeholder: "LEFT", type: "string", required: true },
-      { name: "right", placeholder: "RIGHT", type: "string", required: true },
+      { name: "left", type: "string", required: true },
+      { name: "right", type: "string", required: true },
     ],
   },
   { id: "simple-badge", parameters: [] },

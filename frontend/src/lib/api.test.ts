@@ -18,7 +18,6 @@ const selectMeta: TemplateMetadata = {
   parameters: [
     {
       name: "theme",
-      placeholder: "THEME",
       type: "select",
       required: true,
       options: [
@@ -28,7 +27,6 @@ const selectMeta: TemplateMetadata = {
     },
     {
       name: "density",
-      placeholder: "DENSITY",
       type: "select",
       required: false,
       default: "compact",
@@ -45,15 +43,13 @@ const meta: TemplateMetadata = {
   parameters: [
     {
       name: "left",
-      placeholder: "LEFT",
       type: "string",
       required: true,
       maxLength: 32,
     },
-    { name: "right", placeholder: "RIGHT", type: "string", required: true },
+    { name: "right", type: "string", required: true },
     {
       name: "borderColor",
-      placeholder: "rgb(41,39,45)",
       type: "color",
       required: false,
       default: "rgb(41,39,45)",
@@ -157,7 +153,7 @@ describe("defaultAnimationValues", () => {
   const withProfile: TemplateMetadata = {
     id: "animated",
     parameters: [
-      { name: "left", placeholder: "LEFT", type: "string", required: true },
+      { name: "left", type: "string", required: true },
     ],
     animations: [
       { slug: "none" },
@@ -168,7 +164,6 @@ describe("defaultAnimationValues", () => {
         parameters: [
           {
             name: "hueShift",
-            placeholder: "HUE_SHIFT",
             type: "integer",
             required: false,
             default: "0",
@@ -225,6 +220,21 @@ describe("defaultValues", () => {
     });
   });
 
+  it("falls back to the parameter name when a required param has no sample value", () => {
+    const unnamed = {
+      id: "hermit-frame",
+      parameters: [
+        { name: "textColor", type: "color", required: true },
+        { name: "left", type: "string", required: true },
+      ],
+    } as unknown as TemplateMetadata;
+
+    expect(defaultValues(unnamed)).toEqual({
+      textColor: "textColor",
+      left: "Hawoo",
+    });
+  });
+
   it("uses the first option for required selects and the default for optional ones", () => {
     expect(defaultValues(selectMeta)).toEqual({
       theme: "dark",
@@ -240,7 +250,6 @@ describe("defaultValues", () => {
       parameters: [
         {
           name: "hueShift",
-          placeholder: "HUE_SHIFT",
           type: "integer",
           required: false,
           default: 0,

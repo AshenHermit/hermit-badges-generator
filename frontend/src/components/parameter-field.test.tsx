@@ -22,7 +22,6 @@ describe("ParameterField", () => {
       <ParameterField
         parameter={{
           name: "theme",
-          placeholder: "THEME",
           type: "select",
           required: true,
           options: [

@@ -1,4 +1,5 @@
 import { TemplatesController } from './templates.controller';
+import { TemplateManifestService } from './template-manifest.service';
 
 const variable = {
   name: 'theme',
@@ -39,6 +40,25 @@ it('exposes animation profiles in metadata', () => {
   } as never);
 
   expect(controller.getParameters('demo')).toHaveProperty('animations', animations);
+});
+
+it('exposes parameters without placeholder for a real profile', () => {
+  const controller = new TemplatesController(new TemplateManifestService());
+
+  const response = controller.getParameters('mglaroute-badge') as {
+    parameters: Record<string, unknown>[];
+  };
+
+  for (const parameter of response.parameters) {
+    expect(parameter).not.toHaveProperty('placeholder');
+    expect(parameter).toMatchObject(
+      expect.objectContaining({
+        name: expect.any(String),
+        type: expect.any(String),
+        required: expect.any(Boolean),
+      }),
+    );
+  }
 });
 
 it('exposes profile variables as animation parameters in metadata', () => {

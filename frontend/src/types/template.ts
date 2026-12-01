@@ -2,7 +2,6 @@ export type ParameterType = "string" | "color" | "integer" | "select";
 
 export interface TemplateParameter {
   name: string;
-  placeholder: string;
   type: ParameterType;
   required: boolean;
   default?: string;

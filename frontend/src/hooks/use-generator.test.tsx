@@ -7,11 +7,10 @@ import { useGenerator } from "@/hooks/use-generator";
 const template: TemplateMetadata = {
   id: "hermit-frame",
   parameters: [
-    { name: "left", placeholder: "LEFT", type: "string", required: true },
-    { name: "right", placeholder: "RIGHT", type: "string", required: true },
+    { name: "left", type: "string", required: true },
+    { name: "right", type: "string", required: true },
     {
       name: "borderColor",
-      placeholder: "#000000",
       type: "color",
       required: false,
       default: "#0b0b0b",
@@ -29,7 +28,6 @@ const animatedTemplate: TemplateMetadata = {
       parameters: [
         {
           name: "hueShift",
-          placeholder: "HUE_SHIFT",
           type: "integer",
           required: false,
           default: "0",

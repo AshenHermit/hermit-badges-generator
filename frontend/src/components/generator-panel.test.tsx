@@ -21,9 +21,9 @@ vi.mock("@/lib/api", async (importOriginal) => {
 const template: TemplateMetadata = {
   id: "hermit-frame",
   parameters: [
-    { name: "left", placeholder: "LEFT", type: "string", required: true, maxLength: 32 },
-    { name: "right", placeholder: "RIGHT", type: "string", required: true },
-    { name: "borderColor", placeholder: "#29272D", type: "color", required: false, default: "#29272D" },
+    { name: "left", type: "string", required: true, maxLength: 32 },
+    { name: "right", type: "string", required: true },
+    { name: "borderColor", type: "color", required: false, default: "#29272D" },
   ],
 };
 
@@ -38,7 +38,6 @@ const animatedTemplate: TemplateMetadata = {
       parameters: [
         {
           name: "hueShift",
-          placeholder: "HUE_SHIFT",
           type: "integer",
           required: false,
           default: "0",
