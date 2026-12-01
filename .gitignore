@@ -4,6 +4,7 @@
 **/*.tsbuildinfo
 **/coverage/
 **/.env
+**/.env.local
 .env.prod
 *.log
 .nx/

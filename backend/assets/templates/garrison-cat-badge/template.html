@@ -269,7 +269,11 @@
         }
 
         let resizeObserver = null;
-        let refreshTimer = null;
+        let paintFrame = 0;
+        let lastPaintTime = -Infinity;
+        let lastFrameTime = 0;
+        let activeFrames = 0;
+        let firstPaintFailures = 0;
         let resolveFirstPaint = null;
         let rejectFirstPaint = null;
         const firstPaint = new Promise(function (resolve, reject) {
@@ -278,9 +282,9 @@
         });
 
         disposeLiveSource = function () {
-          if (refreshTimer !== null) {
-            clearInterval(refreshTimer);
-            refreshTimer = null;
+          if (paintFrame) {
+            cancelAnimationFrame(paintFrame);
+            paintFrame = 0;
           }
           if (resizeObserver) {
             resizeObserver.disconnect();
@@ -316,19 +320,30 @@
               const resolve = resolveFirstPaint;
               resolveFirstPaint = null;
               rejectFirstPaint = null;
+              firstPaintFailures = 0;
               resolve();
             }
             if (typeof liveSourceUpdated === "function") liveSourceUpdated();
           } catch (error) {
             if (rejectFirstPaint) {
-              const reject = rejectFirstPaint;
-              resolveFirstPaint = null;
-              rejectFirstPaint = null;
-              reject(error);
+              // A hidden or inert iframe has no cached paint record. That is
+              // transient: keep the source canvas and retry when it is shown.
+              const noPaintRecord =
+                error &&
+                error.name === 'InvalidStateError' &&
+                /No cached paint record/.test(error.message || '');
+              if (!noPaintRecord) {
+                firstPaintFailures += 1;
+                if (activeFrames >= 3 && firstPaintFailures >= 6) {
+                  const reject = rejectFirstPaint;
+                  resolveFirstPaint = null;
+                  rejectFirstPaint = null;
+                  reject(error);
+                }
+              }
               return;
             }
-            warnLivePreview(error);
-            disposeLiveSource();
+            // Keep the last good frame and retry on the next scheduled repaint.
           }
         };
 
@@ -349,15 +364,25 @@
             canvas.width = width;
             canvas.height = height;
           }
-          canvas.requestPaint();
         };
         resizeObserver = new ResizeObserver(resize);
         resizeObserver.observe(badge);
 
+        const schedulePaint = function (now) {
+          // An inactive iframe gets a stray frame or none at all and has no
+          // cached paint record. Only paint while frames arrive continuously.
+          activeFrames =
+            lastFrameTime > 0 && now - lastFrameTime < 100 ? activeFrames + 1 : 1;
+          lastFrameTime = now;
+          if (activeFrames >= 3 && now - lastPaintTime >= 500) {
+            lastPaintTime = now;
+            canvas.requestPaint();
+          }
+          paintFrame = requestAnimationFrame(schedulePaint);
+        };
         window.__liveBadgeSource = canvas;
-        canvas.requestPaint();
+        paintFrame = requestAnimationFrame(schedulePaint);
         await firstPaint;
-        refreshTimer = setInterval(() => canvas.requestPaint(), 500);
       }
 
       async function createJitterApp(width, height) {
