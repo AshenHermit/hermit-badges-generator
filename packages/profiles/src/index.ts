@@ -3,6 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { defineProfile, scriptJson } from './define-profile.js';
 import Badge, { type BadgeProps } from './mglaroute-badge/Badge.js';
 import { manifest as mglarouteBadgeManifest } from './mglaroute-badge/manifest.js';
+import GarrisonCatBadge, { type BadgeProps as GarrisonCatBadgeProps } from './garrison-cat-badge/Badge.js';
+import { manifest as garrisonCatBadgeManifest } from './garrison-cat-badge/manifest.js';
 import type { Profile } from './types.js';
 
 // Kept mutable here so profile modules can register themselves in later tasks;
@@ -18,6 +20,12 @@ export function renderDocument(element: ReactElement): string {
 registry.push({
   ...mglarouteBadgeManifest,
   render: (values) => renderDocument(createElement(Badge, values as BadgeProps)),
+});
+
+registry.push({
+  ...garrisonCatBadgeManifest,
+  render: (values) =>
+    renderDocument(createElement(GarrisonCatBadge, values as GarrisonCatBadgeProps)),
 });
 
 export function getProfile(id: string): Profile | undefined {
