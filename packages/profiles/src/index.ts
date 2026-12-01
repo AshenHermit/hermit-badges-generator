@@ -1,10 +1,19 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { defineProfile, scriptJson } from './define-profile.js';
+import Badge, { type BadgeProps } from './mglaroute-badge/Badge.js';
+import { manifest as mglarouteBadgeManifest } from './mglaroute-badge/manifest.js';
 import type { Profile } from './types.js';
 
 // Kept mutable here so profile modules can register themselves in later tasks;
 // external consumers see only the readonly view.
 const registry: Profile[] = [];
 export const profiles: readonly Profile[] = registry;
+
+registry.push({
+  ...mglarouteBadgeManifest,
+  render: (values) => renderToStaticMarkup(createElement(Badge, values as BadgeProps)),
+});
 
 export function getProfile(id: string): Profile | undefined {
   return profiles.find((profile) => profile.id === id);
