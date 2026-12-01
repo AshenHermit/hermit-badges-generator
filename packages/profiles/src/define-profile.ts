@@ -1,0 +1,328 @@
+import {
+  ANIMATION_SLUG_PATTERN,
+  NO_ANIMATION,
+  RESERVED_PARAMS,
+  RESIZE_KERNELS,
+  type AnimationProfile,
+  type ProfileConfig,
+  type ResizeKernel,
+  type SelectOption,
+  type TemplateVariable,
+  type TemplateVariableType,
+} from './types.js';
+
+/** Merge the object types produced for each variable into a single props type. */
+type UnionToIntersection<U> = (
+  U extends unknown ? (arg: U) => void : never
+) extends (arg: infer I) => void
+  ? I
+  : never;
+
+type VariableValues<V> = V extends { name: infer N extends string }
+  ? 'default' extends keyof V
+    ? { [K in N]?: string }
+    : { [K in N]: string }
+  : never;
+
+type AnimationVariables<C extends ProfileConfig> = C extends {
+  animations: readonly (infer A)[];
+}
+  ? A extends { variables?: infer V }
+    ? NonNullable<V> extends readonly (infer Item)[]
+      ? Item
+      : never
+    : never
+  : never;
+
+/**
+ * String props described by a manifest: base variables are required, and
+ * animation-scoped variables are optional only when they declare a default.
+ */
+export type Values<C extends ProfileConfig> = UnionToIntersection<
+  VariableValues<C['variables'][number]> | VariableValues<AnimationVariables<C>>
+>;
+
+const TYPES: TemplateVariableType[] = ['string', 'color', 'integer', 'select'];
+const VARIABLE_NAME_PATTERN = /^[a-z][A-Za-z0-9]*$/;
+const RGB_PATTERN = /^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/;
+
+const MAX_ANIMATION_FPS = 60;
+const MAX_ANIMATION_DURATION_MS = 25_000;
+const MAX_ANIMATION_FRAMES = 600;
+
+function fail(reason: string): Error {
+  return new Error(`Invalid profile manifest: ${reason}`);
+}
+
+/** Color defaults are validated at build/import time, as in the old parser. */
+function normalizeColor(raw: string, field: string): string {
+  let r: number;
+  let g: number;
+  let b: number;
+
+  if (raw.startsWith('#')) {
+    const hex = raw.slice(1);
+    if (/^[\da-fA-F]{3}$/.test(hex)) {
+      r = parseInt(hex[0] + hex[0], 16);
+      g = parseInt(hex[1] + hex[1], 16);
+      b = parseInt(hex[2] + hex[2], 16);
+    } else if (/^[\da-fA-F]{6}$/.test(hex)) {
+      r = parseInt(hex.slice(0, 2), 16);
+      g = parseInt(hex.slice(2, 4), 16);
+      b = parseInt(hex.slice(4, 6), 16);
+    } else {
+      throw fail(`${field}: expected #RGB, #RRGGBB or rgb(r, g, b)`);
+    }
+  } else {
+    const match = RGB_PATTERN.exec(raw);
+    if (!match) {
+      throw fail(`${field}: expected #RGB, #RRGGBB or rgb(r, g, b)`);
+    }
+    [r, g, b] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  }
+
+  if ([r, g, b].some((channel) => channel > 255)) {
+    throw fail(`${field}: color channels must be 0-255`);
+  }
+  return `rgb(${r}, ${g}, ${b})`;
+}
+
+function parseResizeKernel(raw: unknown): ResizeKernel | undefined {
+  if (raw === undefined) return undefined;
+  if (typeof raw === 'string' && (RESIZE_KERNELS as readonly string[]).includes(raw)) {
+    return raw as ResizeKernel;
+  }
+  throw fail(`resizeKernel: must be one of ${RESIZE_KERNELS.join(', ')}`);
+}
+
+function parseAnimationTiming(
+  raw: unknown,
+  slug: string,
+  field: 'fps' | 'durationMs',
+  max: number,
+): number {
+  if (typeof raw !== 'number' || !Number.isInteger(raw) || raw < 1 || raw > max) {
+    throw fail(`animation "${slug}" ${field} must be an integer 1-${max}`);
+  }
+  return raw;
+}
+
+function parseVariable(value: unknown): TemplateVariable {
+  if (typeof value !== 'object' || value === null) {
+    throw fail('variable must be an object');
+  }
+  const raw = value as Record<string, unknown>;
+  const { name, type, required, default: defaultValue } = raw;
+
+  if (typeof name !== 'string' || !VARIABLE_NAME_PATTERN.test(name)) {
+    throw fail('variable name must match /^[a-z][A-Za-z0-9]*$/');
+  }
+  if ((RESERVED_PARAMS as readonly string[]).includes(name)) {
+    throw fail(`variable "${name}" is a reserved query parameter`);
+  }
+  if (typeof type !== 'string' || !TYPES.includes(type as TemplateVariableType)) {
+    throw fail(`variable "${name}" has an unknown type`);
+  }
+  if (typeof required !== 'boolean') {
+    throw fail(`variable "${name}" must declare required`);
+  }
+  if (defaultValue !== undefined && typeof defaultValue !== 'string' && typeof defaultValue !== 'number') {
+    throw fail(`variable "${name}" has a non-primitive default`);
+  }
+  if (required && defaultValue !== undefined) {
+    throw fail(`required variable "${name}" must not have a default`);
+  }
+  if (!required && defaultValue === undefined) {
+    throw fail(`optional variable "${name}" must have a default`);
+  }
+
+  const variable: TemplateVariable = {
+    name,
+    type: type as TemplateVariableType,
+    required,
+  };
+  if (defaultValue !== undefined) variable.default = defaultValue;
+  if (typeof raw.description === 'string') variable.description = raw.description;
+
+  if (variable.type === 'string') {
+    if (raw.maxLength !== undefined) {
+      if (typeof raw.maxLength !== 'number' || raw.maxLength < 1) {
+        throw fail(`variable "${name}" has an invalid maxLength`);
+      }
+      variable.maxLength = raw.maxLength;
+    }
+    if (raw.pattern !== undefined) {
+      if (typeof raw.pattern !== 'string') {
+        throw fail(`variable "${name}" has an invalid pattern`);
+      }
+      variable.pattern = raw.pattern;
+    }
+  }
+  if (variable.type === 'integer') {
+    for (const key of ['min', 'max'] as const) {
+      if (raw[key] !== undefined) {
+        if (typeof raw[key] !== 'number' || !Number.isInteger(raw[key])) {
+          throw fail(`variable "${name}" has an invalid ${key}`);
+        }
+        variable[key] = raw[key] as number;
+      }
+    }
+    if (variable.min !== undefined && variable.max !== undefined && variable.min > variable.max) {
+      throw fail(`variable "${name}" has min greater than max`);
+    }
+  }
+  if (variable.type === 'color' && variable.default !== undefined) {
+    normalizeColor(String(variable.default), variable.name);
+  }
+  if (variable.type === 'select') {
+    if (!Array.isArray(raw.options) || raw.options.length === 0) {
+      throw fail(`variable "${name}" requires a non-empty options array`);
+    }
+    const values = new Set<string>();
+    const options: SelectOption[] = [];
+    for (const optionRaw of raw.options) {
+      if (typeof optionRaw !== 'object' || optionRaw === null) {
+        throw fail(`variable "${name}" has an invalid option`);
+      }
+      const option = optionRaw as Record<string, unknown>;
+      if (typeof option.value !== 'string' || option.value.length === 0) {
+        throw fail(`variable "${name}" has an option with an invalid value`);
+      }
+      if (typeof option.label !== 'string' || option.label.length === 0) {
+        throw fail(`variable "${name}" has an option with an invalid label`);
+      }
+      if (values.has(option.value)) {
+        throw fail(`variable "${name}" has duplicate option value "${option.value}"`);
+      }
+      values.add(option.value);
+      options.push({ value: option.value, label: option.label });
+    }
+    variable.options = options;
+    if (defaultValue !== undefined && (typeof defaultValue !== 'string' || !values.has(defaultValue))) {
+      throw fail(`variable "${name}" default must be one of the option values`);
+    }
+  } else if (raw.options !== undefined) {
+    throw fail(`variable "${name}" has options but is not a select`);
+  }
+  return variable;
+}
+
+function parseProfileVariables(raw: unknown, slug: string): TemplateVariable[] | undefined {
+  if (raw === undefined) return undefined;
+  if (!Array.isArray(raw)) {
+    throw fail(`animation "${slug}" variables must be an array`);
+  }
+  const variables = raw.map((value, index) => {
+    try {
+      return parseVariable(value);
+    } catch (error) {
+      throw fail(
+        `animation "${slug}" variables[${index}]: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  });
+  const names = new Set<string>();
+  for (const variable of variables) {
+    if (names.has(variable.name)) {
+      throw fail(`animation "${slug}" duplicate variable "${variable.name}"`);
+    }
+    names.add(variable.name);
+  }
+  return variables;
+}
+
+function parseAnimations(raw: unknown): AnimationProfile[] | undefined {
+  if (raw === undefined) return undefined;
+  if (!Array.isArray(raw)) {
+    throw fail('animations: must be an array');
+  }
+  const slugs = new Set<string>();
+  const animations: AnimationProfile[] = [];
+  for (const value of raw) {
+    if (typeof value !== 'object' || value === null) {
+      throw fail('animation: must be an object');
+    }
+    const rawProfile = value as Record<string, unknown>;
+    const { slug } = rawProfile;
+    if (typeof slug !== 'string' || !ANIMATION_SLUG_PATTERN.test(slug)) {
+      throw fail('animation slug must match /^[a-z0-9-]+$/');
+    }
+    if (slugs.has(slug)) {
+      throw fail(`duplicate animation slug "${slug}"`);
+    }
+    slugs.add(slug);
+
+    if (slug === NO_ANIMATION) {
+      if (rawProfile.fps !== undefined || rawProfile.durationMs !== undefined) {
+        throw fail(`animation "${slug}" must not declare fps or durationMs`);
+      }
+      const variables = parseProfileVariables(rawProfile.variables, slug);
+      animations.push({ slug, ...(variables ? { variables } : {}) });
+      continue;
+    }
+
+    const variables = parseProfileVariables(rawProfile.variables, slug);
+    const fps = parseAnimationTiming(rawProfile.fps, slug, 'fps', MAX_ANIMATION_FPS);
+    const durationMs = parseAnimationTiming(
+      rawProfile.durationMs,
+      slug,
+      'durationMs',
+      MAX_ANIMATION_DURATION_MS,
+    );
+    // Strict bound: 600 frames is the last accepted value, 600.01 is not.
+    if ((fps * durationMs) / 1000 > MAX_ANIMATION_FRAMES) {
+      throw fail(`animation "${slug}" must not exceed ${MAX_ANIMATION_FRAMES} frames`);
+    }
+    animations.push({ slug, fps, durationMs, ...(variables ? { variables } : {}) });
+  }
+  return animations;
+}
+
+function validateConfig(raw: unknown): void {
+  if (typeof raw !== 'object' || raw === null) {
+    throw fail('root must be an object');
+  }
+  const config = raw as Record<string, unknown>;
+  if (typeof config.id !== 'string' || config.id.length === 0) {
+    throw fail('id must be a non-empty string');
+  }
+  if (!Array.isArray(config.variables) || config.variables.length === 0) {
+    throw fail('variables must be a non-empty array');
+  }
+
+  const variables = config.variables.map(parseVariable);
+  const names = new Set<string>();
+  for (const variable of variables) {
+    if (names.has(variable.name)) throw fail(`duplicate variable "${variable.name}"`);
+    names.add(variable.name);
+  }
+
+  parseResizeKernel(config.resizeKernel);
+  const animations = parseAnimations(config.animations);
+  for (const profile of animations ?? []) {
+    for (const variable of profile.variables ?? []) {
+      if (names.has(variable.name)) {
+        throw fail(
+          `animation "${profile.slug}" variable "${variable.name}" collides with a base variable name`,
+        );
+      }
+    }
+  }
+}
+
+/**
+ * Validate a profile manifest once at module load and return it unchanged, so
+ * literal variable names and defaults survive for the `Values<>` helper.
+ */
+export function defineProfile<const C extends ProfileConfig>(config: C): C {
+  validateConfig(config);
+  return config;
+}
+
+/** JSON-safe string for inline `<script>` bodies: no raw `<`, U+2028 or U+2029. */
+export function scriptJson(value: string): string {
+  return JSON.stringify(value)
+    .replace(/</g, '\\u003c')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
