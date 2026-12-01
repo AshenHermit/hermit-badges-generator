@@ -47,7 +47,7 @@ const VARIABLE_NAME_PATTERN = /^[a-z][A-Za-z0-9]*$/;
 const RGB_PATTERN = /^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/;
 
 const MAX_ANIMATION_FPS = 60;
-const MAX_ANIMATION_DURATION_MS = 25_000;
+const MAX_ANIMATION_DURATION_MS = 10_000;
 const MAX_ANIMATION_FRAMES = 600;
 
 function fail(reason: string): Error {
@@ -269,8 +269,8 @@ function parseAnimations(raw: unknown): AnimationProfile[] | undefined {
       'durationMs',
       MAX_ANIMATION_DURATION_MS,
     );
-    // Strict bound: 600 frames is the last accepted value, 600.01 is not.
-    if ((fps * durationMs) / 1000 > MAX_ANIMATION_FRAMES) {
+    // Matches the old backend check exactly: 600 rounded frames is the cap.
+    if (Math.round((fps * durationMs) / 1000) > MAX_ANIMATION_FRAMES) {
       throw fail(`animation "${slug}" must not exceed ${MAX_ANIMATION_FRAMES} frames`);
     }
     animations.push({ slug, fps, durationMs, ...(variables ? { variables } : {}) });

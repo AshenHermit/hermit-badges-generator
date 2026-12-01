@@ -72,7 +72,7 @@ describe('defineProfile validation', () => {
     ).toThrow(INVALID);
   });
 
-  it('rejects durationMs of 10001 when it exceeds the frame cap', () => {
+  it('rejects durationMs of 10001', () => {
     expect(() =>
       defineProfile({
         id: 'test',
@@ -119,12 +119,12 @@ describe('defineProfile validation', () => {
     ).toThrow(INVALID);
   });
 
-  it('accepts fps 24 and durationMs 25000 (exactly 600 frames)', () => {
+  it('accepts fps 60 and durationMs 10000 (exactly 600 frames)', () => {
     expect(() =>
       defineProfile({
         id: 'test',
         variables: [...BASE_VARIABLES],
-        animations: [{ slug: 'hue', fps: 24, durationMs: 25000 }],
+        animations: [{ slug: 'hue', fps: 60, durationMs: 10000 }],
       }),
     ).not.toThrow();
   });
