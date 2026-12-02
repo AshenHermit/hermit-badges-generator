@@ -13,6 +13,16 @@ export {
   type ShaderEffectConfig,
   type ShaderEffectHandle,
 } from './effect-controller.js';
+export {
+  startCssEffect,
+  type CssEffectConfig,
+  type CssEffectHandle,
+} from './css-controller.js';
+export {
+  registerFrameSource,
+  unregisterFrameSource,
+  type FrameSource,
+} from './registry.js';
 export { installSetBadgeTime } from './set-badge-time.js';
 export {
   EffectPageSetup,
@@ -26,5 +36,8 @@ export {
   startLivePreview,
   defaultVertex,
   defaultFragment,
+  hueRotationShader,
+  hueRotationMatrix,
 } from './shader-primitives.js';
 export type { ShaderUniformValue } from './shader-primitives.js';
+export { requestOverlayCanvas } from './overlay-canvas.js';

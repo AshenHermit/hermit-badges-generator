@@ -2,9 +2,8 @@
 // All logic is real TypeScript - no inline JS strings.
 // SVG path data is imported from frame-data.ts as data constants.
 
-import {
-  path0, path1, path2, path3, path4, path5, path6, path7, path8, path9,
-} from './frame-data.js';
+import { framePaths } from './frame-data.js';
+import { installSetBadgeTime, registerFrameSource, startCssEffect } from '../effects/index.js';
 
 type FrameColors = {
   border: string;
@@ -14,7 +13,18 @@ type FrameColors = {
 
 /** Build an SVG frame part document with color substitutions applied. */
 function buildFrameSvg(props: string, colors: FrameColors): string {
-  const svg = [
+  const replacement: Record<string, string> = {
+    'rgb(41,39,45)': colors.border,
+    'rgb(53,52,62)': colors.leftBg,
+    'rgb(140,48,101)': colors.rightBg,
+  };
+
+  const paths = framePaths.map(
+    (path) =>
+      `<path style="fill: ${replacement[path.fill] ?? path.fill}" stroke-linecap="round"\n        d="${path.d}" />`,
+  );
+
+  return [
     '<svg',
     '  xmlns="http://www.w3.org/2000/svg"',
     '  xmlns:xlink="http://www.w3.org/1999/xlink"',
@@ -23,13 +33,9 @@ function buildFrameSvg(props: string, colors: FrameColors): string {
     '>',
     '  <desc>Created with SVGMaker Editor 3.5.0</desc>',
     '  <defs></defs>',
+    ...paths,
+    '</svg>',
   ].join('\n');
-
-  let result = svg;
-  result = result.replaceAll('rgb(41,39,45)', colors.border);
-  result = result.replaceAll('rgb(53,52,62)', colors.leftBg);
-  result = result.replaceAll('rgb(140,48,101)', colors.rightBg);
-  return result;
 }
 
 /** Generate frame part data URL and set it as a CSS custom property. */
@@ -39,9 +45,8 @@ export function generateFramePartData(
   colors: FrameColors,
 ): void {
   const svgText = buildFrameSvg(props, colors);
-  const blob = new Blob([svgText], { type: 'image/svg+xml' });
-  const url = URL.createObjectURL(blob);
-  document.documentElement.style.setProperty(varId, 'url(' + url + ')');
+  const frameData = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgText)}`;
+  document.documentElement.style.setProperty(varId, 'url("' + frameData + '")');
 }
 
 /** Apply frame data for both left and right badge parts. */
@@ -60,10 +65,12 @@ export function frameCalls(colors: FrameColors): void {
 
 /** Apply initial hue rotation for static renders. */
 export function initialHue(hueShift: number): void {
-  if (Number.isFinite(hueShift) && hueShift !== 0) {
+  // Template values arrive as strings from JSON; coerce before testing.
+  const shift = typeof hueShift === 'number' ? hueShift : Number(hueShift);
+  if (Number.isFinite(shift) && shift !== 0) {
     const badge = document.querySelector('.github-badge');
     if (badge instanceof HTMLElement) {
-      badge.style.filter = 'hue-rotate(' + hueShift + 'deg)';
+      badge.style.filter = 'hue-rotate(' + shift + 'deg)';
     }
   }
 }
@@ -71,28 +78,42 @@ export function initialHue(hueShift: number): void {
 /** Initialize the badge: apply frame colors and set up setBadgeTime API. */
 export function init(frameColors: FrameColors, hueShift: number): void {
   frameCalls(frameColors);
-
   document.getAnimations().forEach((animation) => animation.pause());
 
-  window.setBadgeTime = async function setBadgeTime(
-    t: number,
-    slug: string,
-  ): Promise<void> {
-    const badge = document.querySelector('.github-badge');
-    if (!badge) return;
-    if (slug === 'hue') {
-      (badge as HTMLElement).style.filter = 'hue-rotate(' + ((t / 2000) * 360 + hueShift) + 'deg)';
-    } else if (slug === 'none') {
-      (badge as HTMLElement).style.filter = '';
-    }
-  };
+  const shift = Number(hueShift) || 0;
+  const badge = document.querySelector<HTMLElement>('.github-badge');
+  if (!badge) return;
 
-  // Apply initial hue for static renders.
-  initialHue(hueShift);
+  // Hue is a cheap style animation: it stays on CSS (`filter`), driven by the
+  // shared frame clock. Complex effects would swap this for `startShaderEffect`
+  // without touching the host pipeline.
+  let lastFilter = '';
+  const effect = startCssEffect({
+    target: badge,
+    applyInitial: () => initialHue(shift),
+    onFrame(timeSeconds, target) {
+      const filter = 'hue-rotate(' + ((timeSeconds / 2) * 360 + shift) + 'deg)';
+      if (filter === lastFilter) return;
+      lastFilter = filter;
+      target.style.filter = filter;
+    },
+  });
+
+  installSetBadgeTime();
+  registerFrameSource(effect);
 }
 
 // Auto-bootstrap: read config from #badge-config and init.
+// Guard against double execution: the client bundle is inlined once in the
+// script tag but module evaluation order is not guaranteed, and a second run
+// would reset the frame colors and pause animations again.
+declare global {
+  interface Window {
+    __mglarouteBootstrapped?: boolean;
+  }
+}
 (function bootstrap(): void {
+  if (window.__mglarouteBootstrapped) return;
   const configEl = document.getElementById('badge-config');
   if (!configEl) {
     console.warn('mglaroute-badge: no badge-config element found');
@@ -100,11 +121,17 @@ export function init(frameColors: FrameColors, hueShift: number): void {
   }
   let config: { borderColor?: string; leftBgColor?: string; rightBgColor?: string; hueShift?: number };
   try {
-    config = JSON.parse(configEl.textContent ?? '{}');
+    // `scriptJson` stores the payload as a JSON-encoded string inside the
+    // script body, so unwrap the outer JSON layer once before parsing config.
+    const raw = configEl.textContent ?? '{}';
+    const unwrapped: unknown = JSON.parse(raw);
+    const parsed = typeof unwrapped === 'string' ? JSON.parse(unwrapped) : unwrapped;
+    config = parsed as { borderColor?: string; leftBgColor?: string; rightBgColor?: string; hueShift?: number };
   } catch {
     console.warn('mglaroute-badge: failed to parse badge-config');
     return;
   }
+  window.__mglarouteBootstrapped = true;
   void init(
     {
       border: config.borderColor ?? 'rgb(41,39,45)',

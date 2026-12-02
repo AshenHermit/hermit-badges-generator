@@ -331,10 +331,17 @@ describe('BrowserRenderer with real Chromium', () => {
         );
         try {
           await page.goto(pathToFileURL(tempPath).href);
+          // The badge applies its hue in the client script after load; wait for
+          // the class to be present instead of racing the module evaluation.
+          await page
+            .waitForFunction(() => document.querySelector('.github-badge') !== null, {
+              timeout: 10000,
+            })
+            .catch(() => undefined);
           const filter = await page.evaluate(
             () =>
-              (document.querySelector('.github-badge') as HTMLElement).style
-                .filter,
+              (document.querySelector('.github-badge') as HTMLElement | null)?.style
+                .filter ?? '',
           );
           expect(filter).toBe(expectedFilter);
         } finally {

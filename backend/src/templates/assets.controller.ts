@@ -15,6 +15,7 @@ export type FileResponse = {
 
 const CONTENT_TYPES: Record<string, string> = {
   '.png': 'image/png',
+  '.svg': 'image/svg+xml',
   '.otf': 'font/otf',
   '.ttf': 'font/ttf',
   '.js': 'text/javascript',

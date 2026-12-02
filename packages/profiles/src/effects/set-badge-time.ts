@@ -9,17 +9,6 @@
 
 import './types.js';
 
-/** Decode a data URL into the live source canvas, scaled to its size. */
-async function drawSource(url: string, canvas: HTMLCanvasElement): Promise<void> {
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-  const image = new Image();
-  image.src = url;
-  await image.decode();
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-}
-
 /** Install the generic badge-time host hook. */
 export function installSetBadgeTime(): void {
   window.setBadgeTime = async function setBadgeTime(
@@ -31,17 +20,11 @@ export function installSetBadgeTime(): void {
       throw new Error('badge effect failed');
     }
 
-    const source = window.__liveBadgeSource;
-    if (sourceDataUrl && source) {
-      try {
-        await drawSource(sourceDataUrl, source);
-      } catch (error) {
-        window.__badgeEffectFailed = true;
-        window.__badgeEffectApply = null;
-        throw error instanceof Error ? error : new Error(String(error));
-      }
-    }
-
-    window.__badgeEffectApply?.(t);
+    // The effect controller decides what to do with the optional PNG source:
+    // generate mode rasterizes it once; live-preview mode ignores it.
+    window.__badgeEffectApply?.(t, sourceDataUrl);
+    // Await paints that decode asynchronously so callers can screenshot right
+    // after this resolves.
+    await Promise.resolve();
   };
 }

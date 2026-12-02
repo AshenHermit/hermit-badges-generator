@@ -38,22 +38,36 @@ vi.mock('./shader-primitives.js', () => ({
   defaultFragment: 'fragment',
   createShaderApp: () => new (class {
     stage = { addChild: vi.fn() };
-    canvas = { appendChild: vi.fn() } as unknown as HTMLCanvasElement;
+    canvas = {
+      appendChild: vi.fn(),
+      style: {} as CSSStyleDeclaration,
+      parentNode: { insertBefore: vi.fn() },
+    } as unknown as HTMLCanvasElement;
     init = vi.fn(async () => undefined);
     render = vi.fn(() => state.render());
   })(),
   createShaderFilter: state.createShaderFilter,
   startLivePreview: (_target: HTMLElement) => {
-    const canvas = {} as HTMLCanvasElement;
+    const canvas = {
+      style: {} as CSSStyleDeclaration,
+      parentNode: { insertBefore: vi.fn() },
+      nextSibling: null,
+      getBoundingClientRect: () => ({ width: 100, height: 40, left: 0, top: 0 }),
+    } as unknown as HTMLCanvasElement;
     (window as unknown as { __liveBadgeSource: unknown }).__liveBadgeSource = canvas;
-    return canvas;
+    return {
+      canvas,
+      firstPaint: Promise.resolve(),
+      dispose: vi.fn(),
+    };
   },
 }));
 
 function makeTarget(): HTMLElement {
   return {
-    getBoundingClientRect: () => ({ width: 100, height: 40 }),
+    getBoundingClientRect: () => ({ width: 100, height: 40, left: 0, top: 0 }),
     parentNode: { insertBefore: vi.fn() },
+    nextSibling: null,
     offsetWidth: 100,
     offsetHeight: 40,
   } as unknown as HTMLElement;
@@ -64,6 +78,8 @@ beforeEach(() => {
   state.createShaderFilter.mockClear();
   vi.stubGlobal('window', {
     devicePixelRatio: 1,
+    scrollX: 0,
+    scrollY: 0,
     __badgeEffectReady: false,
     __badgeEffectFailed: false,
     __badgeEffectApply: null,
@@ -95,15 +111,14 @@ describe('startShaderEffect', () => {
 
   it('rejects ready and sets the failure flag when rendering throws', async () => {
     const { startShaderEffect } = await import('./effect-controller.js');
+    state.render = vi.fn(() => {
+      throw new Error('boom');
+    });
     const handle = startShaderEffect({
       target: makeTarget(),
       fragment: 'void main(){}',
       livePreview: true,
     });
-    state.render = vi.fn(() => {
-      throw new Error('boom');
-    });
-    handle.apply(0);
     await expect(handle.ready).rejects.toThrow(/boom|render/i);
     expect(window.__badgeEffectFailed).toBe(true);
   });
@@ -115,8 +130,8 @@ describe('startShaderEffect', () => {
       target: makeTarget(),
       vertex: customVertex,
       fragment: 'void main(){}',
+      livePreview: true,
     });
-    handle.apply(0);
     await handle.ready;
     expect(state.createShaderFilter).toHaveBeenCalledWith(
       customVertex,

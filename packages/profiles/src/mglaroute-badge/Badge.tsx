@@ -14,7 +14,7 @@ export default function Badge(props: BadgeProps) {
       leftBgColor: props.leftBgColor,
       rightBgColor: props.rightBgColor,
       textColor: props.textColor,
-      hueShift: props.hueShift ?? 0,
+      hueShift: Number(props.hueShift ?? 0) || 0,
     }),
   );
 

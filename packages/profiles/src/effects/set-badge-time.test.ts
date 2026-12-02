@@ -4,7 +4,7 @@ function setupWindow() {
   vi.stubGlobal('window', {
     __badgeEffectReady: true,
     __badgeEffectFailed: false,
-    __badgeEffectApply: null as ((t: number) => void) | null,
+    __badgeEffectApply: null as ((t: number, sourceDataUrl?: string) => void) | null,
     __badgeLivePreview: false,
     __liveBadgeSource: null,
   });
@@ -14,17 +14,17 @@ beforeEach(setupWindow);
 afterEach(() => vi.unstubAllGlobals());
 
 describe('installSetBadgeTime', () => {
-  it('forwards the time to __badgeEffectApply for any slug', async () => {
+  it('forwards the time and source data url to __badgeEffectApply', async () => {
     const { installSetBadgeTime } = await import('./set-badge-time.js');
     installSetBadgeTime();
     const apply = vi.fn();
     window.__badgeEffectApply = apply;
 
     await window.setBadgeTime(250, 'anything');
-    await window.setBadgeTime(500, 'whatever-slug-at-all');
+    await window.setBadgeTime(500, 'whatever-slug-at-all', 'data:image/png;base64,AAAA');
 
-    expect(apply).toHaveBeenNthCalledWith(1, 250);
-    expect(apply).toHaveBeenNthCalledWith(2, 500);
+    expect(apply).toHaveBeenNthCalledWith(1, 250, undefined);
+    expect(apply).toHaveBeenNthCalledWith(2, 500, 'data:image/png;base64,AAAA');
   });
 
   it('rejects when the effect has failed', async () => {

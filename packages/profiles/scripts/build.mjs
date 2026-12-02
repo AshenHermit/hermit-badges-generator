@@ -5,6 +5,7 @@ import {
   mkdirSync,
   readdirSync,
   renameSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -19,7 +20,7 @@ const srcDir = resolve(packageRoot, 'src');
 const backendAssetsDir = resolve(packageRoot, '../../backend/assets/templates');
 const backendFontsDir = resolve(packageRoot, '../../backend/assets/fonts');
 const browserLibsOut = resolve(packageRoot, '../../backend/assets/js/browser-libs.mjs');
-const outfile = resolve(packageRoot, 'dist/index.mjs');
+const outfile = resolve(packageRoot, 'dist/index.cjs');
 const watch = process.argv.includes('--watch');
 
 /**
@@ -70,6 +71,12 @@ const clientScriptPlugin = {
       const bundled = await esbuildBuild({
         absWorkingDir: packageRoot,
         entryPoints: [args.path],
+        // The browser never renders React: alias the JSX runtime to a no-op
+        // shim, so the client bundle has no bare `react/*` ESM specifiers.
+        alias: {
+          'react/jsx-runtime': resolve(scriptsDir, 'react-jsx-shim.mjs'),
+          'react/jsx-dev-runtime': resolve(scriptsDir, 'react-jsx-shim.mjs'),
+        },
         bundle: true,
         platform: 'browser',
         format: 'esm',
@@ -78,7 +85,18 @@ const clientScriptPlugin = {
         sourcemap: false,
         external: ['../../js/browser-libs.mjs'],
       });
+      if (bundled.errors.length > 0) {
+        // Surface bundle errors instead of silently inlining an empty script.
+        throw new Error(
+          `client-script bundle failed for ${args.path}: ${bundled.errors
+            .map((e) => e.text)
+            .join('; ')}`,
+        );
+      }
       const js = bundled.outputFiles[0].text;
+      if (!js.trim()) {
+        throw new Error(`client-script bundle for ${args.path} is empty`);
+      }
       return { contents: `export default ${JSON.stringify(js)};`, loader: 'ts' };
     });
   },
@@ -114,6 +132,15 @@ const ctx = await context({
     },
   ],
 });
+
+// Remove the stale, wrong-formatted output left by an older build config (the
+// entry point must live at `dist/index.cjs`, matching `package.json#main`).
+
+// Clear emitted output first so removed source files cannot leave stale `.d.ts`
+// or bundles behind (`emitDeclarationOnly` never deletes orphans).
+const distDir = resolve(packageRoot, 'dist');
+if (existsSync(distDir)) rmSync(distDir, { recursive: true, force: true });
+mkdirSync(distDir, { recursive: true });
 
 // One unconditional initial build, plus declarations (runtime only needs JS on
 // subsequent watch rebuilds).

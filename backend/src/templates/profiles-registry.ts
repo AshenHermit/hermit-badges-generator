@@ -81,7 +81,7 @@ export class ProfilesRegistry {
     ) => void;
     wrapper(
       loaded.exports,
-      nodeRequire,
+      createRequire(this.modulePath),
       loaded,
       this.modulePath,
       path.dirname(this.modulePath),

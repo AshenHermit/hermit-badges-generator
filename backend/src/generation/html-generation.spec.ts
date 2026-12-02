@@ -67,8 +67,14 @@ describe('GenerationService.generateHtml', () => {
       hueShift: '90',
     });
 
-    expect(html).not.toContain('{{');
-    expect(html).toContain('Number("90")');
+    // The inlined client bundle contains unrelated `{{...}}` snippets from
+    // pixi.js shader helpers, so only check that no template token survived.
+    expect(html).not.toMatch(
+      /\{\{\s*(left|right|textColor|borderColor|leftBgColor|rightBgColor|hueShift|animation)\s*\}\}/,
+    );
+    // Integer values render as raw literals (no `Number(...)` coercion), so
+    // assert the resolved shift reaches the client config.
+    expect(html).toContain('\\"hueShift\\":90');
     expect(html).toContain('data-badge-animation="hue"');
   });
 

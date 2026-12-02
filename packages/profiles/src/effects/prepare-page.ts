@@ -11,9 +11,12 @@ import './types.js';
 /** Initialize the generic effect globals. No-op outside a browser. */
 export function prepareEffectPage(): void {
   if (typeof window === 'undefined') return;
+  const wasLivePreview = window.__badgeLivePreview === true;
   window.__badgeEffectReady = false;
   window.__badgeEffectFailed = false;
   window.__badgeEffectApply = null;
-  window.__badgeLivePreview = false;
+  // Set by the host bootstrap before the client module runs; never clobber it or
+  // the effect loses the live/offscreen distinction mid-init.
+  window.__badgeLivePreview = wasLivePreview;
   window.__liveBadgeSource = null;
 }

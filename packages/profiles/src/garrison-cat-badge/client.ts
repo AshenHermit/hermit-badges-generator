@@ -5,13 +5,18 @@
 // effect itself (shader text + parameter animation) lives here, in the profile.
 // No inline JS strings; this module is bundled at build time.
 
-import { Jimp, Color } from '../../js/browser-libs.mjs';
-import {
-  prepareEffectPage,
-  startShaderEffect,
-  installSetBadgeTime,
-} from '../effects/index.js';
-import { jitterVertex, jitterFragment, defaultUniforms } from './shaders.js';
+import { installSetBadgeTime } from '../effects/set-badge-time.js';
+import { startJitterEffect, renderJitterFrameAsync } from './jitter.js';
+
+// Jimp + colour maths are bundled with the client (the build's `external` keeps
+// the shared 4 MB browser-libs chunk out; this import is the source it reads).
+type JimpModule = typeof import('../../js/browser-libs.mjs');
+type JimpApi = Pick<JimpModule, 'Jimp' | 'Color'>;
+
+/** Resolve the bundled Jimp/Color pair from the shared browser-libs chunk. */
+async function loadJimp(): Promise<JimpApi> {
+  return import('../../js/browser-libs.mjs');
+}
 
 /** Default frame outline color used by the garrison profile. */
 const DEFAULT_COLOR = '#7EC17E';
@@ -20,7 +25,7 @@ const DEFAULT_COLOR = '#7EC17E';
 const TEXTURES_DIVISION = 4;
 
 /** Recolour a Jimp image from one HSL color to another. */
-function change_color(image: any, currentColor: string, newColor: string): any {
+function change_color(image: any, currentColor: string, newColor: string, Color: any): any {
   const current = new Color(currentColor).to('hsl').coords as number[];
   const target = new Color(newColor).to('hsl').coords as number[];
 
@@ -54,13 +59,38 @@ async function generateFramePartData(
 
 /** Initialize the badge: page prep, image processing, jitter effect setup. */
 async function init(options: { color: string; earsPosition: string }): Promise<void> {
-  prepareEffectPage();
+  window.__badgeEffectMode =
+    window.__badgeEffectMode || (window.__badgeLivePreview === true ? 'live' : 'offscreen');
+  window.__badgeInit = 'start';
+  // The host ticker starts before this module runs; install the hook first so
+  // early frames are dropped instead of throwing. Apply must be a live function
+  // lookup: the jitter painter is installed further down, once the badge DOM
+  // (frame + ears) has settled.
+  installSetBadgeTime();
+  document.documentElement.style.setProperty('--tex-div', String(TEXTURES_DIVISION));
+
+  // Jimp is heavy (~4 MB): load it lazily so the frame hook exists long before
+  // the images are ready, and the first host tick never throws.
+  const { Jimp, Color } = await loadJimp();
+
+  const badge = document.querySelector('.github-badge');
+  if (!(badge instanceof HTMLElement)) return;
+
+  // Jitter is a plain 2D canvas painter driven by the host clock: no PIXI, no
+  // WebGL, and it works headlessly in the GIF renderer. The overlay canvas is
+  // created here (in both live and generate modes) so the host's setBadgeTime
+  // hook always has a live target to paint into. prepareEffectPage() inside
+  // startJitterEffect resets __badgeEffectApply, so we re-assign it afterwards.
+  startJitterEffect(badge);
+  window.__badgeEffectApply = renderJitterFrameAsync;
 
   const image = await Jimp.read('./garrison-cat-badge-frame.png');
+  window.__badgeInit = 'frame-loaded';
   const earsImage = await Jimp.read('./garrison-cat-badge-ears.png');
+  window.__badgeInit = 'ears-loaded';
 
-  change_color(image, DEFAULT_COLOR, options.color);
-  change_color(earsImage, DEFAULT_COLOR, options.color);
+  change_color(image, DEFAULT_COLOR, options.color, Color);
+  change_color(earsImage, DEFAULT_COLOR, options.color, Color);
 
   await generateFramePartData(image, '--left-frame-data', {
     x: 0,
@@ -82,21 +112,7 @@ async function init(options: { color: string; earsPosition: string }): Promise<v
     ears.className = `ears ears-pos-${options.earsPosition}`;
   }
 
-  installSetBadgeTime();
-
-  const badge = document.querySelector('.github-badge');
-  if (!(badge instanceof HTMLElement)) return;
-
-  // Configure the jitter effect: shader text + parameters only. All PIXI,
-  // preview, sizing and render-loop plumbing is owned by the shared library.
-  startShaderEffect({
-    target: badge,
-    vertex: jitterVertex,
-    fragment: jitterFragment,
-    uniforms: { ...defaultUniforms },
-    livePreview: window.__badgeLivePreview === true,
-  });
-
+  document.documentElement.style.setProperty('--tex-div', String(TEXTURES_DIVISION));
 }
 
 // Module entry: read config and initialize.
@@ -116,5 +132,13 @@ async function init(options: { color: string; earsPosition: string }): Promise<v
   void init({
     color: config.color ?? DEFAULT_COLOR,
     earsPosition: config.earsPosition ?? 'left',
-  });
+  }).then(
+    () => {
+      window.__badgeInit = 'done';
+    },
+    (error) => {
+      window.__badgeInit = 'failed: ' + (error instanceof Error ? error.message : String(error));
+      console.warn('garrison-cat-badge: init failed', error);
+    },
+  );
 })();
