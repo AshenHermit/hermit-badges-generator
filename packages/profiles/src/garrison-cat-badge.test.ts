@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getProfile, renderProfile } from './index.js';
+import clientScript from './garrison-cat-badge/client-script.ts';
 
 const values = {
   left: 'LEFT',
@@ -10,16 +11,26 @@ const values = {
 };
 
 describe('garrison-cat-badge SSR', () => {
-  it('interpolates values without token placeholders', () => {
+  it('renders badge DOM from the static stylesheet without tokens', () => {
     const html = renderProfile('garrison-cat-badge', values);
 
-    expect(html).toContain('<script type="module">');
-    expect(html).toContain('async function initJitter() {');
-    expect(html).toContain('ears-pos-left');
+    expect(html).toContain('badge-left-part');
+    expect(html).toContain('badge-right-part');
     expect(html).toContain('LEFT');
     expect(html).toContain('RIGHT');
-    expect(html).toContain('change_color(image, DEFAULT_COLOR, "#7EC17E")');
-    expect(html).not.toContain('{{');
+    // Text color is applied via inline style, not a CSS token.
+    expect(html).not.toContain('__textColor__');
+  });
+
+  it('drives the jitter effect through the shared library', () => {
+    // Function names are inlined by the bundler, so assert on stable artifacts:
+    // the shader uniform names (inside the GLSL string literal) and the
+    // profile-owned readiness flag set from the effect handle.
+    expect(clientScript).toContain('uAmp');
+    expect(clientScript).toContain('uFreq');
+    expect(clientScript).toContain('__jitterReady');
+    // Profile asset paths prove the real client (not a string stub) was bundled.
+    expect(clientScript).toContain('garrison-cat-badge-frame.png');
   });
 
   it('escapes script values through scriptJson', () => {
@@ -28,7 +39,6 @@ describe('garrison-cat-badge SSR', () => {
       color: '</script>',
     });
 
-    // scriptJson escapes '<' (and U+2028/U+2029) but not '>'.
     expect(html).toContain('\\u003c/script>');
     expect(html).not.toContain('"</script>"');
   });
