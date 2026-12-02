@@ -53,7 +53,7 @@ async function generateFramePartData(
 }
 
 /** Initialize the badge: page prep, image processing, jitter effect setup. */
-async function init(options: { color: string; textColor: string; earsPosition: string }): Promise<void> {
+async function init(options: { color: string; earsPosition: string }): Promise<void> {
   prepareEffectPage();
 
   const image = await Jimp.read('./garrison-cat-badge-frame.png');
@@ -89,7 +89,7 @@ async function init(options: { color: string; textColor: string; earsPosition: s
 
   // Configure the jitter effect: shader text + parameters only. All PIXI,
   // preview, sizing and render-loop plumbing is owned by the shared library.
-  const handle = startShaderEffect({
+  startShaderEffect({
     target: badge,
     vertex: jitterVertex,
     fragment: jitterFragment,
@@ -97,14 +97,6 @@ async function init(options: { color: string; textColor: string; earsPosition: s
     livePreview: window.__badgeLivePreview === true,
   });
 
-  handle.ready.then(
-    () => {
-      window.__jitterReady = true;
-    },
-    () => {
-      window.__jitterFailed = true;
-    },
-  );
 }
 
 // Module entry: read config and initialize.
@@ -114,7 +106,7 @@ async function init(options: { color: string; textColor: string; earsPosition: s
     console.warn('garrison-cat-badge: no badge-config element found');
     return;
   }
-  let config: { color?: string; textColor?: string; earsPosition?: string };
+  let config: { color?: string; earsPosition?: string };
   try {
     config = JSON.parse(configEl.textContent ?? '{}');
   } catch {
@@ -123,7 +115,6 @@ async function init(options: { color: string; textColor: string; earsPosition: s
   }
   void init({
     color: config.color ?? DEFAULT_COLOR,
-    textColor: config.textColor ?? '#e8e6df',
     earsPosition: config.earsPosition ?? 'left',
   });
 })();

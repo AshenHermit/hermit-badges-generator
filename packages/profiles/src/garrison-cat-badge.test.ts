@@ -25,10 +25,10 @@ describe('garrison-cat-badge SSR', () => {
   it('drives the jitter effect through the shared library', () => {
     // Function names are inlined by the bundler, so assert on stable artifacts:
     // the shader uniform names (inside the GLSL string literal) and the
-    // profile-owned readiness flag set from the effect handle.
+    // shared readiness flag set by startShaderEffect.
     expect(clientScript).toContain('uAmp');
     expect(clientScript).toContain('uFreq');
-    expect(clientScript).toContain('__jitterReady');
+    expect(clientScript).toContain('__badgeEffectReady');
     // Profile asset paths prove the real client (not a string stub) was bundled.
     expect(clientScript).toContain('garrison-cat-badge-frame.png');
   });

@@ -5,6 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // success/failure.
 const state = vi.hoisted(() => ({
   render: vi.fn(),
+  createShaderFilter: vi.fn((_v: string, _f: string, uniforms: Record<string, unknown> = {}) => ({
+    uniforms: { ...uniforms },
+    apply: vi.fn(),
+  })),
 }));
 
 vi.mock('pixi.js', () => {
@@ -38,10 +42,7 @@ vi.mock('./shader-primitives.js', () => ({
     init = vi.fn(async () => undefined);
     render = vi.fn(() => state.render());
   })(),
-  createShaderFilter: (_v: string, _f: string, uniforms: Record<string, unknown> = {}) => ({
-    uniforms: { ...uniforms },
-    apply: vi.fn(),
-  }),
+  createShaderFilter: state.createShaderFilter,
   startLivePreview: (_target: HTMLElement) => {
     const canvas = {} as HTMLCanvasElement;
     (window as unknown as { __liveBadgeSource: unknown }).__liveBadgeSource = canvas;
@@ -60,6 +61,7 @@ function makeTarget(): HTMLElement {
 
 beforeEach(() => {
   state.render = vi.fn();
+  state.createShaderFilter.mockClear();
   vi.stubGlobal('window', {
     devicePixelRatio: 1,
     __badgeEffectReady: false,
@@ -104,5 +106,22 @@ describe('startShaderEffect', () => {
     handle.apply(0);
     await expect(handle.ready).rejects.toThrow(/boom|render/i);
     expect(window.__badgeEffectFailed).toBe(true);
+  });
+
+  it('passes a custom vertex shader through to the filter factory', async () => {
+    const { startShaderEffect } = await import('./effect-controller.js');
+    const customVertex = 'attribute vec2 aPos; void main(){ gl_Position = vec4(aPos,0,1); }';
+    const handle = startShaderEffect({
+      target: makeTarget(),
+      vertex: customVertex,
+      fragment: 'void main(){}',
+    });
+    handle.apply(0);
+    await handle.ready;
+    expect(state.createShaderFilter).toHaveBeenCalledWith(
+      customVertex,
+      'void main(){}',
+      expect.anything(),
+    );
   });
 });

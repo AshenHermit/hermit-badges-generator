@@ -50,8 +50,8 @@ export function startShaderEffect(config: ShaderEffectConfig): ShaderEffectHandl
 
   const dpr = window.devicePixelRatio || 1;
   const rect = config.target.getBoundingClientRect();
-  const width = Math.ceil(rect.width * dpr);
-  const height = Math.ceil(rect.height * dpr);
+  const width = Math.max(1, Math.ceil(rect.width * dpr));
+  const height = Math.max(1, Math.ceil(rect.height * dpr));
 
   const app = createShaderApp(width, height);
   const initPromise = app.init({
