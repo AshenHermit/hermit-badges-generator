@@ -113,6 +113,21 @@ export class BrowserRenderer implements Renderer, OnModuleDestroy {
       }
       let jitterSource: string | undefined;
       if (input.frames.some((frame) => frame.slug === 'jitter')) {
+        // Wait for the profile client to finish initialising (images loaded,
+        // effect set up) so the source PNG includes the frame border.
+        await (async () => {
+          const deadline = Date.now() + 10000;
+          while (Date.now() < deadline) {
+            const done = await page.evaluate(
+              () =>
+                typeof window !== 'undefined' &&
+                (window as unknown as { __badgeInit?: string }).__badgeInit === 'done',
+            );
+            if (done === true) return;
+            await new Promise((resolve) => setTimeout(resolve, 50));
+          }
+          throw new Error('badge client did not initialise (__badgeInit !== done)');
+        })();
         // Rasterize the real DOM here instead of in the template: SVG
         // foreignObject rendering changes the font metrics of the badge.
         const sourcePng = await page.locator('.github-badge').screenshot({

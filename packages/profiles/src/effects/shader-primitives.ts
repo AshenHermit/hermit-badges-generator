@@ -51,20 +51,53 @@ export function createShaderApp(width: number, height: number): PIXI.Application
   return new PIXI.Application();
 }
 
-/** Create a PIXI Filter from GLSL vertex/fragment sources and initial uniforms. */
+/** A PIXI v8 filter plus the live uniform bag used by its resource group. */
+export type ShaderFilterHandle = {
+  filter: PIXI.Filter;
+  /** Live values in the filter's uniform group; mutate these each frame. */
+  uniforms: Record<string, ShaderUniformValue>;
+};
+
+/** Map a uniform value to its PIXI v8 WGSL/GLSL type string. */
+function uniformType(value: ShaderUniformValue): string {
+  if (typeof value === 'number') return 'f32';
+  if (Array.isArray(value)) {
+    if (value.length === 2) return 'vec2<f32>';
+    if (value.length === 4) return 'vec4<f32>';
+    if (value.length === 9) return 'mat3x3<f32>';
+  }
+  return 'f32';
+}
+
+/**
+ * Create a PIXI v8 Filter from GLSL ES 3.0 sources and initial uniforms.
+ *
+ * PIXI v8 binds custom uniforms through a named resource group (not the old
+ * `filter.uniforms` object), so we build the group here and hand back its live
+ * uniform bag for per-frame updates.
+ */
 export function createShaderFilter(
   vertex: string,
   fragment: string,
-  uniforms: Record<string, ShaderUniformValue> = {},
-): PIXI.Filter {
-  const filter = new PIXI.Filter({ vertex, fragment } as unknown as ConstructorParameters<typeof PIXI.Filter>[0]);
-  const target = (filter as unknown as { uniforms?: Record<string, unknown> }).uniforms;
-  if (target) {
-    for (const [key, value] of Object.entries(uniforms)) {
-      target[key] = value;
-    }
+  initialUniforms: Record<string, ShaderUniformValue> = {},
+  groupName = 'effectUniforms',
+): ShaderFilterHandle {
+  const group: Record<string, { value: ShaderUniformValue; type: string }> = {};
+  for (const [key, value] of Object.entries(initialUniforms)) {
+    group[key] = {
+      value: Array.isArray(value) ? ([...value] as ShaderUniformValue) : value,
+      type: uniformType(value),
+    };
   }
-  return filter;
+  const filter = PIXI.Filter.from({
+    gl: { vertex, fragment },
+    resources: { [groupName]: group },
+  } as Parameters<typeof PIXI.Filter.from>[0]);
+  const resources = (filter as unknown as {
+    resources: Record<string, { uniforms: Record<string, ShaderUniformValue> }>;
+  }).resources;
+  const uniforms = resources[groupName]?.uniforms ?? {};
+  return { filter, uniforms };
 }
 
 /**

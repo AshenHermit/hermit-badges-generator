@@ -2,7 +2,8 @@ import type { CSSProperties } from 'react';
 import { scriptJson, type Values } from '../define-profile.js';
 import { manifest } from './manifest.js';
 import clientScript from './client-script.ts';
-import { EffectPageSetup, EffectStyle } from '../effects/index.js';
+import { EffectPageSetup, EffectStyle, PostProcessContainer } from '../effects/index.js';
+import { jitterVertex, jitterFragment } from './shaders.js';
 import badgeCss from './badge.css';
 
 export type BadgeProps = Values<typeof manifest>;
@@ -29,25 +30,30 @@ export default function Badge(props: BadgeProps) {
           {config}
         </script>
         <EffectPageSetup script={clientScript} />
-        <div className="github-badge">
-          <img className="ears" />
-          <div
-            className="badge-left-part"
-            style={{
-              '--frame-data': 'var(--left-frame-data)',
-            } as CSSProperties}
-          >
-            <span>{props.left}</span>
+        <PostProcessContainer
+          vertexShaderText={jitterVertex}
+          fragmentShaderText={jitterFragment}
+        >
+          <div className="github-badge">
+            <img className="ears" />
+            <div
+              className="badge-left-part"
+              style={{
+                '--frame-data': 'var(--left-frame-data)',
+              } as CSSProperties}
+            >
+              <span>{props.left}</span>
+            </div>
+            <div
+              className="badge-right-part"
+              style={{
+                '--frame-data': 'var(--right-frame-data)',
+              } as CSSProperties}
+            >
+              <span>{props.right}</span>
+            </div>
           </div>
-          <div
-            className="badge-right-part"
-            style={{
-              '--frame-data': 'var(--right-frame-data)',
-            } as CSSProperties}
-          >
-            <span>{props.right}</span>
-          </div>
-        </div>
+        </PostProcessContainer>
       </body>
     </html>
   );

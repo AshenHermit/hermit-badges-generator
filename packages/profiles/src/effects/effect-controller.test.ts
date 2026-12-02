@@ -6,8 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const state = vi.hoisted(() => ({
   render: vi.fn(),
   createShaderFilter: vi.fn((_v: string, _f: string, uniforms: Record<string, unknown> = {}) => ({
+    filter: { apply: vi.fn() },
     uniforms: { ...uniforms },
-    apply: vi.fn(),
   })),
 }));
 

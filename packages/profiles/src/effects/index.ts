@@ -41,3 +41,7 @@ export {
 } from './shader-primitives.js';
 export type { ShaderUniformValue } from './shader-primitives.js';
 export { requestOverlayCanvas } from './overlay-canvas.js';
+export {
+  PostProcessContainer,
+  type PostProcessContainerProps,
+} from './PostProcessContainer.js';

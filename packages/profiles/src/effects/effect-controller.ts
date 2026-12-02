@@ -66,14 +66,16 @@ function loadImage(url: string): Promise<HTMLImageElement> {
 }
 
 /**
- * Draw an already-loaded HTMLImageElement onto a 2x canvas PIXI can sample.
+ * Draw an already-loaded HTMLImageElement onto a 1x canvas PIXI can sample.
  * Supplying the loaded image (rather than a URL) means drawing is synchronous,
- * so the texture is ready on the very frame the source arrives.
+ * so the texture is ready on the very frame the source arrives. Keep 1:1 with
+ * the sprite/filter coordinate space — scaling the texture up here makes PIXI
+ * render the full texture in the filter quad, enlarging and cropping the badge.
  */
 function rasterize(image: HTMLImageElement): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
-  canvas.width = image.naturalWidth * 2;
-  canvas.height = image.naturalHeight * 2;
+  canvas.width = image.naturalWidth;
+  canvas.height = image.naturalHeight;
   const ctx =
     canvas.getContext('2d') ??
     (() => {
@@ -83,12 +85,12 @@ function rasterize(image: HTMLImageElement): HTMLCanvasElement {
   return canvas;
 }
 
-/** Draw a live DOM element into a 2x canvas PIXI can sample. */
+/** Draw a live DOM element into a 1x canvas PIXI can sample. */
 function rasterizeElement(element: HTMLElement): HTMLCanvasElement {
   const domRect = element.getBoundingClientRect();
   const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.ceil(domRect.width * 2));
-  canvas.height = Math.max(1, Math.ceil(domRect.height * 2));
+  canvas.width = Math.max(1, Math.ceil(domRect.width));
+  canvas.height = Math.max(1, Math.ceil(domRect.height));
   const ctx =
     canvas.getContext('2d') ??
     (() => {
@@ -123,12 +125,10 @@ function prepareSource(sourceDataUrl?: string): Promise<HTMLCanvasElement | null
  * render and rejects if any render throws (also setting `__badgeEffectFailed`).
  */
 export function startShaderEffect(config: ShaderEffectConfig): ShaderEffectHandle {
-  const uniforms: Record<string, ShaderUniformValue> = { ...(config.uniforms ?? {}) };
+  let uniforms: Record<string, ShaderUniformValue> = { ...(config.uniforms ?? {}) };
 
   const dpr = window.devicePixelRatio || 1;
   const rect = config.target.getBoundingClientRect();
-  const width = Math.max(1, Math.ceil(rect.width * dpr));
-  const height = Math.max(1, Math.ceil(rect.height * dpr));
 
   const app = createShaderApp(Math.ceil(rect.width), Math.ceil(rect.height));
 
@@ -153,15 +153,6 @@ export function startShaderEffect(config: ShaderEffectConfig): ShaderEffectHandl
   const stageWidth = Math.max(1, Math.round(rect.width));
   const stageHeight = Math.max(1, Math.round(rect.height));
 
-  function copyUniforms(): void {
-    const target = (filter as unknown as { uniforms?: Record<string, unknown> } | null)
-      ?.uniforms;
-    if (!target) return;
-    for (const [key, value] of Object.entries(uniforms)) {
-      target[key] = value;
-    }
-  }
-
   function fail(error: unknown): void {
     window.__badgeEffectFailed = true;
     window.__badgeEffectReady = false;
@@ -181,7 +172,10 @@ export function startShaderEffect(config: ShaderEffectConfig): ShaderEffectHandl
     sprite.height = stageHeight;
     app.stage.addChild(sprite);
 
-    filter = createShaderFilter(config.vertex ?? '', config.fragment, uniforms);
+    const handle = createShaderFilter(config.vertex ?? '', config.fragment, uniforms);
+    filter = handle.filter;
+    // PIXI v8 keeps custom uniforms in a resource group; mutate that live bag.
+    uniforms = handle.uniforms;
     sprite.filters = [filter];
 
     Object.assign(app.canvas.style, {
@@ -195,7 +189,6 @@ export function startShaderEffect(config: ShaderEffectConfig): ShaderEffectHandl
     try {
       if (!appReady || !filter) return;
       config.onFrame?.(timeMs / 1000, uniforms);
-      copyUniforms();
       app.render();
       if (!settled) {
         settled = true;
@@ -228,6 +221,7 @@ export function startShaderEffect(config: ShaderEffectConfig): ShaderEffectHandl
         width: `${liveRect.width}px`,
         height: `${liveRect.height}px`,
       });
+      hideBadgeChildren();
       render(0);
     });
     mounting.finally(() => {
@@ -238,8 +232,13 @@ export function startShaderEffect(config: ShaderEffectConfig): ShaderEffectHandl
   void (async () => {
     try {
       await app.init({
-        width: width,
-        height: height,
+        // PIXI's coordinate space is CSS pixels; `resolution` handles DPR and
+        // `autoDensity` keeps the canvas CSS size in sync. Passing physical
+        // pixels as `width`/`height` here mis-scales the sprite vs the canvas.
+        width: Math.ceil(rect.width),
+        height: Math.ceil(rect.height),
+        resolution: dpr,
+        autoDensity: true,
         backgroundAlpha: 0,
         antialias: true,
         preference: 'webgl',
@@ -250,19 +249,38 @@ export function startShaderEffect(config: ShaderEffectConfig): ShaderEffectHandl
     }
   })();
 
+  /**
+   * Hide the badge's DOM children once the shader canvas is staged, so the
+   * screenshot shows only the shader output (not the original DOM behind it).
+   */
+  function hideBadgeChildren(): void {
+    const children = (config.target as HTMLElement).children;
+    if (!children) return;
+    for (const child of Array.from(children)) {
+      if (child === app.canvas) continue;
+      (child as HTMLElement).style.visibility = 'hidden';
+    }
+    app.canvas.style.display = 'block';
+  }
+
   /** Stage the shader canvas as an overlay on top of the badge. */
   function stage(canvas: HTMLCanvasElement): void {
-    const parent = config.target.parentNode;
-    if (parent) {
-      parent.insertBefore(app.canvas, config.target.nextSibling);
+    // Place the canvas inside the badge so screenshots of .github-badge capture
+    // the shader output. The badge must establish a positioning context so the
+    // absolutely-positioned canvas doesn't stretch outside it.
+    config.target.appendChild(app.canvas);
+    const pos = getComputedStyle(config.target).position;
+    if (pos !== 'relative' && pos !== 'absolute' && pos !== 'fixed') {
+      config.target.style.position = 'relative';
     }
     const r = config.target.getBoundingClientRect();
     mount(canvas, {
-      left: `${r.left + window.scrollX}px`,
-      top: `${r.top + window.scrollY}px`,
+      left: '0',
+      top: '0',
       width: `${r.width}px`,
       height: `${r.height}px`,
     });
+    hideBadgeChildren();
   }
 
   /** Latest frame requested by the host, so deferred mounts render it. */

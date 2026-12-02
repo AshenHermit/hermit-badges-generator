@@ -1,12 +1,14 @@
 // Browser-only client for the garrison-cat-badge profile.
 //
-// Imports jimp and colorjs.io as real npm packages, and uses the shared,
-// effect-agnostic effects library for all shader/PIXI plumbing. The jitter
-// effect itself (shader text + parameter animation) lives here, in the profile.
-// No inline JS strings; this module is bundled at build time.
+// Imports jimp and colorjs.io as real npm packages. In generate mode (no React
+// runtime on the client) this module starts the shader effect directly via
+// startShaderEffect. In live-preview mode (React frontend) PostProcessContainer
+// starts the shader instead. No inline JS strings; this module is bundled at
+// build time.
 
 import { installSetBadgeTime } from '../effects/set-badge-time.js';
-import { startJitterEffect, renderJitterFrameAsync } from './jitter.js';
+import { startShaderEffect } from '../effects/effect-controller.js';
+import { jitterVertex, jitterFragment, defaultUniforms } from './shaders.js';
 
 // Jimp + colour maths are bundled with the client (the build's `external` keeps
 // the shared 4 MB browser-libs chunk out; this import is the source it reads).
@@ -15,7 +17,8 @@ type JimpApi = Pick<JimpModule, 'Jimp' | 'Color'>;
 
 /** Resolve the bundled Jimp/Color pair from the shared browser-libs chunk. */
 async function loadJimp(): Promise<JimpApi> {
-  return import('../../js/browser-libs.mjs');
+  const mod = await import('../../js/browser-libs.mjs');
+  return { Jimp: mod.Jimp, Color: mod.Color };
 }
 
 /** Default frame outline color used by the garrison profile. */
@@ -57,15 +60,13 @@ async function generateFramePartData(
   document.documentElement.style.setProperty(varId, `url("${frameData}")`);
 }
 
-/** Initialize the badge: page prep, image processing, jitter effect setup. */
+/** Initialize the badge: page prep, image processing, shader effect setup. */
 async function init(options: { color: string; earsPosition: string }): Promise<void> {
   window.__badgeEffectMode =
     window.__badgeEffectMode || (window.__badgeLivePreview === true ? 'live' : 'offscreen');
   window.__badgeInit = 'start';
   // The host ticker starts before this module runs; install the hook first so
-  // early frames are dropped instead of throwing. Apply must be a live function
-  // lookup: the jitter painter is installed further down, once the badge DOM
-  // (frame + ears) has settled.
+  // early frames are dropped instead of throwing.
   installSetBadgeTime();
   document.documentElement.style.setProperty('--tex-div', String(TEXTURES_DIVISION));
 
@@ -75,14 +76,6 @@ async function init(options: { color: string; earsPosition: string }): Promise<v
 
   const badge = document.querySelector('.github-badge');
   if (!(badge instanceof HTMLElement)) return;
-
-  // Jitter is a plain 2D canvas painter driven by the host clock: no PIXI, no
-  // WebGL, and it works headlessly in the GIF renderer. The overlay canvas is
-  // created here (in both live and generate modes) so the host's setBadgeTime
-  // hook always has a live target to paint into. prepareEffectPage() inside
-  // startJitterEffect resets __badgeEffectApply, so we re-assign it afterwards.
-  startJitterEffect(badge);
-  window.__badgeEffectApply = renderJitterFrameAsync;
 
   const image = await Jimp.read('./garrison-cat-badge-frame.png');
   window.__badgeInit = 'frame-loaded';
@@ -112,7 +105,23 @@ async function init(options: { color: string; earsPosition: string }): Promise<v
     ears.className = `ears ears-pos-${options.earsPosition}`;
   }
 
+  // Start the shader effect in generate mode (no React runtime). In live-preview
+  // mode PostProcessContainer starts it instead.
+  if (window.__badgeLivePreview !== true) {
+    startShaderEffect({
+      target: badge,
+      vertex: jitterVertex,
+      fragment: jitterFragment,
+      uniforms: { ...defaultUniforms },
+      livePreview: false,
+      onFrame: (timeSeconds, uniforms) => {
+        uniforms.uTime = timeSeconds;
+      },
+    });
+  }
+
   document.documentElement.style.setProperty('--tex-div', String(TEXTURES_DIVISION));
+  window.__badgeInit = 'done';
 }
 
 // Module entry: read config and initialize.
