@@ -10,7 +10,7 @@ import {
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { context } from 'esbuild';
+import { build as esbuildBuild, context } from 'esbuild';
 
 const require = createRequire(import.meta.url);
 const scriptsDir = dirname(fileURLToPath(import.meta.url));
@@ -19,7 +19,7 @@ const srcDir = resolve(packageRoot, 'src');
 const backendAssetsDir = resolve(packageRoot, '../../backend/assets/templates');
 const backendFontsDir = resolve(packageRoot, '../../backend/assets/fonts');
 const browserLibsOut = resolve(packageRoot, '../../backend/assets/js/browser-libs.mjs');
-const outfile = resolve(packageRoot, 'dist/index.cjs');
+const outfile = resolve(packageRoot, 'dist/index.mjs');
 const watch = process.argv.includes('--watch');
 
 /**
@@ -29,18 +29,15 @@ const watch = process.argv.includes('--watch');
  */
 function copyProfileAssets() {
   if (!existsSync(srcDir)) return;
-  for (const entry of readdirSync(srcDir, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
-    const assetSource = resolve(srcDir, entry.name, 'assets');
+  for (const slug of readdirSync(srcDir)) {
+    const assetSource = resolve(srcDir, slug, 'assets');
     if (!existsSync(assetSource)) continue;
-    const assetTarget = resolve(backendAssetsDir, entry.name);
-    mkdirSync(assetTarget, { recursive: true });
-    cpSync(assetSource, assetTarget, { recursive: true, force: true });
+    const target = resolve(backendAssetsDir, slug);
+    mkdirSync(target, { recursive: true });
+    cpSync(assetSource, target, { recursive: true, force: true });
   }
 }
 
-/** Copy the shared fonts tree into backend assets so profile @font-face
- * urls (`../../fonts/...`) resolve under /api/v1/assets/fonts/. */
 function copyFonts() {
   const fontSource = resolve(srcDir, 'fonts');
   if (!existsSync(fontSource)) return;
@@ -56,6 +53,37 @@ function publishOutput(file) {
   renameSync(tmp, target);
 }
 
+/**
+ * Bundle a profile's browser-only client script (jimp, pixi.js, colorjs.io
+ * imported as npm packages) into a single ESM module and expose it as a
+ * string constant so the SSR Badge.tsx can inline it into the page without
+ * any hand-written JS strings.
+ */
+const clientScriptPlugin = {
+  name: 'profiles-client-script',
+  setup(bld) {
+    bld.onResolve({ filter: /client-script\.ts$/ }, (args) => {
+      const clientPath = resolve(args.resolveDir, args.path.replace('client-script.ts', 'client.ts'));
+      return { path: clientPath, namespace: 'client-script' };
+    });
+    bld.onLoad({ filter: /.*/, namespace: 'client-script' }, async (args) => {
+      const bundled = await esbuildBuild({
+        absWorkingDir: packageRoot,
+        entryPoints: [args.path],
+        bundle: true,
+        platform: 'browser',
+        format: 'esm',
+        target: 'es2022',
+        write: false,
+        sourcemap: false,
+        external: ['../../js/browser-libs.mjs'],
+      });
+      const js = bundled.outputFiles[0].text;
+      return { contents: `export default ${JSON.stringify(js)};`, loader: 'ts' };
+    });
+  },
+};
+
 const ctx = await context({
   absWorkingDir: packageRoot,
   entryPoints: ['src/index.ts'],
@@ -65,15 +93,17 @@ const ctx = await context({
   target: 'node20',
   jsx: 'automatic',
   external: ['react', 'react-dom', 'react-dom/server'],
+  loader: { '.css': 'text' },
   outfile,
   sourcemap: true,
   // Keep output in memory so onEnd can do the atomic `.tmp` -> final rename.
   write: false,
   plugins: [
+    clientScriptPlugin,
     {
       name: 'profiles-publish',
-      setup(build) {
-        build.onEnd((result) => {
+      setup(bld) {
+        bld.onEnd((result) => {
           if (result.errors.length > 0) return;
           copyProfileAssets();
           copyFonts();
@@ -85,27 +115,26 @@ const ctx = await context({
   ],
 });
 
-// Bundle the browser-only libraries (jimp, pixi.js, colorjs.io) as a single
-// ESM module that profile badges import from their in-page module scripts.
-async function bundleBrowserLibs() {
-  const libCtx = await context({
-    absWorkingDir: packageRoot,
-    entryPoints: [resolve(srcDir, 'browser-libs.ts')],
-    bundle: true,
-    platform: 'browser',
-    format: 'esm',
-    target: 'es2022',
-    outfile: browserLibsOut,
-  });
-  mkdirSync(dirname(browserLibsOut), { recursive: true });
-  await libCtx.rebuild();
-  await libCtx.dispose();
-}
-
 // One unconditional initial build, plus declarations (runtime only needs JS on
 // subsequent watch rebuilds).
 await ctx.rebuild();
-await bundleBrowserLibs();
+
+// Build the shared browser-libs bundle (jimp, pixi.js, colorjs.io) as a
+// separate external .mjs so client scripts stay small and the browser can
+// cache it independently. Client scripts import it via a relative path.
+mkdirSync(dirname(browserLibsOut), { recursive: true });
+await esbuildBuild({
+  absWorkingDir: packageRoot,
+  entryPoints: [resolve(srcDir, 'browser-libs.ts')],
+  bundle: true,
+  platform: 'browser',
+  format: 'esm',
+  target: 'es2022',
+  write: true,
+  outfile: browserLibsOut,
+  sourcemap: false,
+});
+
 const tsc = require.resolve('typescript/bin/tsc');
 execFileSync(process.execPath, [tsc, '-p', resolve(packageRoot, 'tsconfig.build.json')], {
   cwd: packageRoot,
