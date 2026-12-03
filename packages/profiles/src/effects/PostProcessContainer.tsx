@@ -33,6 +33,8 @@ export type PostProcessContainerProps = {
   children: React.ReactNode;
   /** Optional initial uniforms merged with per-frame updates. */
   uniforms?: Record<string, ShaderUniformValue>;
+  /** Name of the PIXI v8 uniform resource group (defaults to `effectUniforms`). */
+  uniformGroupName?: string;
 };
 
 export function PostProcessContainer({
@@ -41,6 +43,7 @@ export function PostProcessContainer({
   fragmentShaderText,
   children,
   uniforms: initialUniforms,
+  uniformGroupName,
 }: PostProcessContainerProps): React.ReactElement {
   const containerRef = React.useRef<HTMLDivElement | null>(null);
   const effectRef = React.useRef<ShaderEffectHandle | null>(null);
@@ -65,6 +68,7 @@ export function PostProcessContainer({
       vertex: vertexShaderText,
       fragment: fragmentShaderText,
       uniforms: { ...uniformsRef.current },
+      uniformGroupName,
       livePreview: typeof window !== 'undefined' && window.__badgeLivePreview === true,
       onFrame: (_timeSeconds, u) => {
         u.uTime = _timeSeconds;
@@ -77,7 +81,7 @@ export function PostProcessContainer({
       handle.destroy();
       effectRef.current = null;
     };
-  }, [vertexShaderText, fragmentShaderText]);
+  }, [vertexShaderText, fragmentShaderText, uniformGroupName]);
 
   return (
     <div ref={containerRef} style={{ position: 'relative', display: 'inline-block' }}>

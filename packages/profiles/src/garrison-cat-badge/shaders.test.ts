@@ -31,4 +31,13 @@ describe('garrison jitter shaders', () => {
     expect(defaultUniforms).toHaveProperty('uNoiseScale');
     expect(defaultUniforms).toHaveProperty('uNoiseSpeed');
   });
+
+  it('uses the shared Perlin snippet instead of value noise', () => {
+    expect(jitterFragment).toContain('vec2 perlinFade(vec2 t)');
+    expect(jitterFragment).toContain('vec2 perlinGrad(vec2 p)');
+    expect(jitterFragment).toContain('0.5 + 0.5 * mix');
+    expect(jitterFragment.match(/perlinNoise\(uvS/g) ?? []).toHaveLength(3);
+    expect(jitterFragment).not.toContain('float hash(');
+    expect(jitterFragment).not.toContain('3.0 - 2.0 * f');
+  });
 });

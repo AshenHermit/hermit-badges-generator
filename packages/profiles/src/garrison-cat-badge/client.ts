@@ -8,7 +8,7 @@
 
 import { installSetBadgeTime } from '../effects/set-badge-time.js';
 import { startShaderEffect } from '../effects/effect-controller.js';
-import { jitterVertex, jitterFragment, defaultUniforms } from './shaders.js';
+import { jitterVertex, jitterFragment, defaultUniforms, jitterUniformGroupName } from './shaders.js';
 
 // Jimp + colour maths are bundled with the client (the build's `external` keeps
 // the shared 4 MB browser-libs chunk out; this import is the source it reads).
@@ -105,20 +105,20 @@ async function init(options: { color: string; earsPosition: string }): Promise<v
     ears.className = `ears ears-pos-${options.earsPosition}`;
   }
 
-  // Start the shader effect in generate mode (no React runtime). In live-preview
-  // mode PostProcessContainer starts it instead.
-  if (window.__badgeLivePreview !== true) {
-    startShaderEffect({
-      target: badge,
-      vertex: jitterVertex,
-      fragment: jitterFragment,
-      uniforms: { ...defaultUniforms },
-      livePreview: false,
-      onFrame: (timeSeconds, uniforms) => {
-        uniforms.uTime = timeSeconds;
-      },
-    });
-  }
+  // Generated HTML has no React runtime, so startShaderEffect must run here in
+  // both modes. PostProcessContainer provides the same effect for React hosts;
+  // the iframe uses this module, exactly like 0.3.0's template client.
+  startShaderEffect({
+    target: badge,
+    vertex: jitterVertex,
+    fragment: jitterFragment,
+    uniforms: { ...defaultUniforms },
+    uniformGroupName: jitterUniformGroupName,
+    livePreview: window.__badgeLivePreview === true,
+    onFrame: (timeSeconds, uniforms) => {
+      uniforms.uTime = timeSeconds;
+    },
+  });
 
   document.documentElement.style.setProperty('--tex-div', String(TEXTURES_DIVISION));
   window.__badgeInit = 'done';

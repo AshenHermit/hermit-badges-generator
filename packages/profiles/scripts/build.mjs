@@ -21,7 +21,8 @@ const backendAssetsDir = resolve(packageRoot, '../../backend/assets/templates');
 const backendFontsDir = resolve(packageRoot, '../../backend/assets/fonts');
 const browserLibsOut = resolve(packageRoot, '../../backend/assets/js/browser-libs.mjs');
 const outfile = resolve(packageRoot, 'dist/index.cjs');
-const watch = process.argv.includes('--watch');
+const watchOnly = process.argv.includes('--watch-only');
+const watch = watchOnly || process.argv.includes('--watch');
 
 /**
  * Copy each profile's `src/<slug>/assets/` tree into the backend asset
@@ -133,40 +134,49 @@ const ctx = await context({
   ],
 });
 
-// Remove the stale, wrong-formatted output left by an older build config (the
-// entry point must live at `dist/index.cjs`, matching `package.json#main`).
+if (watchOnly) {
+  // The one-shot `profiles:build` has already produced JS + declarations.
+  // `ctx.watch()` performs its own initial build, so deleting `dist` here
+  // would race with backend's TypeScript compile in parallel dev mode.
+  if (!existsSync(outfile)) {
+    throw new Error('Run `pnpm profiles:build` before starting watch-only mode');
+  }
+} else {
+  // Remove the stale, wrong-formatted output left by an older build config (the
+  // entry point must live at `dist/index.cjs`, matching `package.json#main`).
 
-// Clear emitted output first so removed source files cannot leave stale `.d.ts`
-// or bundles behind (`emitDeclarationOnly` never deletes orphans).
-const distDir = resolve(packageRoot, 'dist');
-if (existsSync(distDir)) rmSync(distDir, { recursive: true, force: true });
-mkdirSync(distDir, { recursive: true });
+  // Clear emitted output first so removed source files cannot leave stale `.d.ts`
+  // or bundles behind (`emitDeclarationOnly` never deletes orphans).
+  const distDir = resolve(packageRoot, 'dist');
+  if (existsSync(distDir)) rmSync(distDir, { recursive: true, force: true });
+  mkdirSync(distDir, { recursive: true });
 
-// One unconditional initial build, plus declarations (runtime only needs JS on
-// subsequent watch rebuilds).
-await ctx.rebuild();
+  // One unconditional initial build, plus declarations (runtime only needs JS on
+  // subsequent watch rebuilds).
+  await ctx.rebuild();
 
-// Build the shared browser-libs bundle (jimp, pixi.js, colorjs.io) as a
-// separate external .mjs so client scripts stay small and the browser can
-// cache it independently. Client scripts import it via a relative path.
-mkdirSync(dirname(browserLibsOut), { recursive: true });
-await esbuildBuild({
-  absWorkingDir: packageRoot,
-  entryPoints: [resolve(srcDir, 'browser-libs.ts')],
-  bundle: true,
-  platform: 'browser',
-  format: 'esm',
-  target: 'es2022',
-  write: true,
-  outfile: browserLibsOut,
-  sourcemap: false,
-});
+  // Build the shared browser-libs bundle (jimp, pixi.js, colorjs.io) as a
+  // separate external .mjs so client scripts stay small and the browser can
+  // cache it independently. Client scripts import it via a relative path.
+  mkdirSync(dirname(browserLibsOut), { recursive: true });
+  await esbuildBuild({
+    absWorkingDir: packageRoot,
+    entryPoints: [resolve(srcDir, 'browser-libs.ts')],
+    bundle: true,
+    platform: 'browser',
+    format: 'esm',
+    target: 'es2022',
+    write: true,
+    outfile: browserLibsOut,
+    sourcemap: false,
+  });
 
-const tsc = require.resolve('typescript/bin/tsc');
-execFileSync(process.execPath, [tsc, '-p', resolve(packageRoot, 'tsconfig.build.json')], {
-  cwd: packageRoot,
-  stdio: 'inherit',
-});
+  const tsc = require.resolve('typescript/bin/tsc');
+  execFileSync(process.execPath, [tsc, '-p', resolve(packageRoot, 'tsconfig.build.json')], {
+    cwd: packageRoot,
+    stdio: 'inherit',
+  });
+}
 
 if (watch) {
   await ctx.watch();

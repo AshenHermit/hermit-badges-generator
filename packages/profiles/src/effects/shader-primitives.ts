@@ -137,6 +137,38 @@ export function hueRotationMatrix(degrees: number): Mat3 {
     0.072 + cos * 0.928 + sin * 0.072,
   ];
 }
+
+/**
+ * Generic 2D gradient (Perlin) noise for profile fragment shaders.
+ *
+ * Interpolate this into a GLSL ES 3.0 shader that needs smooth, tileable-ish
+ * noise. `perlinNoise` maps the signed gradient result into [0, 1] so callers
+ * can use it like the old value-noise helpers.
+ */
+export const perlinNoiseGlsl = `
+vec2 perlinFade(vec2 t) {
+    return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
+}
+
+vec2 perlinGrad(vec2 p) {
+    float angle = fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123) * 6.28318530718;
+    return vec2(cos(angle), sin(angle));
+}
+
+float perlinNoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+
+    float a = dot(perlinGrad(i), f);
+    float b = dot(perlinGrad(i + vec2(1.0, 0.0)), f - vec2(1.0, 0.0));
+    float c = dot(perlinGrad(i + vec2(0.0, 1.0)), f - vec2(0.0, 1.0));
+    float d = dot(perlinGrad(i + vec2(1.0, 1.0)), f - vec2(1.0, 1.0));
+
+    vec2 u = perlinFade(f);
+    return 0.5 + 0.5 * mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+`;
+
 /**
  * Live-preview capture handle: a `<canvas>` that hosts and rasterizes the
  * target element via the experimental `drawElementImage` API.
@@ -150,7 +182,19 @@ export type LivePreviewHandle = {
   dispose(): void;
 };
 
-type DrawableCanvas = HTMLCanvasElement & { requestPaint?: () => void };
+/** Options for {@link startLivePreview}. */
+export type LivePreviewOptions = {
+  /**
+   * Called after every successful paint (including the first) so the shader
+   * texture can be refreshed and re-rendered against the live DOM.
+   */
+  onUpdate?: () => void;
+};
+
+type DrawableCanvas = HTMLCanvasElement & {
+  requestPaint?: () => void;
+  onpaint?: (() => void) | null;
+};
 
 type DrawableContext = CanvasRenderingContext2D & {
   drawElementImage(
@@ -173,7 +217,10 @@ type DrawableContext = CanvasRenderingContext2D & {
  * Returns `null` when a 2D context is unavailable or the API is unsupported.
  * The canvas is stored in `window.__liveBadgeSource`.
  */
-export function startLivePreview(target: HTMLElement): LivePreviewHandle | null {
+export function startLivePreview(
+  target: HTMLElement,
+  options: LivePreviewOptions = {},
+): LivePreviewHandle | null {
   const parent = target.parentNode;
   if (!parent) return null;
   const proto = CanvasRenderingContext2D.prototype as unknown as DrawableContext;
@@ -209,6 +256,10 @@ export function startLivePreview(target: HTMLElement): LivePreviewHandle | null 
     resolveFirstPaint = resolve;
   });
 
+  /** Failure counter for transient `No cached paint record` errors. */
+  let failures = 0;
+  let disposed = false;
+
   const onPaint = () => {
     try {
       ctx.reset();
@@ -220,12 +271,25 @@ export function startLivePreview(target: HTMLElement): LivePreviewHandle | null 
         target.offsetWidth,
         target.offsetHeight,
       );
+      failures = 0;
       if (resolveFirstPaint) {
         const resolve = resolveFirstPaint;
         resolveFirstPaint = null;
         resolve();
       }
+      options.onUpdate?.();
     } catch (error) {
+      failures += 1;
+      // Chromium sometimes paints before its cached paint record is ready.
+      // Retry instead of rejecting; a real failure is eventually reported by
+      // the first-paint timeout or a persistent error.
+      if (
+        error instanceof Error &&
+        /no cached paint record/i.test(error.message)
+      ) {
+        if (!disposed) drawableCanvas.requestPaint?.();
+        return;
+      }
       console.warn('Live preview paint failed:', error);
     }
   };
@@ -233,14 +297,48 @@ export function startLivePreview(target: HTMLElement): LivePreviewHandle | null 
   parent.insertBefore(canvas, target);
   canvas.appendChild(target);
   target.setAttribute('drawable', '');
-  canvas.addEventListener('paint', onPaint);
+  drawableCanvas.onpaint = onPaint;
   drawableCanvas.requestPaint?.();
+
+  // Keep repainting the live DOM (0.3.0 used a ~500ms throttle after the first
+  // few frames). `onpaint` refreshes the canvas the shader samples.
+  let activeFrames = 0;
+  let lastPaintTime = 0;
+  let rafId = 0;
+  const schedulePaint = (now: number) => {
+    if (disposed) return;
+    activeFrames += 1;
+    if (activeFrames >= 3 && now - lastPaintTime >= 500) {
+      lastPaintTime = now;
+      drawableCanvas.requestPaint?.();
+    }
+    rafId = requestAnimationFrame(schedulePaint);
+  };
+  rafId = requestAnimationFrame(schedulePaint);
+
+  // Track badge resizes (borderBoxSize mirrors the 0.3.0 implementation).
+  const resizeObserver = new ResizeObserver((entries) => {
+    const entry = entries[0];
+    if (!entry) return;
+    const box = entry.borderBoxSize?.[0];
+    const width = box ? box.inlineSize : target.getBoundingClientRect().width;
+    const height = box ? box.blockSize : target.getBoundingClientRect().height;
+    canvas.style.width = `${width}px`;
+    canvas.style.height = `${height}px`;
+    canvas.width = Math.ceil(width * dpr);
+    canvas.height = Math.ceil(height * dpr);
+    options.onUpdate?.();
+  });
+  resizeObserver.observe(target);
 
   return {
     canvas,
     firstPaint,
     dispose() {
-      canvas.removeEventListener('paint', onPaint);
+      disposed = true;
+      cancelAnimationFrame(rafId);
+      resizeObserver.disconnect();
+      drawableCanvas.onpaint = null;
       if (target.parentNode === canvas && canvas.parentNode) {
         canvas.parentNode.insertBefore(target, canvas);
       }

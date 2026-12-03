@@ -9,7 +9,7 @@
     "backend:test:e2e": "pnpm nx run backend:test:e2e",
     "backend:serve": "pnpm nx run backend:serve",
     "profiles:build": "pnpm nx run profiles:build",
-    "profiles:dev": "pnpm nx run profiles:dev",
+    "profiles:dev": "pnpm nx run profiles:build && pnpm nx run profiles:dev",
     "dev": "pnpm nx run-many -t dev --projects=backend,profiles --parallel",
     "frontend:dev": "pnpm nx run frontend:dev",
     "frontend:build": "pnpm nx run frontend:build",

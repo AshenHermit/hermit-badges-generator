@@ -137,6 +137,7 @@ describe('startShaderEffect', () => {
       customVertex,
       'void main(){}',
       expect.anything(),
+      'effectUniforms',
     );
   });
 });

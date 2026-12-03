@@ -3,7 +3,7 @@ import { scriptJson, type Values } from '../define-profile.js';
 import { manifest } from './manifest.js';
 import clientScript from './client-script.ts';
 import { EffectPageSetup, EffectStyle, PostProcessContainer } from '../effects/index.js';
-import { jitterVertex, jitterFragment } from './shaders.js';
+import { jitterVertex, jitterFragment, jitterUniformGroupName, defaultUniforms } from './shaders.js';
 import badgeCss from './badge.css';
 
 export type BadgeProps = Values<typeof manifest>;
@@ -33,6 +33,8 @@ export default function Badge(props: BadgeProps) {
         <PostProcessContainer
           vertexShaderText={jitterVertex}
           fragmentShaderText={jitterFragment}
+          uniforms={{ ...defaultUniforms }}
+          uniformGroupName={jitterUniformGroupName}
         >
           <div className="github-badge">
             <img className="ears" />

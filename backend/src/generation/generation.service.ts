@@ -93,7 +93,10 @@ export class GenerationService {
     const profile = query.definition.animations?.find(
       (item) => item.slug === query.animation,
     );
-    const liveBootstrap = '';
+    const liveBootstrap =
+      isWatchMode() && profile?.slug === 'jitter'
+        ? '<script data-badge-live-preview="jitter">window.__badgeLivePreview = true;</script>\n'
+        : '';
     if (
       !profile ||
       profile.slug === NO_ANIMATION ||

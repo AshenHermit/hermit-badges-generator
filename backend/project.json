@@ -6,6 +6,7 @@
   "targets": {
     "dev": {
       "executor": "nx:run-commands",
+      "dependsOn": ["profiles:build"],
       "options": {
         "command": "pnpm run start:dev",
         "cwd": "backend"
