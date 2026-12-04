@@ -13,10 +13,12 @@ describe('GenerationService', () => {
   const TEMP_HTML = 'C:\\badges\\template-generation.html';
   const originalFreshTemplate = process.env.FRESH_TEMPLATE;
   const originalFreshManifest = process.env.FRESH_MANIFEST;
+  const originalWatch = process.env.WATCH;
 
   let badgeCache: { get: jest.Mock; set: jest.Mock };
   let rendererRegistry: { get: jest.Mock };
   let transformer: { transform: jest.Mock };
+  let gifRenderer: { render: jest.Mock };
   let renderer: BrowserRenderer;
   let render: jest.SpyInstance;
   let templateService: TemplateService;
@@ -24,14 +26,15 @@ describe('GenerationService', () => {
   let createKeySpy: jest.SpyInstance;
   let service: GenerationService;
   const manifests = new TemplateManifestService();
-  const definition = manifests.get('hermit-frame');
+  // WATCH-mode reload replaces definition objects; re-read for each test.
+  let definition = manifests.get('mglaroute-badge');
 
   function queryWith(overrides: Record<string, unknown> = {}): Record<string, string> {
     // HTTP query strings are always strings; keep unit inputs realistic.
     const stringified = Object.fromEntries(
       Object.entries(overrides).map(([key, value]) => [key, String(value)]),
     );
-    return { left: 'Hello', right: 'World', ...stringified };
+    return { template: 'mglaroute-badge', left: 'Hello', right: 'World', ...stringified };
   }
 
   function expectedValues(overrides: Record<string, string> = {}) {
@@ -45,7 +48,9 @@ describe('GenerationService', () => {
   function fakeBrowser(): BrowserLike {
     const page = {
       goto: jest.fn().mockResolvedValue(undefined),
-      evaluate: jest.fn().mockResolvedValue(true),
+      evaluate: jest.fn().mockImplementation((fn: unknown) =>
+        Promise.resolve(String(fn).includes('__badgeInit') ? 'done' : true),
+      ),
       locator: jest.fn().mockReturnValue({ screenshot: jest.fn().mockResolvedValue(PNG) }),
       close: jest.fn().mockResolvedValue(undefined),
     } as unknown as PageLike;
@@ -62,12 +67,16 @@ describe('GenerationService', () => {
       transformer as unknown as ImageTransformer,
       manifests,
       new TemplateParamsService(),
+      templateService,
+      gifRenderer as never,
     );
   }
 
   beforeEach(() => {
     delete process.env.FRESH_TEMPLATE;
     delete process.env.FRESH_MANIFEST;
+    delete process.env.WATCH;
+    definition = manifests.get('mglaroute-badge');
     badgeCache = {
       get: jest.fn().mockResolvedValue(undefined),
       set: jest.fn().mockResolvedValue(undefined),
@@ -80,6 +89,7 @@ describe('GenerationService', () => {
     transformer = {
       transform: jest.fn().mockImplementation((png: Buffer) => Promise.resolve(png)),
     };
+    gifRenderer = { render: jest.fn() };
     service = makeService();
     createKeySpy = jest.spyOn(CacheKeyFactory, 'create').mockReturnValue('cache-key');
   });
@@ -90,6 +100,8 @@ describe('GenerationService', () => {
     else process.env.FRESH_TEMPLATE = originalFreshTemplate;
     if (originalFreshManifest === undefined) delete process.env.FRESH_MANIFEST;
     else process.env.FRESH_MANIFEST = originalFreshManifest;
+    if (originalWatch === undefined) delete process.env.WATCH;
+    else process.env.WATCH = originalWatch;
   });
 
   it('renders, transforms and caches on a cache miss', async () => {
@@ -99,7 +111,7 @@ describe('GenerationService', () => {
     expect(CacheKeyFactory.create).toHaveBeenCalledWith(
       '/api/v1/generate',
       expect.objectContaining({
-        template: 'hermit-frame',
+        template: 'mglaroute-badge',
         format: 'png',
         height: '60',
         left: 'Hello',
@@ -112,7 +124,7 @@ describe('GenerationService', () => {
       template: definition,
       values: expectedValues(),
     });
-    expect(transformer.transform).toHaveBeenCalledWith(PNG, 'png', 60);
+    expect(transformer.transform).toHaveBeenCalledWith(PNG, 'png', 60, undefined);
     expect(prepare).toHaveBeenCalledTimes(1);
     expect(badgeCache.set).toHaveBeenCalledWith('cache-key', PNG);
   });
@@ -136,7 +148,7 @@ describe('GenerationService', () => {
     const result = await service.generate(queryWith({ format: 'webp', height: 80 }));
 
     expect(rendererRegistry.get).toHaveBeenCalledWith('png');
-    expect(transformer.transform).toHaveBeenCalledWith(PNG, 'webp', 80);
+    expect(transformer.transform).toHaveBeenCalledWith(PNG, 'webp', 80, undefined);
     expect(result).toEqual({ image: WEBP, format: 'webp' });
     expect(badgeCache.set).toHaveBeenCalledWith('cache-key', WEBP);
   });
@@ -147,7 +159,7 @@ describe('GenerationService', () => {
     expect(createKeySpy).toHaveBeenCalledWith(
       '/api/v1/generate',
       expect.objectContaining({
-        template: 'hermit-frame',
+        template: 'mglaroute-badge',
         borderColor: 'rgb(255, 0, 0)',
         textColor: 'rgb(255, 255, 255)',
       }),
@@ -173,7 +185,7 @@ describe('GenerationService', () => {
   it('uses height 60 when the field is absent from the query', async () => {
     await service.generate(queryWith());
 
-    expect(transformer.transform).toHaveBeenCalledWith(PNG, 'png', 60);
+    expect(transformer.transform).toHaveBeenCalledWith(PNG, 'png', 60, undefined);
   });
 
   it('rejects an unknown template, an invalid color and an unknown template parameter', async () => {
@@ -206,6 +218,102 @@ describe('GenerationService', () => {
       definition,
       expectedValues({ right: 'There' }),
     );
+  });
+
+  it('bypasses the response cache when WATCH=1 even if FRESH_TEMPLATE is false', async () => {
+    process.env.WATCH = '1';
+    process.env.FRESH_TEMPLATE = 'false';
+    badgeCache.get.mockResolvedValue(PNG);
+    const freshService = makeService();
+
+    await freshService.generate(queryWith());
+
+    expect(badgeCache.get).not.toHaveBeenCalled();
+    expect(badgeCache.set).not.toHaveBeenCalled();
+    expect(prepare).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders a gif through GifRenderer and includes animation in the cache key', async () => {
+    const GIF = Buffer.from('GIF89a');
+    gifRenderer.render.mockResolvedValue(GIF);
+
+    const result = await service.generate(queryWith({ format: 'gif', animation: 'hue' }));
+
+    expect(result).toEqual({ image: GIF, format: 'gif' });
+    expect(CacheKeyFactory.create).toHaveBeenCalledWith(
+      '/api/v1/generate',
+      expect.objectContaining({
+        template: 'mglaroute-badge',
+        format: 'gif',
+        animation: 'hue',
+      }),
+    );
+    expect(rendererRegistry.get).not.toHaveBeenCalled();
+    expect(transformer.transform).not.toHaveBeenCalled();
+    expect(gifRenderer.render).toHaveBeenCalledWith({
+      template: {
+        ...definition,
+        variables: [...definition.variables, ...definition.animations![1].variables!],
+      },
+      values: { ...expectedValues(), hueShift: '0' },
+      profile: {
+        slug: 'hue',
+        fps: 24,
+        durationMs: 2000,
+        variables: definition.animations?.[1].variables,
+      },
+      height: 60,
+    });
+    expect(badgeCache.set).toHaveBeenCalledWith('cache-key', GIF);
+  });
+
+  it('passes animation-scoped variables to the PNG renderer', async () => {
+    await service.generate(queryWith({ animation: 'hue', hueShift: '90' }));
+
+    expect(render).toHaveBeenCalledWith({
+      template: {
+        ...definition,
+        variables: [...definition.variables, ...definition.animations![1].variables!],
+      },
+      values: { ...expectedValues(), hueShift: '90' },
+    });
+  });
+
+  it('uses distinct cache keys for distinct animation variable values', async () => {
+    const keys: string[] = [];
+    createKeySpy.mockImplementation((_endpoint, params) => {
+      const key = String(params.hueShift);
+      keys.push(key);
+      return key;
+    });
+
+    await service.generate(queryWith({ animation: 'hue', hueShift: '90' }));
+    await service.generate(queryWith({ animation: 'hue', hueShift: '180' }));
+
+    expect(keys).toEqual(['90', '180']);
+  });
+
+  it('synthesizes a none profile for gif when animation is omitted', async () => {
+    const GIF = Buffer.from('GIF89a');
+    gifRenderer.render.mockResolvedValue(GIF);
+
+    await service.generate(queryWith({ format: 'gif' }));
+
+    expect(gifRenderer.render).toHaveBeenCalledWith(
+      expect.objectContaining({ profile: { slug: 'none' } }),
+    );
+  });
+
+  it('validates animation but keeps the png path for non-gif formats', async () => {
+    await service.generate(queryWith({ animation: 'hue' }));
+
+    expect(CacheKeyFactory.create).toHaveBeenCalledWith(
+      '/api/v1/generate',
+      expect.objectContaining({ animation: 'hue', format: 'png' }),
+    );
+    expect(rendererRegistry.get).toHaveBeenCalledWith('png');
+    expect(transformer.transform).toHaveBeenCalledWith(PNG, 'png', 60, undefined);
+    expect(gifRenderer.render).not.toHaveBeenCalled();
   });
 
   it('accepts FRESH_MANIFEST as an alias for FRESH_TEMPLATE', async () => {

@@ -1,15 +1,22 @@
+import { BadRequestException } from '@nestjs/common';
+import * as fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
 import { TemplateDefinition } from '../templates/template-definition';
 import { TemplateManifestService } from '../templates/template-manifest.service';
 import { TemplateParamsService } from '../templates/template-params.service';
-import { BrowserLike, BrowserRenderer, PageLike } from './browser-renderer';
+import {
+  BrowserLike,
+  BrowserRenderer,
+  PageLike,
+  RenderFrame,
+} from './browser-renderer';
 import { TemplateService } from './template.service';
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
 const TEMP_HTML = 'C:\\badges\\template-fake.html';
 const SCREENSHOT_OPTIONS = { path: undefined, type: 'png' as const, omitBackground: true };
-const definition: TemplateDefinition = new TemplateManifestService().get('hermit-frame');
+const definition: TemplateDefinition = new TemplateManifestService().get('mglaroute-badge');
 const values = new TemplateParamsService().resolve(definition, {
   left: 'Hello',
   right: 'World',
@@ -24,9 +31,12 @@ function fakePage(): {
   close: jest.Mock;
 } {
   const goto = jest.fn().mockResolvedValue(undefined);
-  const evaluate = jest.fn().mockImplementation(async (fn: unknown) =>
-    String(fn).includes('fonts.check') ? true : undefined,
-  );
+  const evaluate = jest.fn().mockImplementation(async (fn: unknown) => {
+    const source = String(fn);
+    if (source.includes('fonts.check')) return true;
+    if (source.includes('__badgeInit')) return 'done';
+    return undefined;
+  });
   const screenshot = jest.fn().mockResolvedValue(PNG);
   const locator = jest.fn().mockReturnValue({ screenshot });
   const close = jest.fn().mockResolvedValue(undefined);
@@ -73,6 +83,61 @@ describe('BrowserRenderer with an injected browser', () => {
     expect(result).toBe(PNG);
   });
 
+  it('waits for the badge client to finish initialising before a static screenshot', async () => {
+    let initPolls = 0;
+    const goto = jest.fn().mockResolvedValue(undefined);
+    const evaluate = jest.fn().mockImplementation(async (fn: unknown) => {
+      const source = String(fn);
+      if (source.includes('fonts.check')) return true;
+      if (source.includes('__badgeInit')) {
+        initPolls += 1;
+        return initPolls === 1 ? 'start' : 'done';
+      }
+      return undefined;
+    });
+    const screenshot = jest.fn().mockImplementation(async () => {
+      if (initPolls < 2) throw new Error('screenshot before client init');
+      return PNG;
+    });
+    const locator = jest.fn().mockReturnValue({ screenshot });
+    const close = jest.fn().mockResolvedValue(undefined);
+    const page = { goto, evaluate, locator, close } as unknown as PageLike;
+    const injected = {
+      newPage: jest.fn().mockResolvedValue(page),
+      close: jest.fn().mockResolvedValue(undefined),
+    } as unknown as BrowserLike;
+    const templates = { prepare: jest.fn().mockReturnValue(TEMP_HTML) } as unknown as TemplateService;
+
+    await expect(
+      new BrowserRenderer(templates, injected).render({ template: definition, values }),
+    ).resolves.toBe(PNG);
+    expect(initPolls).toBeGreaterThanOrEqual(2);
+  });
+
+  it('reports a failed badge client init instead of taking a static screenshot', async () => {
+    const goto = jest.fn().mockResolvedValue(undefined);
+    const evaluate = jest.fn().mockImplementation(async (fn: unknown) => {
+      const source = String(fn);
+      if (source.includes('fonts.check')) return true;
+      if (source.includes('__badgeInit')) return 'failed: module not found';
+      return undefined;
+    });
+    const screenshot = jest.fn().mockResolvedValue(PNG);
+    const locator = jest.fn().mockReturnValue({ screenshot });
+    const close = jest.fn().mockResolvedValue(undefined);
+    const page = { goto, evaluate, locator, close } as unknown as PageLike;
+    const injected = {
+      newPage: jest.fn().mockResolvedValue(page),
+      close: jest.fn().mockResolvedValue(undefined),
+    } as unknown as BrowserLike;
+    const templates = { prepare: jest.fn().mockReturnValue(TEMP_HTML) } as unknown as TemplateService;
+
+    await expect(
+      new BrowserRenderer(templates, injected).render({ template: definition, values }),
+    ).rejects.toThrow(/module not found/);
+    expect(screenshot).not.toHaveBeenCalled();
+  });
+
   it('uses the injected browser without launching another one', async () => {
     const { page } = fakePage();
     const injected = {
@@ -89,7 +154,265 @@ describe('BrowserRenderer with an injected browser', () => {
   });
 });
 
+describe('BrowserRenderer.renderFrames', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  function fakeFramePage(hookAvailable: boolean): {
+    page: PageLike;
+    goto: jest.Mock;
+    evaluate: jest.Mock;
+    locator: jest.Mock;
+    screenshot: jest.Mock;
+    close: jest.Mock;
+  } {
+    const goto = jest.fn().mockResolvedValue(undefined);
+    const evaluate = jest.fn().mockImplementation(async (fn: unknown) => {
+      const source = String(fn);
+      if (source.includes('fonts.check')) return true;
+      if (source.includes('__badgeInit')) return 'done';
+      if (source.includes('typeof')) return hookAvailable;
+      return undefined;
+    });
+    const screenshot = jest.fn().mockResolvedValue(PNG);
+    const locator = jest.fn().mockReturnValue({ screenshot });
+    const close = jest.fn().mockResolvedValue(undefined);
+    return {
+      page: { goto, evaluate, locator, close } as unknown as PageLike,
+      goto,
+      evaluate,
+      locator,
+      screenshot,
+      close,
+    };
+  }
+
+  function hookCalls(evaluate: jest.Mock): unknown[][] {
+    return evaluate.mock.calls.filter(
+      ([fn]) =>
+        String(fn).includes('setBadgeTime') && !String(fn).includes('typeof'),
+    );
+  }
+
+  it('renders one screenshot per frame after setting the badge time', async () => {
+    const { page, goto, evaluate, screenshot, close } = fakeFramePage(true);
+    const injected = {
+      newPage: jest.fn().mockResolvedValue(page),
+      close: jest.fn().mockResolvedValue(undefined),
+    } as unknown as BrowserLike;
+    const templates = {
+      prepare: jest.fn().mockReturnValue(TEMP_HTML),
+    } as unknown as TemplateService;
+    const renderer = new BrowserRenderer(templates, injected);
+    const frames: RenderFrame[] = [
+      { time: 0, slug: 'hue' },
+      { time: 42, slug: 'hue' },
+    ];
+
+    const result = await renderer.renderFrames({
+      template: definition,
+      values,
+      frames,
+    });
+
+    expect(templates.prepare).toHaveBeenCalledTimes(1);
+    expect(templates.prepare).toHaveBeenCalledWith(definition, values);
+    expect(goto).toHaveBeenCalledTimes(1);
+    expect(goto).toHaveBeenCalledWith(pathToFileURL(TEMP_HTML).href);
+    expect(
+      evaluate.mock.calls.filter(([fn]) => String(fn).includes('fonts.check')),
+    ).toHaveLength(1);
+    expect(hookCalls(evaluate)).toHaveLength(2);
+    expect(hookCalls(evaluate)[0][1]).toEqual({ t: 0, slug: 'hue' });
+    expect(hookCalls(evaluate)[1][1]).toEqual({ t: 42, slug: 'hue' });
+    expect(
+      evaluate.mock.calls.filter(([fn]) =>
+        String(fn).includes('requestAnimationFrame'),
+      ),
+    ).toHaveLength(2);
+    expect(screenshot).toHaveBeenCalledTimes(2);
+    expect(screenshot).toHaveBeenCalledWith(SCREENSHOT_OPTIONS);
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(result).toEqual([PNG, PNG]);
+  });
+
+  it('awaits the setBadgeTime hook result before each screenshot', async () => {
+    let resolveHook!: () => void;
+    const hookPromise = new Promise<void>((resolve) => {
+      resolveHook = resolve;
+    });
+    let hookResolved = false;
+    void hookPromise.then(() => {
+      hookResolved = true;
+    });
+    (globalThis as unknown as { window: unknown }).window = {
+      setBadgeTime: () => hookPromise,
+    };
+    const goto = jest.fn().mockResolvedValue(undefined);
+    const evaluate = jest.fn().mockImplementation(async (fn: unknown) => {
+      const source = String(fn);
+      if (source.includes('fonts.check')) return true;
+      if (source.includes('__badgeInit')) return 'done';
+      if (source.includes('typeof')) return true;
+      if (source.includes('setBadgeTime')) {
+        return (fn as (arg: unknown) => unknown)({ t: 0, slug: 'hue' });
+      }
+      return undefined;
+    });
+    const screenshot = jest.fn().mockImplementation(async () => {
+      if (!hookResolved) throw new Error('screenshot before hook resolved');
+      return PNG;
+    });
+    const locator = jest.fn().mockReturnValue({ screenshot });
+    const close = jest.fn().mockResolvedValue(undefined);
+    const page = { goto, evaluate, locator, close } as unknown as PageLike;
+    const injected = {
+      newPage: jest.fn().mockResolvedValue(page),
+      close: jest.fn().mockResolvedValue(undefined),
+    } as unknown as BrowserLike;
+    const templates = { prepare: jest.fn().mockReturnValue(TEMP_HTML) } as unknown as TemplateService;
+    const renderer = new BrowserRenderer(templates, injected);
+
+    const promise = renderer.renderFrames({
+      template: definition,
+      values,
+      frames: [{ time: 0, slug: 'hue' }],
+    });
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(hookCalls(evaluate)).toHaveLength(1);
+    expect(screenshot).not.toHaveBeenCalled();
+
+    resolveHook();
+    await expect(promise).resolves.toEqual([PNG]);
+    expect(screenshot).toHaveBeenCalledTimes(1);
+    delete (globalThis as unknown as { window?: unknown }).window;
+  });
+
+  it('rejects with BadRequestException when the template has no setBadgeTime hook', async () => {
+    const { page, screenshot, close } = fakeFramePage(false);
+    const injected = {
+      newPage: jest.fn().mockResolvedValue(page),
+      close: jest.fn().mockResolvedValue(undefined),
+    } as unknown as BrowserLike;
+    const templates = {
+      prepare: jest.fn().mockReturnValue(TEMP_HTML),
+    } as unknown as TemplateService;
+    const renderer = new BrowserRenderer(templates, injected);
+
+    const promise = renderer.renderFrames({
+      template: definition,
+      values,
+      frames: [{ time: 0, slug: 'hue' }],
+    });
+
+    await expect(promise).rejects.toBeInstanceOf(BadRequestException);
+    await expect(promise).rejects.toThrow(/setBadgeTime/);
+    expect(screenshot).not.toHaveBeenCalled();
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('passes a DOM screenshot as the source for jitter frames', async () => {
+    const { page, evaluate, screenshot, close } = fakeFramePage(true);
+    const injected = {
+      newPage: jest.fn().mockResolvedValue(page),
+      close: jest.fn().mockResolvedValue(undefined),
+    } as unknown as BrowserLike;
+    const templates = {
+      prepare: jest.fn().mockReturnValue(TEMP_HTML),
+    } as unknown as TemplateService;
+    const renderer = new BrowserRenderer(templates, injected);
+
+    await renderer.renderFrames({
+      template: definition,
+      values,
+      frames: [{ time: 0, slug: 'jitter' }],
+    });
+
+    expect(screenshot).toHaveBeenCalledTimes(2);
+    expect(screenshot.mock.calls[0][0]).toEqual(SCREENSHOT_OPTIONS);
+    const source = `data:image/png;base64,${PNG.toString('base64')}`;
+    expect(
+      hookCalls(evaluate).some(
+        (call) => (call[1] as { source?: string } | undefined)?.source === source,
+      ),
+    ).toBe(true);
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('never calls setBadgeTime for a frame without a slug', async () => {
+    const { page, evaluate, screenshot } = fakeFramePage(true);
+    const injected = {
+      newPage: jest.fn().mockResolvedValue(page),
+      close: jest.fn().mockResolvedValue(undefined),
+    } as unknown as BrowserLike;
+    const templates = {
+      prepare: jest.fn().mockReturnValue(TEMP_HTML),
+    } as unknown as TemplateService;
+    const renderer = new BrowserRenderer(templates, injected);
+
+    const result = await renderer.renderFrames({
+      template: definition,
+      values,
+      frames: [{ time: 0 }],
+    });
+
+    expect(
+      evaluate.mock.calls.filter(([fn]) => String(fn).includes('setBadgeTime')),
+    ).toHaveLength(0);
+    expect(screenshot).toHaveBeenCalledTimes(1);
+    expect(result).toEqual([PNG]);
+  });
+});
+
 describe('BrowserRenderer with real Chromium', () => {
+  it('applies the initial hueShift filter on a static page load', async () => {
+    const browser = await chromium.launch({
+      executablePath: chromium.executablePath(),
+      args: ['--allow-file-access-from-files'],
+      headless: true,
+    });
+    const page = await browser.newPage();
+    const templates = new TemplateService();
+    const params = new TemplateParamsService();
+    const hueProfile = definition.animations?.find((item) => item.slug === 'hue');
+    const shiftedDefinition: TemplateDefinition = {
+      ...definition,
+      variables: [...definition.variables, ...(hueProfile?.variables ?? [])],
+    };
+    try {
+      for (const [hueShift, expectedFilter] of [
+        ['90', 'hue-rotate(90deg)'],
+        ['0', ''],
+      ] as const) {
+        const tempPath = templates.prepare(
+          shiftedDefinition,
+          params.resolve(shiftedDefinition, { ...values, hueShift }),
+        );
+        try {
+          await page.goto(pathToFileURL(tempPath).href);
+          // The badge applies its hue in the client script after load; wait for
+          // the class to be present instead of racing the module evaluation.
+          await page
+            .waitForFunction(() => document.querySelector('.github-badge') !== null, {
+              timeout: 10000,
+            })
+            .catch(() => undefined);
+          const filter = await page.evaluate(
+            () =>
+              (document.querySelector('.github-badge') as HTMLElement | null)?.style
+                .filter ?? '',
+          );
+          expect(filter).toBe(expectedFilter);
+        } finally {
+          fs.unlinkSync(tempPath);
+        }
+      }
+    } finally {
+      await browser.close();
+    }
+  }, 30000);
+
   it('loads the committed template with the Lipstick Rage font and returns a PNG', async () => {
     const browser = await chromium.launch({
       executablePath: chromium.executablePath(),

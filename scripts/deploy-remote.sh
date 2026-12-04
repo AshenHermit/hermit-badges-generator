@@ -141,6 +141,59 @@ compose() {
     "$@"
 }
 
+# Remove local sha-* images for our repos except the three deployed refs.
+# GHCR keeps the tags, so rollback to an older sha still works.
+prune_sha_images() {
+  local env_file="$DEPLOY_PATH/.env"
+  local repo key keep ref removed=0
+  local -a repos=(
+    ghcr.io/ashenhermit/hermit-badges-generator/backend
+    ghcr.io/ashenhermit/hermit-badges-generator/frontend
+    ghcr.io/ashenhermit/hermit-badges-generator/caddy
+  )
+  local -A keep_refs=()
+  for key in $IMAGE_KEYS; do
+    keep=$(env_value "$env_file" "$key")
+    if [ -z "$keep" ]; then
+      log "empty image tag for $key in $env_file; prune aborted"
+      return 1
+    fi
+    keep_refs["$keep"]=1
+  done
+
+  if [ "$DRY_RUN" = "1" ]; then
+    log "dry-run: docker image ls --format '{{.Repository}}:{{.Tag}}' <repo> (skipped)"
+    log "prune skipped in dry-run"
+    return 0
+  fi
+
+  local listing
+  for repo in "${repos[@]}"; do
+    if ! listing=$(docker image ls --format '{{.Repository}}:{{.Tag}}' "$repo"); then
+      log "failed to list images for $repo; prune aborted"
+      return 1
+    fi
+    while IFS= read -r ref; do
+      [ -n "$ref" ] || continue
+      case "$ref" in
+        *:sha-*) ;;
+        *) continue ;;
+      esac
+      if [ -n "${keep_refs[$ref]:-}" ]; then
+        continue
+      fi
+      log "pruning stale image $ref"
+      if run docker rmi "$ref"; then
+        removed=$((removed + 1))
+      else
+        log "failed to remove $ref"
+      fi
+    done <<< "$listing"
+  done
+
+  log "pruned $removed stale sha image(s)"
+}
+
 main() {
   log "deploying $REF to $DEPLOY_PATH (dry-run=$DRY_RUN)"
   preflight
@@ -148,6 +201,7 @@ main() {
   ensure_network
   compose pull
   compose up -d --force-recreate --wait
+  prune_sha_images
   run docker image prune -f
   log "done"
 }

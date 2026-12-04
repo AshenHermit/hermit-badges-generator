@@ -3,9 +3,15 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { GeneratorPanel } from "@/components/generator-panel";
+import type { GeneratorApi } from "@/hooks/use-generator";
 import { useGenerator } from "@/hooks/use-generator";
 import { listTemplates } from "@/lib/api";
 import type { TemplateMetadata } from "@/types/template";
+
+// Radix Select calls scrollIntoView, which jsdom does not implement.
+if (!HTMLElement.prototype.scrollIntoView) {
+  HTMLElement.prototype.scrollIntoView = () => {};
+}
 
 vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
@@ -15,15 +21,57 @@ vi.mock("@/lib/api", async (importOriginal) => {
 const template: TemplateMetadata = {
   id: "hermit-frame",
   parameters: [
-    { name: "left", placeholder: "LEFT", type: "string", required: true, maxLength: 32 },
-    { name: "right", placeholder: "RIGHT", type: "string", required: true },
-    { name: "borderColor", placeholder: "#29272D", type: "color", required: false, default: "#29272D" },
+    { name: "left", type: "string", required: true, maxLength: 32 },
+    { name: "right", type: "string", required: true },
+    { name: "borderColor", type: "color", required: false, default: "#29272D" },
+  ],
+};
+
+const animatedTemplate: TemplateMetadata = {
+  ...template,
+  animations: [
+    { slug: "none" },
+    {
+      slug: "hue",
+      fps: 24,
+      durationMs: 2000,
+      parameters: [
+        {
+          name: "hueShift",
+          type: "integer",
+          required: false,
+          default: "0",
+        },
+      ],
+    },
   ],
 };
 
 function Harness({ current = template }: { current?: TemplateMetadata }) {
   const generator = useGenerator(current);
   return <GeneratorPanel template={current} generator={generator} />;
+}
+
+function stubGenerator(overrides: Partial<GeneratorApi> = {}): GeneratorApi {
+  const previewUrl = "http://localhost:3000/api/v1/generate?left=Hello";
+  return {
+    values: {},
+    format: "png",
+    height: 60,
+    animation: "",
+    setParam: vi.fn(),
+    setFormat: vi.fn(),
+    setHeight: vi.fn(),
+    setAnimation: vi.fn(),
+    dirty: false,
+    watch: false,
+    apply: vi.fn(),
+    previewUrl,
+    linkUrl: previewUrl,
+    iframeUrl: "http://localhost:3000/api/v1/generate/html?left=Hello",
+    search: "left=Hello",
+    ...overrides,
+  };
 }
 
 describe("GeneratorPanel", () => {
@@ -49,6 +97,71 @@ describe("GeneratorPanel", () => {
     }
   });
 
+  test("format dropdown offers gif alongside png and webp", async () => {
+    render(<GeneratorPanel template={template} generator={stubGenerator()} />);
+    fireEvent.keyDown(screen.getByLabelText("format"), { key: "ArrowDown" });
+
+    expect(await screen.findByRole("option", { name: "gif" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "png" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "webp" })).toBeInTheDocument();
+  });
+
+  test("animation select is hidden when the template has no profiles", () => {
+    const { unmount } = render(
+      <GeneratorPanel template={template} generator={stubGenerator()} />,
+    );
+    expect(screen.queryByLabelText("animation")).not.toBeInTheDocument();
+    unmount();
+
+    render(
+      <GeneratorPanel
+        template={{ ...template, animations: [] }}
+        generator={stubGenerator()}
+      />,
+    );
+    expect(screen.queryByLabelText("animation")).not.toBeInTheDocument();
+  });
+
+  test("animation select lists profiles and selecting one calls setAnimation", async () => {
+    const generator = stubGenerator({ animation: "none" });
+    render(<GeneratorPanel template={animatedTemplate} generator={generator} />);
+
+    const trigger = screen.getByLabelText("animation");
+    fireEvent.keyDown(trigger, { key: "ArrowDown" });
+
+    expect(await screen.findByRole("option", { name: "none" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "hue" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("option", { name: "hue" }));
+    expect(generator.setAnimation).toHaveBeenCalledWith("hue");
+  });
+
+  test("renders a separated section for the active profile's variables", () => {
+    const setParam = vi.fn();
+    render(
+      <GeneratorPanel
+        template={animatedTemplate}
+        generator={stubGenerator({ animation: "hue", setParam })}
+      />,
+    );
+
+    expect(screen.getByText("Animation: hue")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("hueShift"), {
+      target: { value: "90" },
+    });
+    expect(setParam).toHaveBeenCalledWith("hueShift", "90");
+  });
+
+  test("hides the profile section when the active profile has no parameters", () => {
+    render(
+      <GeneratorPanel
+        template={animatedTemplate}
+        generator={stubGenerator({ animation: "none" })}
+      />,
+    );
+    expect(screen.queryByText(/^Animation:/)).not.toBeInTheDocument();
+  });
+
   test("Apply glows after an edit and only then updates the preview URL", () => {
     render(<Harness />);
     const apply = screen.getByRole("button", { name: "Apply" });
@@ -65,6 +178,20 @@ describe("GeneratorPanel", () => {
     expect(preview).toHaveAttribute("src", expect.stringContaining("height=140"));
   });
 
+  test("Apply stays visually active while clean in watch mode", () => {
+    render(
+      <GeneratorPanel
+        template={template}
+        generator={stubGenerator({ watch: true })}
+      />,
+    );
+    const apply = screen.getByRole("button", { name: "Apply" });
+
+    expect(apply).toHaveAttribute("data-dirty", "false");
+    expect(apply.className).toContain("ring-");
+    expect(apply.className).not.toContain("opacity-60");
+  });
+
   test("after Apply, preview src and link value stay identical", () => {
     render(<Harness />);
     fireEvent.change(screen.getByLabelText("left"), { target: { value: "Hi There" } });
@@ -75,11 +202,48 @@ describe("GeneratorPanel", () => {
     expect(preview.getAttribute("src")).toContain("left=Hi+There");
   });
 
-  test("Copy writes the generated link to the clipboard", () => {
+  test("shows Render and IFrame tabs and embeds the HTML page", () => {
+    const generator = stubGenerator();
+    render(<GeneratorPanel template={template} generator={generator} />);
+
+    const renderTab = screen.getByRole("tab", { name: "Render" });
+    const iframeTab = screen.getByRole("tab", { name: "IFrame" });
+    expect(renderTab).toBeInTheDocument();
+    expect(iframeTab).toBeInTheDocument();
+    expect(renderTab).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("img", { name: "Badge preview" })).toHaveAttribute(
+      "src",
+      generator.previewUrl,
+    );
+
+    fireEvent.click(iframeTab);
+
+    const iframe = screen.getByTitle("Badge HTML preview");
+    expect(iframe.tagName).toBe("IFRAME");
+    expect(iframe).toHaveAttribute("src", generator.iframeUrl);
+  });
+
+  test("shows the empty state instead of an empty iframe src when no template is selected", () => {
+    const generator = stubGenerator({ previewUrl: "", iframeUrl: "" });
+    render(<GeneratorPanel template={null} generator={generator} />);
+
+    const iframeTab = screen.getByRole("tab", { name: "IFrame" });
+    fireEvent.click(iframeTab);
+
+    expect(screen.queryByTitle("Badge HTML preview")).not.toBeInTheDocument();
+    const panel = document.getElementById(
+      iframeTab.getAttribute("aria-controls") ?? "",
+    );
+    expect(panel).toHaveTextContent("Select a template to see a preview");
+  });
+
+  test("Copy writes the generated link to the clipboard", async () => {
     render(<Harness />);
     const link = screen.getByLabelText("Generated link");
     fireEvent.click(screen.getByRole("button", { name: "Copy" }));
-    expect(writeText).toHaveBeenCalledWith((link as HTMLInputElement).value);
+    await waitFor(() =>
+      expect(writeText).toHaveBeenCalledWith((link as HTMLInputElement).value),
+    );
   });
 });
 

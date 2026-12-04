@@ -78,6 +78,24 @@ describe('MemoryCacheService', () => {
       }
     }
   });
+
+  it('does not store entries when WATCH=1 even if CACHE_DISABLED is false', async () => {
+    const previousWatch = process.env.WATCH;
+    const previousDisabled = process.env.CACHE_DISABLED;
+    process.env.WATCH = '1';
+    process.env.CACHE_DISABLED = 'false';
+    try {
+      const svc = new MemoryCacheService(1000, 10);
+      await svc.set('k', Buffer.from('v'));
+      expect(svc.size).toBe(0);
+      expect(await svc.get('k')).toBeUndefined();
+    } finally {
+      if (previousWatch === undefined) delete process.env.WATCH;
+      else process.env.WATCH = previousWatch;
+      if (previousDisabled === undefined) delete process.env.CACHE_DISABLED;
+      else process.env.CACHE_DISABLED = previousDisabled;
+    }
+  });
 });
 
 describe('CacheModule', () => {

@@ -1,88 +1,78 @@
-import { parseVariable } from './template-manifest.service';
+import { BadRequestException } from '@nestjs/common';
+import { defaultAnimationSlug } from './template-definition';
+import { TemplateManifestService } from './template-manifest.service';
 
-const base = { name: 'theme', placeholder: 'THEME', type: 'select', required: true };
+describe('TemplateManifestService', () => {
+  const manifests = new TemplateManifestService();
 
-it('parses select options', () => {
-  expect(
-    parseVariable({
-      ...base,
-      options: [
-        { value: 'dark', label: 'Тёмная' },
-        { value: 'light', label: 'Светлая' },
-      ],
-    }),
-  ).toMatchObject({
-    type: 'select',
-    options: [
-      { value: 'dark', label: 'Тёмная' },
-      { value: 'light', label: 'Светлая' },
-    ],
+  it('lists the registered profile ids', () => {
+    expect(manifests.list()).toEqual(
+      expect.arrayContaining(['mglaroute-badge', 'garrison-cat-badge']),
+    );
+    expect(manifests.list()).toHaveLength(2);
+  });
+
+  it('returns a definition with variables and animations but no placeholder', () => {
+    const definition = manifests.get('mglaroute-badge');
+
+    expect(definition.id).toBe('mglaroute-badge');
+    expect(definition.variables.every((v) => !('placeholder' in v))).toBe(true);
+    expect(definition.animations).toEqual([
+      { slug: 'none' },
+      {
+        slug: 'hue',
+        fps: 24,
+        durationMs: 2000,
+        variables: [
+          {
+            name: 'hueShift',
+            type: 'integer',
+            required: false,
+            default: 0,
+            min: 0,
+            max: 360,
+          },
+        ],
+      },
+    ]);
+    expect(defaultAnimationSlug(definition.animations)).toBe('none');
+  });
+
+  it('exposes the jitter profile without shader variables', () => {
+    const definition = manifests.get('garrison-cat-badge');
+
+    expect(definition.animations).toEqual([
+      { slug: 'none' },
+      { slug: 'jitter', fps: 24, durationMs: 2000 },
+    ]);
+    expect(defaultAnimationSlug(definition.animations)).toBe('none');
+  });
+
+  it('rejects unknown and malformed ids', () => {
+    expect(() => manifests.get('missing')).toThrow(
+      new BadRequestException('template: unknown template "missing"'),
+    );
+    expect(() => manifests.get('bad id!')).toThrow(
+      new BadRequestException('template: invalid id'),
+    );
   });
 });
 
-it.each([
-  ['missing options', {}],
-  ['empty options', { options: [] }],
-  ['non-array options', { options: 'dark' }],
-  [
-    'duplicate values',
-    {
-      options: [
-        { value: 'dark', label: 'A' },
-        { value: 'dark', label: 'B' },
-      ],
-    },
-  ],
-  ['empty value', { options: [{ value: '', label: 'A' }] }],
-  ['empty label', { options: [{ value: 'dark', label: '' }] }],
-  ['non-string label', { options: [{ value: 'dark', label: 1 }] }],
-])('rejects %s', (_name, extra) => {
-  expect(() => parseVariable({ ...base, ...extra })).toThrow(
-    /Invalid template manifest/,
-  );
-});
+describe('defaultAnimationSlug', () => {
+  it('returns the only animation slug as the default', () => {
+    expect(
+      defaultAnimationSlug([{ slug: 'hue', fps: 24, durationMs: 2000 }]),
+    ).toBe('hue');
+  });
 
-it('rejects a default outside options', () => {
-  expect(() =>
-    parseVariable({
-      ...base,
-      required: false,
-      default: 'other',
-      options: [{ value: 'dark', label: 'A' }],
-    }),
-  ).toThrow(/default/);
-});
+  it('prefers none wherever it is listed', () => {
+    const hue = { slug: 'hue', fps: 24, durationMs: 2000 };
+    expect(defaultAnimationSlug([{ slug: 'none' }, hue])).toBe('none');
+    expect(defaultAnimationSlug([hue, { slug: 'none' }])).toBe('none');
+  });
 
-it('rejects a numeric default for select', () => {
-  expect(() =>
-    parseVariable({
-      ...base,
-      required: false,
-      default: 1,
-      options: [{ value: 'dark', label: 'A' }],
-    }),
-  ).toThrow(/default/);
-});
-
-it('accepts a default equal to an option value', () => {
-  expect(
-    parseVariable({
-      ...base,
-      required: false,
-      default: 'dark',
-      options: [{ value: 'dark', label: 'A' }],
-    }),
-  ).toMatchObject({ default: 'dark' });
-});
-
-it('rejects options on non-select variables', () => {
-  expect(() =>
-    parseVariable({
-      name: 'left',
-      placeholder: 'LEFT',
-      type: 'string',
-      required: true,
-      options: [{ value: 'a', label: 'A' }],
-    }),
-  ).toThrow(/options/);
+  it('returns no default without profiles', () => {
+    expect(defaultAnimationSlug(undefined)).toBeUndefined();
+    expect(defaultAnimationSlug([])).toBeUndefined();
+  });
 });

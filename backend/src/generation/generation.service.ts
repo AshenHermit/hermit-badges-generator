@@ -1,9 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { BADGE_CACHE, BadgeCache } from '../cache/badge-cache';
 import { CacheKeyFactory } from '../cache/cache-key.factory';
+import { isFreshTemplate, isWatchMode } from '../config/env';
+import { GifRenderer } from '../rendering/gif-renderer';
 import { ImageFormat, ImageTransformer } from '../rendering/image-transformer';
 import { RendererRegistry } from '../rendering/renderer.registry';
-import { isFreshTemplate } from '../rendering/template.service';
+import { TemplateService } from '../rendering/template.service';
+import { NO_ANIMATION } from '../templates/template-definition';
 import { TemplateManifestService } from '../templates/template-manifest.service';
 import { TemplateParamsService } from '../templates/template-params.service';
 import { GenerateParams, parseGenerateParams } from './query-parser';
@@ -25,6 +28,8 @@ export class GenerationService {
     private readonly imageTransformer: ImageTransformer,
     private readonly manifests: TemplateManifestService,
     private readonly params: TemplateParamsService,
+    private readonly templates: TemplateService,
+    private readonly gifRenderer: GifRenderer,
   ) {
     this.fresh = isFreshTemplate();
   }
@@ -35,6 +40,7 @@ export class GenerationService {
       template: query.templateId,
       format: query.format,
       height: String(query.height),
+      animation: query.animation,
       ...query.variables,
     });
 
@@ -45,16 +51,62 @@ export class GenerationService {
       }
     }
 
-    const definition = this.manifests.get(query.templateId);
+    const definition = query.definition;
+    if (query.format === 'gif') {
+      const profile =
+        definition.animations?.find((item) => item.slug === query.animation) ??
+        { slug: NO_ANIMATION };
+      const image = await this.gifRenderer.render({
+        template: definition,
+        values: query.variables,
+        profile,
+        height: query.height,
+      });
+      if (!this.fresh) {
+        await this.badgeCache.set(key, image);
+      }
+      return { image, format: query.format };
+    }
+
     const png = await this.rendererRegistry.get('png').render({
       template: definition,
       values: query.variables,
     });
-    const image = await this.imageTransformer.transform(png, query.format, query.height);
+    const image = await this.imageTransformer.transform(
+      png,
+      query.format,
+      query.height,
+      definition.resizeKernel,
+    );
     if (!this.fresh) {
       await this.badgeCache.set(key, image);
     }
     return { image, format: query.format };
+  }
+
+  generateHtml(rawQuery: Record<string, unknown>): string {
+    const query = this.parse(rawQuery);
+    const html = this.templates.withBase(
+      this.templates.renderHtml(query.definition, query.variables),
+      query.definition.id,
+    );
+    const profile = query.definition.animations?.find(
+      (item) => item.slug === query.animation,
+    );
+    const liveBootstrap =
+      isWatchMode() && profile?.slug === 'jitter'
+        ? '<script data-badge-live-preview="jitter">window.__badgeLivePreview = true;</script>\n'
+        : '';
+    if (
+      !profile ||
+      profile.slug === NO_ANIMATION ||
+      profile.fps === undefined ||
+      profile.durationMs === undefined
+    ) {
+      return `${liveBootstrap}${html}`;
+    }
+    const script = `${liveBootstrap}<script data-badge-animation="${profile.slug}">\nconst badgeStart = performance.now();\nfunction tick(now) { window.setBadgeTime((now - badgeStart) % ${profile.durationMs}, "${profile.slug}"); requestAnimationFrame(tick); }\nrequestAnimationFrame(tick);\n</script>`;
+    return html.replace(/<\/body>/i, `${script}</body>`);
   }
 
   parse(rawQuery: Record<string, unknown>): GenerateParams {

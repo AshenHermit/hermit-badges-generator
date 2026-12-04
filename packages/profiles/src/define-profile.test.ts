@@ -1,0 +1,173 @@
+import { describe, expect, it } from 'vitest';
+import { defineProfile, type Values } from './define-profile.js';
+
+const INVALID = /Invalid profile manifest/;
+
+const BASE_VARIABLES = [{ name: 'left', type: 'string', required: true }] as const;
+
+describe('defineProfile validation', () => {
+  it('rejects a reserved variable name', () => {
+    expect(() =>
+      defineProfile({
+        id: 'test',
+        variables: [{ name: 'template', type: 'string', required: true }],
+      }),
+    ).toThrow(INVALID);
+  });
+
+  it('rejects duplicate variable names', () => {
+    expect(() =>
+      defineProfile({
+        id: 'test',
+        variables: [
+          { name: 'left', type: 'string', required: true },
+          { name: 'left', type: 'string', required: true },
+        ],
+      }),
+    ).toThrow(INVALID);
+  });
+
+  it('rejects a required variable that declares a default', () => {
+    expect(() =>
+      defineProfile({
+        id: 'test',
+        variables: [{ name: 'left', type: 'string', required: true, default: 'x' }],
+      }),
+    ).toThrow(INVALID);
+  });
+
+  it('rejects an optional variable without a default', () => {
+    expect(() =>
+      defineProfile({
+        id: 'test',
+        variables: [{ name: 'left', type: 'string', required: false }],
+      }),
+    ).toThrow(INVALID);
+  });
+
+  it('rejects a select default outside its options', () => {
+    expect(() =>
+      defineProfile({
+        id: 'test',
+        variables: [
+          {
+            name: 'choice',
+            type: 'select',
+            required: false,
+            default: 'x',
+            options: [{ value: 'a', label: 'A' }],
+          },
+        ],
+      }),
+    ).toThrow(INVALID);
+  });
+
+  it('rejects fps of 0', () => {
+    expect(() =>
+      defineProfile({
+        id: 'test',
+        variables: [...BASE_VARIABLES],
+        animations: [{ slug: 'hue', fps: 0, durationMs: 2000 }],
+      }),
+    ).toThrow(INVALID);
+  });
+
+  it('rejects durationMs of 10001', () => {
+    expect(() =>
+      defineProfile({
+        id: 'test',
+        variables: [...BASE_VARIABLES],
+        animations: [{ slug: 'hue', fps: 60, durationMs: 10001 }],
+      }),
+    ).toThrow(INVALID);
+  });
+
+  it('rejects an animation slug that breaks the slug pattern', () => {
+    expect(() =>
+      defineProfile({
+        id: 'test',
+        variables: [...BASE_VARIABLES],
+        animations: [{ slug: 'Bad_Slug' }],
+      }),
+    ).toThrow(INVALID);
+  });
+
+  it('rejects duplicate animation slugs', () => {
+    expect(() =>
+      defineProfile({
+        id: 'test',
+        variables: [...BASE_VARIABLES],
+        animations: [{ slug: 'none' }, { slug: 'none' }],
+      }),
+    ).toThrow(INVALID);
+  });
+
+  it('rejects an animation variable colliding with a base variable', () => {
+    expect(() =>
+      defineProfile({
+        id: 'test',
+        variables: [...BASE_VARIABLES],
+        animations: [
+          {
+            slug: 'hue',
+            fps: 24,
+            durationMs: 2000,
+            variables: [{ name: 'left', type: 'integer', required: true }],
+          },
+        ],
+      }),
+    ).toThrow(INVALID);
+  });
+
+  it('accepts fps 60 and durationMs 10000 (exactly 600 frames)', () => {
+    expect(() =>
+      defineProfile({
+        id: 'test',
+        variables: [...BASE_VARIABLES],
+        animations: [{ slug: 'hue', fps: 60, durationMs: 10000 }],
+      }),
+    ).not.toThrow();
+  });
+});
+
+// Compile-time assertions for Values<>: checked by `check-types`, not at runtime.
+const valuesManifest = defineProfile({
+  id: 'values-check',
+  variables: [
+    { name: 'left', type: 'string', required: true },
+    {
+      name: 'tone',
+      type: 'select',
+      required: false,
+      default: 'a',
+      options: [{ value: 'a', label: 'A' }],
+    },
+  ],
+  animations: [
+    { slug: 'none' },
+    {
+      slug: 'hue',
+      fps: 24,
+      durationMs: 2000,
+      variables: [
+        { name: 'hueShift', type: 'integer', required: false, default: 0, min: 0, max: 360 },
+        { name: 'hueMode', type: 'string', required: true },
+      ],
+    },
+  ],
+});
+
+type TestValues = Values<typeof valuesManifest>;
+
+// @ts-expect-error `tone` is a base variable: required even though it has a default.
+const missingBaseWithDefault: TestValues = { left: 'x' };
+
+// Animation variable with a default is optional; the required one is supplied.
+const animationDefaultOmitted: TestValues = { left: 'x', tone: 'a', hueMode: 'fast' };
+
+// @ts-expect-error `hueMode` is animation-scoped without a default, so it is required.
+const missingAnimationRequired: TestValues = { left: 'x', tone: 'a' };
+
+void missingBaseWithDefault;
+void animationDefaultOmitted;
+void missingAnimationRequired;

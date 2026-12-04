@@ -72,6 +72,7 @@ script reject an empty key before the stack is touched.
 
 1. `verify` — `pnpm install --frozen-lockfile`, assets, backend unit tests and
    build, plus frontend type-check and Vitest suite.
+   - `@badges/profiles` is a pnpm workspace package bundled into the backend image.
 2. `build` — builds the `backend-prod`, `frontend-prod` and `caddy-prod` targets
    and pushes immutable `sha-<short>` tags plus `latest` for all three images
    to GHCR.
@@ -83,6 +84,10 @@ script reject an empty key before the stack is touched.
 The host never runs `git`, `pnpm`, or a Docker build: it logs into GHCR with
 the workflow token (`--password-stdin`, never logged), pulls the three images,
 and recreates the stack with `docker compose up -d --force-recreate --wait`.
+After a successful `up -d`, the script removes local `sha-*` images for our
+three repos except the three refs currently in `.env`, then prunes dangling
+images to reclaim disk. GHCR retains all `sha-*` tags, so rollback is
+unchanged.
 
 ### Prerequisites
 

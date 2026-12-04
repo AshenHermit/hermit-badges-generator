@@ -1,61 +1,8 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <title>Hermit frame badge</title>
-    <style>
-      @font-face {
-        font-family: "Lipstick Rage";
-        src: url("../../fonts/Lipstick-Rage.ttf") format("truetype");
-      }
-
-      body {
-        margin: 0;
-        color: {{TEXT_COLOR}};
-        line-height: 1.625;
-        font-size: 50px;
-      }
-
-      .github-badge {
-        font-family: "Lipstick Rage", sans-serif;
-        --panel-face: #808080;
-      }
-
-      .github-badge {
-        display: flex;
-        width: fit-content;
-        box-sizing: border-box;
-      }
-
-      .badge-left-part {
-        border-image: var(--frame-data) 66 10 48 53 fill / 66px 10px 48px 53px
-          repeat;
-        padding: 49px 20px 41px 53px;
-      }
-
-      .badge-right-part {
-        border-image: var(--frame-data) 66 53 48 25 fill / 66px 53px 48px 25px
-          repeat;
-        padding: 49px 68px 41px 35px;
-      }
-    </style>
-  </head>
-  <body>
-    <script>
-      let colors = {
-        "rgb(41,39,45)": "{{BORDER_COLOR}}",
-        "rgb(53,52,62)": "{{LEFT_BG_COLOR}}",
-        "rgb(140,48,101)": "{{RIGHT_BG_COLOR}}",
-      };
-      function generate_frame_part_data(var_id, props) {
-        let svgText = `
-        <svg
-        xmlns="http://www.w3.org/2000/svg"
-        xmlns:xlink="http://www.w3.org/1999/xlink"
-        version="1.1"
-        ${props}
-      >
-        <desc>Created with SVGMaker Editor 3.5.0</desc>
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd"><svg
+    xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" width="618" height="181"
+    viewBox="251 30 618 181">
+    <desc>Created with SVGMaker Editor 3.5.0</desc>
     <defs>
     </defs>
     <path style="fill: rgb(41,39,45)" stroke-linecap="round"
@@ -78,43 +25,4 @@
         d="M 400.224 135.745 Q 400.972 135.005 401.246 134.945 C 401.37679 134.91451 401.51222 134.97501 401.57654 135.09265 C 401.64085 135.21028 401.61809 135.35588 401.521 135.448 Q 401.193 135.753 400.224 135.745" />
     <path style="fill: rgb(140,48,101)" stroke-linecap="round"
         d="M 279.187 151.44 C 279.22685 151.47442 279.23965 151.5367 279.22257 151.61307 C 279.20549 151.68945 279.15995 151.77363 279.096 151.847 C 279.0322 151.9204 278.95522 151.97706 278.88204 152.00445 C 278.80887 152.03184 278.74553 152.02772 278.706 151.993 C 278.66621 151.95869 278.65334 151.89663 278.67022 151.82049 C 278.6871 151.74434 278.73235 151.66034 278.796 151.587 C 278.85967 151.51358 278.93655 151.45684 279.00971 151.42926 C 279.08287 151.40169 279.14629 151.40555 279.186 151.44" />
-      </svg>
-        `;
-
-        for (let key of Object.keys(colors)) {
-          svgText = svgText.replaceAll(key, colors[key]);
-        }
-        const blob = new Blob([svgText], {
-          type: "image/svg+xml",
-        });
-
-        const url = URL.createObjectURL(blob);
-
-        document.documentElement.style.setProperty(var_id, `url(${url})`);
-      }
-    </script>
-    <div style="display: none">
-      <script>
-        generate_frame_part_data(
-          `--left-frame-data`,
-          `width="309" height="181" viewBox="251 30 309 181"`,
-        );
-        generate_frame_part_data(
-          `--right-frame-data`,
-          `width="309" height="181" viewBox="560 30 309 181"`,
-        );
-      </script>
-    </div>
-    <div class="github-badge">
-      <div class="badge-left-part" style="--frame-data: var(--left-frame-data)">
-        {{LEFT}}
-      </div>
-      <div
-        class="badge-right-part"
-        style="--frame-data: var(--right-frame-data)"
-      >
-        {{RIGHT}}
-      </div>
-    </div>
-  </body>
-</html>
+</svg>

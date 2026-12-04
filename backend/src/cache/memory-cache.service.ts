@@ -1,4 +1,5 @@
 import { Injectable, Optional } from '@nestjs/common';
+import { isCacheDisabled } from '../config/env';
 import { BadgeCache } from './badge-cache';
 
 interface Entry {
@@ -16,9 +17,7 @@ export class MemoryCacheService implements BadgeCache {
   constructor(@Optional() ttlMs?: number, @Optional() maxEntries?: number) {
     this.ttlMs = ttlMs ?? parseInt(process.env.CACHE_TTL_MS ?? '3600000', 10);
     this.maxEntries = maxEntries ?? parseInt(process.env.CACHE_MAX_ENTRIES ?? '1000', 10);
-    this.disabled = ['1', 'true', 'yes'].includes(
-      (process.env.CACHE_DISABLED ?? '').trim().toLowerCase(),
-    );
+    this.disabled = isCacheDisabled();
   }
 
   get size(): number {

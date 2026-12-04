@@ -1,35 +1,31 @@
 import { BadRequestException } from '@nestjs/common';
+import { NO_ANIMATION } from '@badges/profiles';
+import type {
+  AnimationProfile,
+  Profile,
+  TemplateVariable,
+} from '@badges/profiles';
 
-export type TemplateVariableType = 'string' | 'color' | 'integer' | 'select';
+export type {
+  AnimationProfile,
+  Profile,
+  ProfileConfig,
+  ResizeKernel,
+  SelectOption,
+  TemplateVariable,
+  TemplateVariableType,
+  Values,
+} from '@badges/profiles';
+export {
+  ANIMATION_SLUG_PATTERN,
+  NO_ANIMATION,
+  RESERVED_PARAMS,
+  RESIZE_KERNELS,
+} from '@badges/profiles';
 
-export interface SelectOption {
-  value: string;
-  label: string;
-}
-
-export interface TemplateVariable {
-  name: string;
-  placeholder: string;
-  type: TemplateVariableType;
-  required: boolean;
-  default?: string | number;
-  description?: string;
-  maxLength?: number;
-  pattern?: string;
-  min?: number;
-  max?: number;
-  options?: SelectOption[];
-}
-
-export interface TemplateDefinition {
-  id: string;
-  /** Absolute path to the HTML template file. */
-  file: string;
-  variables: TemplateVariable[];
-}
+export type TemplateDefinition = Profile & { assetDir: string };
 
 export const TEMPLATE_ID_PATTERN = /^[a-z0-9-]+$/;
-export const RESERVED_PARAMS = ['template', 'format', 'height'] as const;
 
 const RGB_PATTERN =
   /^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/;
@@ -123,4 +119,15 @@ export function normalizeSelect(
 
 export function invalid(field: string, reason: string): BadRequestException {
   return new BadRequestException(`${field}: ${reason}`);
+}
+
+/** Prefers the static profile when declared, otherwise the first animation profile. */
+export function defaultAnimationSlug(
+  animations?: AnimationProfile[],
+): string | undefined {
+  if (!animations || animations.length === 0) return undefined;
+  return (
+    animations.find((profile) => profile.slug === NO_ANIMATION)?.slug ??
+    animations[0].slug
+  );
 }

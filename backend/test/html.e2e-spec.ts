@@ -1,0 +1,81 @@
+import 'reflect-metadata';
+import { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { chromium } from 'playwright-core';
+import { createApp } from './helpers/create-app';
+
+describe('HTML badge endpoint', () => {
+  let app: INestApplication;
+
+  beforeAll(async () => {
+    app = await createApp();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  const get = (url: string) => request(app.getHttpServer()).get(url);
+
+  it('returns the prepared HTML page for iframe embedding', async () => {
+    const res = await get(
+      '/api/v1/generate/html?template=garrison-cat-badge&left=Hello&right=World',
+    ).expect(200);
+
+    expect(res.headers['content-type']).toContain('text/html');
+    expect(res.text).toContain(
+      '<base href="/api/v1/assets/templates/garrison-cat-badge/">',
+    );
+    expect(res.text).toContain('Hello');
+    expect(res.text).toContain('World');
+    expect(res.text).not.toContain('{{LEFT}}');
+  });
+
+  it('escapes user text in the HTML response', async () => {
+    const res = await get(
+      '/api/v1/generate/html?template=garrison-cat-badge&left=%3Cscript%3E&right=World',
+    ).expect(200);
+
+    expect(res.text).toContain('&lt;script&gt;');
+  });
+
+  it('animates the hue profile in an embedded browser', async () => {
+    const res = await get(
+      '/api/v1/generate/html?template=mglaroute-badge&left=A&right=B&animation=hue',
+    ).expect(200);
+    const browser = await chromium.launch({
+      executablePath: chromium.executablePath(),
+      headless: true,
+    });
+    try {
+      const page = await browser.newPage();
+      await page.setContent(res.text);
+      await page.waitForTimeout(120);
+      const first = await page.evaluate(
+        () =>
+          (document.querySelector('.github-badge') as HTMLElement).style.filter,
+      );
+      await page.waitForTimeout(550);
+      const second = await page.evaluate(
+        () =>
+          (document.querySelector('.github-badge') as HTMLElement).style.filter,
+      );
+      expect(first).toMatch(/hue-rotate/);
+      expect(first).not.toBe(second);
+    } finally {
+      await browser.close();
+    }
+  }, 30000);
+
+  it('rejects an unknown template', async () => {
+    await get('/api/v1/generate/html?template=nope').expect(400);
+  });
+
+  it('serves template assets and rejects traversal', async () => {
+    const font = await get('/api/v1/assets/fonts/Lipstick-Rage.ttf').expect(200);
+    expect(font.headers['content-type']).toContain('font/ttf');
+
+    const traversal = await get('/api/v1/assets/../package.json');
+    expect(traversal.status).toBeGreaterThanOrEqual(400);
+  });
+});

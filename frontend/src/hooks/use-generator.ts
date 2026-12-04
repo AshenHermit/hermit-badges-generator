@@ -3,7 +3,10 @@
 import { useMemo, useState } from "react";
 import {
   buildAbsoluteGenerateUrl,
+  buildAbsoluteHtmlUrl,
   buildGenerateSearch,
+  defaultAnimation,
+  defaultAnimationValues,
   defaultValues,
 } from "@/lib/api";
 import type {
@@ -13,63 +16,113 @@ import type {
 } from "@/types/template";
 
 const DEFAULT_HEIGHT = 60;
+const WATCH = ['1', 'true', 'yes'].includes(
+  (process.env.NEXT_PUBLIC_WATCH ?? '').trim().toLowerCase(),
+);
 
 export interface GeneratorApi {
   values: ParameterValues;
   format: BadgeFormat;
   height: number;
+  animation: string;
   setParam: (name: string, value: string) => void;
   setFormat: (format: BadgeFormat) => void;
   setHeight: (height: number) => void;
+  setAnimation: (slug: string) => void;
   dirty: boolean;
+  watch: boolean;
   apply: () => void;
   previewUrl: string;
   linkUrl: string;
+  iframeUrl: string;
   search: string;
 }
 
 export function useGenerator(template: TemplateMetadata | null): GeneratorApi {
   const [values, setValues] = useState<ParameterValues>(() =>
-    template ? defaultValues(template) : {},
+    template
+      ? {
+          ...defaultValues(template),
+          ...defaultAnimationValues(template, defaultAnimation(template)),
+        }
+      : {},
   );
   const [format, setFormat] = useState<BadgeFormat>("png");
   const [height, setHeight] = useState(DEFAULT_HEIGHT);
-  const [appliedSearch, setAppliedSearch] = useState(() =>
+  const [animation, setAnimationState] = useState(() =>
+    template ? defaultAnimation(template) : "",
+  );
+  const [appliedDraft, setAppliedDraft] = useState(() =>
     template
       ? buildGenerateSearch({
           template: template.id,
           format: "png",
           height: DEFAULT_HEIGHT,
-          values: defaultValues(template),
+          values: values,
+          animation,
         })
       : "",
+  );
+  const [refreshNonce, setRefreshNonce] = useState(0);
+  const appliedSearch = useMemo(
+    () =>
+      WATCH && refreshNonce
+        ? `${appliedDraft}${appliedDraft ? "&" : "?"}_=${refreshNonce}`
+        : appliedDraft,
+    [appliedDraft, refreshNonce],
   );
 
   const draftSearch = useMemo(
     () =>
       template
-        ? buildGenerateSearch({ template: template.id, format, height, values })
+        ? buildGenerateSearch({
+            template: template.id,
+            format,
+            height,
+            values,
+            animation,
+          })
         : "",
-    [template, format, height, values],
+    [template, format, height, values, animation],
   );
-  const dirty = draftSearch !== appliedSearch;
+  const dirty = draftSearch !== appliedDraft;
   const url = appliedSearch ? buildAbsoluteGenerateUrl(appliedSearch) : "";
 
   return {
     values,
     format,
     height,
+    animation,
     setParam(name, value) {
       setValues((current) => ({ ...current, [name]: value }));
     },
     setFormat,
     setHeight,
+    setAnimation(nextSlug) {
+      if (!template || nextSlug === animation) return;
+      const currentParameters =
+        template.animations?.find((profile) => profile.slug === animation)
+          ?.parameters ?? [];
+      setValues((current) => {
+        const next = { ...current };
+        for (const parameter of currentParameters) delete next[parameter.name];
+        return { ...next, ...defaultAnimationValues(template, nextSlug) };
+      });
+      setAnimationState(nextSlug);
+    },
     dirty,
+    watch: WATCH,
     apply() {
-      if (dirty) setAppliedSearch(draftSearch);
+      if (WATCH && !dirty) {
+        setRefreshNonce((current) => current + 1);
+      } else if (dirty) {
+        setAppliedDraft(draftSearch);
+        setRefreshNonce(0);
+      }
     },
     previewUrl: url,
     linkUrl: url,
+    iframeUrl: appliedSearch ? buildAbsoluteHtmlUrl(appliedSearch) : "",
     search: appliedSearch,
   };
 }

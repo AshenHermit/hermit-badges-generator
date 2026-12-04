@@ -1,8 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  API_BASE_URL,
   buildAbsoluteGenerateUrl,
+  buildAbsoluteHtmlUrl,
   buildGenerateSearch,
   buildThumbnailUrl,
+  defaultAnimation,
+  defaultAnimationValues,
   defaultValues,
   getTemplate,
   listTemplates,
@@ -14,7 +18,6 @@ const selectMeta: TemplateMetadata = {
   parameters: [
     {
       name: "theme",
-      placeholder: "THEME",
       type: "select",
       required: true,
       options: [
@@ -24,7 +27,6 @@ const selectMeta: TemplateMetadata = {
     },
     {
       name: "density",
-      placeholder: "DENSITY",
       type: "select",
       required: false,
       default: "compact",
@@ -41,15 +43,13 @@ const meta: TemplateMetadata = {
   parameters: [
     {
       name: "left",
-      placeholder: "LEFT",
       type: "string",
       required: true,
       maxLength: 32,
     },
-    { name: "right", placeholder: "RIGHT", type: "string", required: true },
+    { name: "right", type: "string", required: true },
     {
       name: "borderColor",
-      placeholder: "rgb(41,39,45)",
       type: "color",
       required: false,
       default: "rgb(41,39,45)",
@@ -77,6 +77,55 @@ describe("buildGenerateSearch", () => {
     ]);
   });
 
+  it("includes a non-empty animation and keeps keys sorted", () => {
+    const search = buildGenerateSearch({
+      template: "hermit-frame",
+      format: "gif",
+      height: 60,
+      values: { left: "Hello" },
+      animation: "hue",
+    });
+
+    expect(new URLSearchParams(search).get("animation")).toBe("hue");
+    expect([...new URLSearchParams(search).keys()]).toEqual([
+      "animation",
+      "format",
+      "height",
+      "left",
+      "template",
+    ]);
+  });
+
+  it("includes animation-scoped variable values", () => {
+    const search = buildGenerateSearch({
+      template: "animated",
+      format: "png",
+      height: 60,
+      values: { hueShift: "90" },
+      animation: "hue",
+    });
+    expect(new URLSearchParams(search).get("hueShift")).toBe("90");
+  });
+
+  it("omits the animation key when absent or empty", () => {
+    const withoutAnimation = buildGenerateSearch({
+      template: "hermit-frame",
+      format: "png",
+      height: 60,
+      values: {},
+    });
+    const withEmptyAnimation = buildGenerateSearch({
+      template: "hermit-frame",
+      format: "png",
+      height: 60,
+      values: {},
+      animation: "",
+    });
+
+    expect(new URLSearchParams(withoutAnimation).has("animation")).toBe(false);
+    expect(new URLSearchParams(withEmptyAnimation).has("animation")).toBe(false);
+  });
+
   it("clamps height to 1..1000", () => {
     const low = new URLSearchParams(
       buildGenerateSearch({
@@ -100,10 +149,51 @@ describe("buildGenerateSearch", () => {
   });
 });
 
+describe("defaultAnimationValues", () => {
+  const withProfile: TemplateMetadata = {
+    id: "animated",
+    parameters: [
+      { name: "left", type: "string", required: true },
+    ],
+    animations: [
+      { slug: "none" },
+      {
+        slug: "hue",
+        fps: 24,
+        durationMs: 2000,
+        parameters: [
+          {
+            name: "hueShift",
+            type: "integer",
+            required: false,
+            default: "0",
+          },
+        ],
+      },
+    ],
+  };
+
+  it("returns profile defaults for an animated profile", () => {
+    expect(defaultAnimationValues(withProfile, "hue")).toEqual({ hueShift: "0" });
+  });
+
+  it("returns no values for a profile without parameters", () => {
+    expect(defaultAnimationValues(withProfile, "none")).toEqual({});
+  });
+});
+
 describe("buildAbsoluteGenerateUrl", () => {
   it("uses the default API base from the environment", () => {
     expect(buildAbsoluteGenerateUrl("height=60")).toBe(
       "http://localhost:3000/api/v1/generate?height=60",
+    );
+  });
+});
+
+describe("buildAbsoluteHtmlUrl", () => {
+  it("points at the HTML generation endpoint", () => {
+    expect(buildAbsoluteHtmlUrl("left=Hello")).toBe(
+      `${API_BASE_URL}/api/v1/generate/html?left=Hello`,
     );
   });
 });
@@ -130,11 +220,74 @@ describe("defaultValues", () => {
     });
   });
 
+  it("falls back to the parameter name when a required param has no sample value", () => {
+    const unnamed = {
+      id: "hermit-frame",
+      parameters: [
+        { name: "textColor", type: "color", required: true },
+        { name: "left", type: "string", required: true },
+      ],
+    } as unknown as TemplateMetadata;
+
+    expect(defaultValues(unnamed)).toEqual({
+      textColor: "textColor",
+      left: "Hawoo",
+    });
+  });
+
   it("uses the first option for required selects and the default for optional ones", () => {
     expect(defaultValues(selectMeta)).toEqual({
       theme: "dark",
       density: "compact",
     });
+  });
+
+  it("coerces a numeric backend default into a string value", () => {
+    // Backend manifests may declare integer defaults as JSON numbers even
+    // though the frontend type declares `default?: string`.
+    const numericDefault = {
+      id: "animated",
+      parameters: [
+        {
+          name: "hueShift",
+          type: "integer",
+          required: false,
+          default: 0,
+        },
+      ],
+    } as unknown as TemplateMetadata;
+
+    expect(defaultValues(numericDefault)).toEqual({ hueShift: "0" });
+  });
+});
+
+describe("defaultAnimation", () => {
+  it("prefers the none profile even when it is not first", () => {
+    expect(
+      defaultAnimation({
+        id: "animated",
+        parameters: [],
+        animations: [
+          { slug: "hue", fps: 24, durationMs: 2000 },
+          { slug: "none" },
+        ],
+      }),
+    ).toBe("none");
+  });
+
+  it("uses the first profile when none is not declared", () => {
+    expect(
+      defaultAnimation({
+        id: "animated",
+        parameters: [],
+        animations: [{ slug: "hue", fps: 24, durationMs: 2000 }],
+      }),
+    ).toBe("hue");
+  });
+
+  it("returns an empty string when there are no profiles", () => {
+    expect(defaultAnimation(meta)).toBe("");
+    expect(defaultAnimation({ id: "animated", parameters: [], animations: [] })).toBe("");
   });
 });
 

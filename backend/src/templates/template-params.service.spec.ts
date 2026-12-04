@@ -3,11 +3,11 @@ import { TemplateParamsService } from './template-params.service';
 
 const definition = (defaultValue?: string): TemplateDefinition => ({
   id: 'demo',
-  file: '',
+  assetDir: '',
+  render: () => '',
   variables: [
     {
       name: 'theme',
-      placeholder: 'THEME',
       type: 'select',
       required: defaultValue === undefined,
       ...(defaultValue === undefined ? {} : { default: defaultValue }),

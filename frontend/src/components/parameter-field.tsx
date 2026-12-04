@@ -46,7 +46,7 @@ export function ParameterField({ parameter, value, onChange }: ParameterFieldPro
           value={value || null}
           onValueChange={(next) => onChange(next ?? "")}
           aria-labelledby={labelId}
-          placeholder={parameter.placeholder}
+          placeholder={parameter.name}
         />
       ) : (
         <Input
@@ -54,7 +54,7 @@ export function ParameterField({ parameter, value, onChange }: ParameterFieldPro
           type={parameter.type === "integer" ? "number" : "text"}
           value={value}
           maxLength={parameter.maxLength}
-          placeholder={parameter.placeholder}
+          placeholder={parameter.name}
           onChange={(event) => onChange(event.target.value)}
         />
       )}

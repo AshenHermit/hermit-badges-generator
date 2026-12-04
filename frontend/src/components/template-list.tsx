@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { buildThumbnailUrl } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import type { TemplateMetadata } from "@/types/template";
+import React from "react";
 
 export interface TemplateListProps {
   templates: TemplateMetadata[];
@@ -15,6 +16,7 @@ export interface TemplateListProps {
   loading: boolean;
   error: string | null;
   onRetry: () => void;
+  className?: string;
 }
 
 export function TemplateList({
@@ -24,9 +26,50 @@ export function TemplateList({
   loading,
   error,
   onRetry,
+  className,
 }: TemplateListProps) {
+  const panelRef = React.useRef<HTMLDivElement>(null);
+  const animateCB = React.useCallback((time: number) => {
+    if (panelRef.current) {
+      const animTime = time / 1000.0;
+      const transformArgs = [
+        "perspective(500px)",
+        `rotate3d(0, 1, 0, ${10.0 + Math.sin(animTime) * 2.0}deg)`,
+        `rotate3d(1, 0, 0, ${Math.sin(animTime * 1.5 + 0.2) * 2.0}deg)`,
+        `rotate3d(0, 0, 1, ${Math.sin(animTime * 0.8 + 0.8) * 2.0}deg)`,
+      ];
+      panelRef.current.style.transform = transformArgs.join(" ");
+    }
+  }, []);
+  React.useEffect(() => {
+    let stateData = {
+      shouldStop: false,
+
+      rotateX: 0.0,
+      rotateY: 0.0,
+      rotateZ: 0.0,
+      translateX: 0.0,
+      translateY: 0.0,
+      translateZ: 0.0,
+    };
+    let animate = (time: number) => {
+      animateCB(time);
+      if (!stateData.shouldStop) window.requestAnimationFrame(animate);
+    };
+    window.requestAnimationFrame(animate);
+    return () => {
+      stateData.shouldStop = true;
+    };
+  }, [animateCB]);
+
   return (
-    <GlassPanel className="flex w-full flex-col gap-4 p-5 sm:w-90">
+    <GlassPanel
+      className={cn(
+        "flex w-full flex-col gap-4 p-5 sm:w-90 max-h-full",
+        className,
+      )}
+      ref={panelRef}
+    >
       <header>
         <h2 className="text-base font-semibold">Templates</h2>
         <p className="text-xs text-neutral-400">Join in!</p>
@@ -68,7 +111,7 @@ export function TemplateList({
                     alt={`${template.id} preview`}
                     width={80}
                     height={40}
-                    className="mt-2 h-10 w-20 rounded-md object-cover"
+                    className="mt-2 h-10 w-20 rounded-md object-contain"
                   />
                 </div>
                 <Button

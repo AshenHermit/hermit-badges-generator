@@ -1,4 +1,10 @@
-import { Inject, Injectable, OnModuleDestroy, Optional } from '@nestjs/common';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  OnModuleDestroy,
+  Optional,
+} from '@nestjs/common';
 import * as fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
@@ -9,7 +15,7 @@ export const BROWSER_TOKEN = 'PLAYWRIGHT_BROWSER';
 
 export interface PageLike {
   goto(url: string): Promise<unknown>;
-  evaluate(fn: () => unknown): Promise<unknown>;
+  evaluate<T>(fn: (arg: T) => unknown, arg?: T): Promise<unknown>;
   locator(selector: string): {
     screenshot(options: {
       path: undefined;
@@ -23,6 +29,41 @@ export interface PageLike {
 export interface BrowserLike {
   newPage(): Promise<PageLike>;
   close(): Promise<void>;
+}
+
+export interface RenderFrame {
+  /** Milliseconds from the start of the animation loop. */
+  time: number;
+  /** Animation profile slug; absent for a static frame. */
+  slug?: string;
+}
+
+export interface RenderFramesInput extends RenderInput {
+  frames: RenderFrame[];
+}
+
+const CLIENT_INIT_TIMEOUT_MS = 10_000;
+
+/**
+ * Wait until the profile's browser client has applied its images/frames.
+ * A failed init is reported immediately instead of burning the whole timeout.
+ */
+async function waitForBadgeClient(page: PageLike): Promise<void> {
+  const deadline = Date.now() + CLIENT_INIT_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    const state = (await page.evaluate(() => {
+      const value = (window as unknown as { __badgeInit?: unknown }).__badgeInit;
+      return typeof value === 'string' ? value : '';
+    })) as string;
+    if (state === 'done') return;
+    if (state.startsWith('failed:')) {
+      throw new Error(
+        `badge client failed to initialise: ${state.slice('failed:'.length).trim()}`,
+      );
+    }
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  throw new Error('badge client did not initialise (__badgeInit !== done)');
 }
 
 @Injectable()
@@ -51,11 +92,111 @@ export class BrowserRenderer implements Renderer, OnModuleDestroy {
       if (fontLoaded !== true) {
         throw new Error('Lipstick Rage font failed to load from the badge template');
       }
+      // The profile client loads frame/ears images asynchronously (Jimp reads
+      // them by URL). Screenshot before it finishes and only text is visible.
+      await waitForBadgeClient(page);
       return await page.locator('.github-badge').screenshot({
         path: undefined,
         type: 'png',
         omitBackground: true,
       });
+    } finally {
+      await page.close().catch(() => undefined);
+      if (tempPath !== undefined) {
+        try {
+          fs.unlinkSync(tempPath);
+        } catch {
+          // Best effort: a failed render must not be masked by temp-file cleanup.
+        }
+      }
+    }
+  }
+
+  async renderFrames(input: RenderFramesInput): Promise<Buffer[]> {
+    const browser = await this.getBrowser();
+    const page = await browser.newPage();
+    let tempPath: string | undefined;
+    try {
+      tempPath = this.templates.prepare(input.template, input.values);
+      await page.goto(pathToFileURL(tempPath).href);
+      await page.evaluate(() => document.fonts.ready);
+      const fontLoaded = await page.evaluate(() =>
+        document.fonts.check('50px "Lipstick Rage"'),
+      );
+      if (fontLoaded !== true) {
+        throw new Error('Lipstick Rage font failed to load from the badge template');
+      }
+      await waitForBadgeClient(page);
+      if (input.frames.some((frame) => frame.slug !== undefined)) {
+        const hookAvailable = await page.evaluate(
+          () =>
+            typeof (window as unknown as { setBadgeTime?: unknown })
+              .setBadgeTime === 'function',
+        );
+        if (hookAvailable !== true) {
+          throw new BadRequestException(
+            'template: does not support animation (window.setBadgeTime is missing)',
+          );
+        }
+      }
+      let jitterSource: string | undefined;
+      if (input.frames.some((frame) => frame.slug === 'jitter')) {
+        // Rasterize the real DOM here instead of in the template: SVG
+        // foreignObject rendering changes the font metrics of the badge.
+        const sourcePng = await page.locator('.github-badge').screenshot({
+          path: undefined,
+          type: 'png',
+          omitBackground: true,
+        });
+        jitterSource = `data:image/png;base64,${sourcePng.toString('base64')}`;
+      }
+
+      const screenshots: Buffer[] = [];
+      for (const frame of input.frames) {
+        const slug = frame.slug;
+        if (slug !== undefined) {
+          const source = slug === 'jitter' ? jitterSource : undefined;
+          if (slug === 'jitter') jitterSource = undefined;
+          await page.evaluate(
+            ({
+              t,
+              slug: profile,
+              source: sourceData,
+            }: {
+              t: number;
+              slug: string;
+              source?: string;
+            }) => {
+              return (
+                window as unknown as {
+                  setBadgeTime(
+                    t: number,
+                    slug: string,
+                    source?: string,
+                  ): void | Promise<void>;
+                }
+              ).setBadgeTime(t, profile, sourceData);
+            },
+            { t: frame.time, slug, source },
+          );
+        }
+        await page.evaluate(
+          () =>
+            new Promise<void>((resolve) => {
+              requestAnimationFrame(() =>
+                requestAnimationFrame(() => resolve()),
+              );
+            }),
+        );
+        screenshots.push(
+          await page.locator('.github-badge').screenshot({
+            path: undefined,
+            type: 'png',
+            omitBackground: true,
+          }),
+        );
+      }
+      return screenshots;
     } finally {
       await page.close().catch(() => undefined);
       if (tempPath !== undefined) {

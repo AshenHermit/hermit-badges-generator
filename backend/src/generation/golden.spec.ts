@@ -6,7 +6,8 @@ import { Test } from '@nestjs/testing';
 import { AppModule } from '../app.module';
 import { GenerationService } from './generation.service';
 
-const GOLDEN_PATH = path.resolve(process.cwd(), 'test/golden/hermit-frame.png');
+const GOLDEN_PATH = path.resolve(process.cwd(), 'test/golden/mglaroute-badge.png');
+const GARRISON_PATH = path.resolve(process.cwd(), 'test/golden/garrison-cat-badge.png');
 
 describe('golden PNG', () => {
   let moduleRef: TestingModule;
@@ -24,9 +25,9 @@ describe('golden PNG', () => {
 
   // The committed golden PNG is current for the template render plus the sharp
   // resize to the default 60px: left=Hello&right=World with all color defaults.
-  it('matches the committed hermit-frame PNG byte for byte', async () => {
+  it('matches the committed mglaroute-badge PNG byte for byte', async () => {
     const { image } = await service.generate({
-      template: 'hermit-frame',
+      template: 'mglaroute-badge',
       left: 'Hello',
       right: 'World',
     });
@@ -36,6 +37,20 @@ describe('golden PNG', () => {
       fs.writeFileSync(GOLDEN_PATH, image);
       console.log(`golden regenerated: ${image.length} bytes`);
     }
+    expect(image.equals(expected)).toBe(true);
+  }, 30000);
+
+  it('matches the committed garrison-cat-badge PNG byte for byte', async () => {
+    const { image } = await service.generate({
+      template: 'garrison-cat-badge',
+      left: 'LEFT',
+      right: 'RIGHT',
+    });
+    if (process.env.REGENERATE_GOLDEN === '1') {
+      fs.writeFileSync(GARRISON_PATH, image);
+      console.log(`garrison golden regenerated: ${image.length} bytes`);
+    }
+    const expected = fs.readFileSync(GARRISON_PATH);
     expect(image.equals(expected)).toBe(true);
   }, 30000);
 });
