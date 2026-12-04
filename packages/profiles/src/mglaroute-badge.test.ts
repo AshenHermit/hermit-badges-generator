@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getProfile, renderProfile } from './index.js';
+import clientScript from './mglaroute-badge/client-script.ts';
 
 const values = {
   left: 'Hello',
@@ -29,6 +30,10 @@ describe('mglaroute-badge SSR', () => {
     expect(html).toMatch(/<body[^>]*color:\s*rgb\(255, 255, 255\)/);
     expect(html).not.toContain('__textColor__');
     expect(html).not.toContain('{{');
+  });
+
+  it('signals client readiness to the renderer', () => {
+    expect(clientScript).toContain('__badgeInit = "done"');
   });
 
   it('escapes script values through scriptJson', () => {

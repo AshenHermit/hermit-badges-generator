@@ -26,7 +26,7 @@ describe('animated gif generation', () => {
     const body = res.body as Buffer;
 
     expect(res.headers['content-type']).toContain('image/gif');
-    expect(res.headers['cache-control']).toBe('public, max-age=3600');
+    expect(res.headers['cache-control']).toBe('no-cache');
     expect(body.subarray(0, 6).toString('ascii')).toBe('GIF89a');
     expect(body.subarray(0, 6).equals(GIF_MAGIC)).toBe(true);
 

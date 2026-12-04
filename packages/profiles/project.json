@@ -7,7 +7,8 @@
     "build": {
       "executor": "nx:run-commands",
       "outputs": [
-        "{projectRoot}/dist"
+        "{projectRoot}/dist",
+        "{workspaceRoot}/backend/assets/js/browser-libs.mjs"
       ],
       "options": {
         "command": "node scripts/build.mjs",

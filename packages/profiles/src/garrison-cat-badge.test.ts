@@ -26,11 +26,16 @@ describe('garrison-cat-badge SSR', () => {
     // Function names are inlined by the bundler, so assert on stable artifacts:
     // the shader uniform names (inside the GLSL string literal) and the
     // shared readiness flag set by startShaderEffect.
-    expect(clientScript).toContain('uAmp');
-    expect(clientScript).toContain('uFreq');
+    expect(clientScript).toContain('uAmplitude');
+    expect(clientScript).toContain('uNoiseScale');
+    expect(clientScript).toContain('uNoiseSpeed');
+    expect(clientScript).toContain('jitterUniforms');
     expect(clientScript).toContain('__badgeEffectReady');
     // Profile asset paths prove the real client (not a string stub) was bundled.
     expect(clientScript).toContain('garrison-cat-badge-frame.png');
+    // The shared chunk stays an external runtime import; editor-facing types
+    // come from src/browser-libs.ts via js/browser-libs.d.mts.
+    expect(clientScript).toContain('../../js/browser-libs.mjs');
   });
 
   it('escapes script values through scriptJson', () => {

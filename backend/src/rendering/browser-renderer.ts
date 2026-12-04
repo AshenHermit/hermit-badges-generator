@@ -42,6 +42,30 @@ export interface RenderFramesInput extends RenderInput {
   frames: RenderFrame[];
 }
 
+const CLIENT_INIT_TIMEOUT_MS = 10_000;
+
+/**
+ * Wait until the profile's browser client has applied its images/frames.
+ * A failed init is reported immediately instead of burning the whole timeout.
+ */
+async function waitForBadgeClient(page: PageLike): Promise<void> {
+  const deadline = Date.now() + CLIENT_INIT_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    const state = (await page.evaluate(() => {
+      const value = (window as unknown as { __badgeInit?: unknown }).__badgeInit;
+      return typeof value === 'string' ? value : '';
+    })) as string;
+    if (state === 'done') return;
+    if (state.startsWith('failed:')) {
+      throw new Error(
+        `badge client failed to initialise: ${state.slice('failed:'.length).trim()}`,
+      );
+    }
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  throw new Error('badge client did not initialise (__badgeInit !== done)');
+}
+
 @Injectable()
 export class BrowserRenderer implements Renderer, OnModuleDestroy {
   private browser?: BrowserLike;
@@ -68,6 +92,9 @@ export class BrowserRenderer implements Renderer, OnModuleDestroy {
       if (fontLoaded !== true) {
         throw new Error('Lipstick Rage font failed to load from the badge template');
       }
+      // The profile client loads frame/ears images asynchronously (Jimp reads
+      // them by URL). Screenshot before it finishes and only text is visible.
+      await waitForBadgeClient(page);
       return await page.locator('.github-badge').screenshot({
         path: undefined,
         type: 'png',
@@ -99,6 +126,7 @@ export class BrowserRenderer implements Renderer, OnModuleDestroy {
       if (fontLoaded !== true) {
         throw new Error('Lipstick Rage font failed to load from the badge template');
       }
+      await waitForBadgeClient(page);
       if (input.frames.some((frame) => frame.slug !== undefined)) {
         const hookAvailable = await page.evaluate(
           () =>
@@ -113,21 +141,6 @@ export class BrowserRenderer implements Renderer, OnModuleDestroy {
       }
       let jitterSource: string | undefined;
       if (input.frames.some((frame) => frame.slug === 'jitter')) {
-        // Wait for the profile client to finish initialising (images loaded,
-        // effect set up) so the source PNG includes the frame border.
-        await (async () => {
-          const deadline = Date.now() + 10000;
-          while (Date.now() < deadline) {
-            const done = await page.evaluate(
-              () =>
-                typeof window !== 'undefined' &&
-                (window as unknown as { __badgeInit?: string }).__badgeInit === 'done',
-            );
-            if (done === true) return;
-            await new Promise((resolve) => setTimeout(resolve, 50));
-          }
-          throw new Error('badge client did not initialise (__badgeInit !== done)');
-        })();
         // Rasterize the real DOM here instead of in the template: SVG
         // foreignObject rendering changes the font metrics of the badge.
         const sourcePng = await page.locator('.github-badge').screenshot({

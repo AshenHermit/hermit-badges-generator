@@ -47,6 +47,26 @@ function copyFonts() {
   cpSync(fontSource, backendFontsDir, { recursive: true, force: true });
 }
 
+/**
+ * Build the shared browser-libs chunk (jimp, pixi.js, colorjs.io). Client
+ * scripts import it as an external .mjs, so it must exist for both one-shot
+ * and watch-only starts; deleting it must not leave the preview at 404.
+ */
+async function buildBrowserLibs() {
+  mkdirSync(dirname(browserLibsOut), { recursive: true });
+  await esbuildBuild({
+    absWorkingDir: packageRoot,
+    entryPoints: [resolve(srcDir, 'browser-libs.ts')],
+    bundle: true,
+    platform: 'browser',
+    format: 'esm',
+    target: 'es2022',
+    write: true,
+    outfile: browserLibsOut,
+    sourcemap: false,
+  });
+}
+
 /** Publish one in-memory esbuild output atomically: write `.tmp`, then rename. */
 function publishOutput(file) {
   const target = file.path;
@@ -134,6 +154,10 @@ const ctx = await context({
   ],
 });
 
+// Always publish the shared chunk, including `--watch-only` starts (dev
+// servers use them) and after the file has been deleted from the assets dir.
+await buildBrowserLibs();
+
 if (watchOnly) {
   // The one-shot `profiles:build` has already produced JS + declarations.
   // `ctx.watch()` performs its own initial build, so deleting `dist` here
@@ -154,22 +178,6 @@ if (watchOnly) {
   // One unconditional initial build, plus declarations (runtime only needs JS on
   // subsequent watch rebuilds).
   await ctx.rebuild();
-
-  // Build the shared browser-libs bundle (jimp, pixi.js, colorjs.io) as a
-  // separate external .mjs so client scripts stay small and the browser can
-  // cache it independently. Client scripts import it via a relative path.
-  mkdirSync(dirname(browserLibsOut), { recursive: true });
-  await esbuildBuild({
-    absWorkingDir: packageRoot,
-    entryPoints: [resolve(srcDir, 'browser-libs.ts')],
-    bundle: true,
-    platform: 'browser',
-    format: 'esm',
-    target: 'es2022',
-    write: true,
-    outfile: browserLibsOut,
-    sourcemap: false,
-  });
 
   const tsc = require.resolve('typescript/bin/tsc');
   execFileSync(process.execPath, [tsc, '-p', resolve(packageRoot, 'tsconfig.build.json')], {

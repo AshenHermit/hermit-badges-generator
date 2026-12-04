@@ -36,9 +36,14 @@ describe('generate', () => {
   it('returns 200 with PNG magic for left=Hello&right=World', async () => {
     const res = await generate('/api/v1/generate?template=mglaroute-badge&left=Hello&right=World').expect(200);
     expect(res.headers['content-type']).toContain('image/png');
-    expect(res.headers['cache-control']).toBe('public, max-age=3600');
+    expect(res.headers['cache-control']).toBe('no-cache');
     expect(Buffer.isBuffer(res.body)).toBe(true);
     expect((res.body as Buffer).subarray(0, 8)).toEqual(PNG_MAGIC);
+  });
+
+  it('requires browsers to revalidate generated images so stale images refresh', async () => {
+    const res = await generate('/api/v1/generate?template=mglaroute-badge&left=Hello&right=World').expect(200);
+    expect(res.headers['cache-control']).toBe('no-cache');
   });
 
   it('is byte-equal when query params are reversed', async () => {
@@ -134,7 +139,7 @@ describe('generate', () => {
   it('returns a valid WebP image for format=webp', async () => {
     const res = await generate('/api/v1/generate?template=mglaroute-badge&left=Hello&right=World&format=webp').expect(200);
     expect(res.headers['content-type']).toContain('image/webp');
-    expect(res.headers['cache-control']).toBe('public, max-age=3600');
+    expect(res.headers['cache-control']).toBe('no-cache');
     expect(Buffer.isBuffer(res.body)).toBe(true);
     const body = res.body as Buffer;
     expect(body.subarray(0, 4)).toEqual(WEBP_RIFF);

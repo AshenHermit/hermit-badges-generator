@@ -31,9 +31,12 @@ function fakePage(): {
   close: jest.Mock;
 } {
   const goto = jest.fn().mockResolvedValue(undefined);
-  const evaluate = jest.fn().mockImplementation(async (fn: unknown) =>
-    String(fn).includes('fonts.check') ? true : undefined,
-  );
+  const evaluate = jest.fn().mockImplementation(async (fn: unknown) => {
+    const source = String(fn);
+    if (source.includes('fonts.check')) return true;
+    if (source.includes('__badgeInit')) return 'done';
+    return undefined;
+  });
   const screenshot = jest.fn().mockResolvedValue(PNG);
   const locator = jest.fn().mockReturnValue({ screenshot });
   const close = jest.fn().mockResolvedValue(undefined);
@@ -80,6 +83,61 @@ describe('BrowserRenderer with an injected browser', () => {
     expect(result).toBe(PNG);
   });
 
+  it('waits for the badge client to finish initialising before a static screenshot', async () => {
+    let initPolls = 0;
+    const goto = jest.fn().mockResolvedValue(undefined);
+    const evaluate = jest.fn().mockImplementation(async (fn: unknown) => {
+      const source = String(fn);
+      if (source.includes('fonts.check')) return true;
+      if (source.includes('__badgeInit')) {
+        initPolls += 1;
+        return initPolls === 1 ? 'start' : 'done';
+      }
+      return undefined;
+    });
+    const screenshot = jest.fn().mockImplementation(async () => {
+      if (initPolls < 2) throw new Error('screenshot before client init');
+      return PNG;
+    });
+    const locator = jest.fn().mockReturnValue({ screenshot });
+    const close = jest.fn().mockResolvedValue(undefined);
+    const page = { goto, evaluate, locator, close } as unknown as PageLike;
+    const injected = {
+      newPage: jest.fn().mockResolvedValue(page),
+      close: jest.fn().mockResolvedValue(undefined),
+    } as unknown as BrowserLike;
+    const templates = { prepare: jest.fn().mockReturnValue(TEMP_HTML) } as unknown as TemplateService;
+
+    await expect(
+      new BrowserRenderer(templates, injected).render({ template: definition, values }),
+    ).resolves.toBe(PNG);
+    expect(initPolls).toBeGreaterThanOrEqual(2);
+  });
+
+  it('reports a failed badge client init instead of taking a static screenshot', async () => {
+    const goto = jest.fn().mockResolvedValue(undefined);
+    const evaluate = jest.fn().mockImplementation(async (fn: unknown) => {
+      const source = String(fn);
+      if (source.includes('fonts.check')) return true;
+      if (source.includes('__badgeInit')) return 'failed: module not found';
+      return undefined;
+    });
+    const screenshot = jest.fn().mockResolvedValue(PNG);
+    const locator = jest.fn().mockReturnValue({ screenshot });
+    const close = jest.fn().mockResolvedValue(undefined);
+    const page = { goto, evaluate, locator, close } as unknown as PageLike;
+    const injected = {
+      newPage: jest.fn().mockResolvedValue(page),
+      close: jest.fn().mockResolvedValue(undefined),
+    } as unknown as BrowserLike;
+    const templates = { prepare: jest.fn().mockReturnValue(TEMP_HTML) } as unknown as TemplateService;
+
+    await expect(
+      new BrowserRenderer(templates, injected).render({ template: definition, values }),
+    ).rejects.toThrow(/module not found/);
+    expect(screenshot).not.toHaveBeenCalled();
+  });
+
   it('uses the injected browser without launching another one', async () => {
     const { page } = fakePage();
     const injected = {
@@ -113,6 +171,7 @@ describe('BrowserRenderer.renderFrames', () => {
     const evaluate = jest.fn().mockImplementation(async (fn: unknown) => {
       const source = String(fn);
       if (source.includes('fonts.check')) return true;
+      if (source.includes('__badgeInit')) return 'done';
       if (source.includes('typeof')) return hookAvailable;
       return undefined;
     });
@@ -194,6 +253,7 @@ describe('BrowserRenderer.renderFrames', () => {
     const evaluate = jest.fn().mockImplementation(async (fn: unknown) => {
       const source = String(fn);
       if (source.includes('fonts.check')) return true;
+      if (source.includes('__badgeInit')) return 'done';
       if (source.includes('typeof')) return true;
       if (source.includes('setBadgeTime')) {
         return (fn as (arg: unknown) => unknown)({ t: 0, slug: 'hue' });

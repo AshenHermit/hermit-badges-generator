@@ -42,7 +42,10 @@ export class GenerationController {
   }
 
   @Get()
-  @Header('Cache-Control', 'public, max-age=3600')
+  // Generated images can change when a template/client is fixed. A long
+  // browser cache would keep serving the old (possibly broken) bytes for the
+  // same URL; `no-cache` keeps ETag revalidation without storing stale output.
+  @Header('Cache-Control', 'no-cache')
   @ApiOperation({
     summary:
       'Generate a badge image. Template-specific query parameters are listed by GET /api/v1/templates/:id',

@@ -6,14 +6,16 @@
 // starts the shader instead. No inline JS strings; this module is bundled at
 // build time.
 
-import { installSetBadgeTime } from '../effects/set-badge-time.js';
-import { startShaderEffect } from '../effects/effect-controller.js';
-import { jitterVertex, jitterFragment, defaultUniforms, jitterUniformGroupName } from './shaders.js';
+import { installSetBadgeTime } from '../effects/set-badge-time.ts';
+import { startShaderEffect } from '../effects/effect-controller.ts';
+import { jitterVertex, jitterFragment, defaultUniforms, jitterUniformGroupName } from './shaders.ts';
 
 // Jimp + colour maths are bundled with the client (the build's `external` keeps
 // the shared 4 MB browser-libs chunk out; this import is the source it reads).
 type JimpModule = typeof import('../../js/browser-libs.mjs');
 type JimpApi = Pick<JimpModule, 'Jimp' | 'Color'>;
+type JimpImage = Awaited<ReturnType<JimpApi['Jimp']['read']>>;
+type ColorConstructor = JimpApi['Color'];
 
 /** Resolve the bundled Jimp/Color pair from the shared browser-libs chunk. */
 async function loadJimp(): Promise<JimpApi> {
@@ -28,7 +30,12 @@ const DEFAULT_COLOR = '#7EC17E';
 const TEXTURES_DIVISION = 4;
 
 /** Recolour a Jimp image from one HSL color to another. */
-function change_color(image: any, currentColor: string, newColor: string, Color: any): any {
+function change_color(
+  image: JimpImage,
+  currentColor: string,
+  newColor: string,
+  Color: ColorConstructor,
+): JimpImage {
   const current = new Color(currentColor).to('hsl').coords as number[];
   const target = new Color(newColor).to('hsl').coords as number[];
 
@@ -51,7 +58,7 @@ function change_color(image: any, currentColor: string, newColor: string, Color:
 
 /** Crop a Jimp image to a rect and set it as a CSS `url()` custom property. */
 async function generateFramePartData(
-  image: any,
+  image: JimpImage,
   varId: string,
   rect: { x: number; y: number; width: number; height: number },
 ): Promise<void> {

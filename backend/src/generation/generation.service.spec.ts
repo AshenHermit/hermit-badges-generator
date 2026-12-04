@@ -48,7 +48,9 @@ describe('GenerationService', () => {
   function fakeBrowser(): BrowserLike {
     const page = {
       goto: jest.fn().mockResolvedValue(undefined),
-      evaluate: jest.fn().mockResolvedValue(true),
+      evaluate: jest.fn().mockImplementation((fn: unknown) =>
+        Promise.resolve(String(fn).includes('__badgeInit') ? 'done' : true),
+      ),
       locator: jest.fn().mockReturnValue({ screenshot: jest.fn().mockResolvedValue(PNG) }),
       close: jest.fn().mockResolvedValue(undefined),
     } as unknown as PageLike;

@@ -101,6 +101,9 @@ export function init(frameColors: FrameColors, hueShift: number): void {
 
   installSetBadgeTime();
   registerFrameSource(effect);
+  // Shared readiness flag consumed by the backend renderer before it takes a
+  // screenshot; frame data and the initial hue are applied by now.
+  window.__badgeInit = 'done';
 }
 
 // Auto-bootstrap: read config from #badge-config and init.
