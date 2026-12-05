@@ -300,17 +300,16 @@ export function startLivePreview(
   }
 
   const dpr = window.devicePixelRatio || 1;
-  const rect = target.getBoundingClientRect();
 
   const canvas = document.createElement('canvas');
   canvas.setAttribute('data-badge-live-source', '');
   canvas.setAttribute('content', 'drawable');
   canvas.setAttribute('layoutsubtree', '');
   canvas.style.display = 'block';
-  canvas.style.width = `${rect.width}px`;
-  canvas.style.height = `${rect.height}px`;
-  canvas.width = Math.ceil(rect.width * dpr);
-  canvas.height = Math.ceil(rect.height * dpr);
+  canvas.style.width = `${target.offsetWidth}px`;
+  canvas.style.height = `${target.offsetHeight}px`;
+  canvas.width = Math.ceil(target.offsetWidth * dpr);
+  canvas.height = Math.ceil(target.offsetHeight * dpr);
 
   const ctx = canvas.getContext('2d') as DrawableContext | null;
   if (!ctx) {
@@ -322,8 +321,10 @@ export function startLivePreview(
   window.__liveBadgeSource = canvas;
 
   let resolveFirstPaint: (() => void) | null = null;
-  const firstPaint = new Promise<void>((resolve) => {
+  let rejectFirstPaint: ((error: unknown) => void) | null = null;
+  const firstPaint = new Promise<void>((resolve, reject) => {
     resolveFirstPaint = resolve;
+    rejectFirstPaint = reject;
   });
 
   /** Failure counter for transient `No cached paint record` errors. */
@@ -348,6 +349,7 @@ export function startLivePreview(
       if (resolveFirstPaint) {
         const resolve = resolveFirstPaint;
         resolveFirstPaint = null;
+        rejectFirstPaint = null;
         resolve();
       }
       options.onUpdate?.();
@@ -364,6 +366,18 @@ export function startLivePreview(
         return;
       }
       console.warn('Live preview paint failed:', error);
+      if (rejectFirstPaint) {
+        const reject = rejectFirstPaint;
+        resolveFirstPaint = null;
+        rejectFirstPaint = null;
+        reject(error);
+        return;
+      }
+      // A persistent failure after the first paint can no longer be reported
+      // through `firstPaint`. Fall back to the plain DOM so the badge stays
+      // usable instead of leaving an empty canvas in front of it.
+      dispose();
+      options.onUpdate?.();
     }
   };
 
@@ -373,9 +387,10 @@ export function startLivePreview(
 
   /** Size the mirror canvas to the badge box (CSS and backing pixels). */
   const syncCanvasSize = (): void => {
-    const rect = target.getBoundingClientRect();
-    const width = rect.width || target.offsetWidth;
-    const height = rect.height || target.offsetHeight;
+    // Match the badge's integer layout box; a fractional bounding rect makes
+    // the mirror one CSS pixel off from `offsetWidth`/`offsetHeight`.
+    const width = target.offsetWidth;
+    const height = target.offsetHeight;
     if (!width || !height) return;
     canvas.style.width = `${width}px`;
     canvas.style.height = `${height}px`;
@@ -431,8 +446,8 @@ export function startLivePreview(
     const entry = entries[0];
     if (!entry) return;
     const box = entry.borderBoxSize?.[0];
-    const width = box ? box.inlineSize : target.getBoundingClientRect().width;
-    const height = box ? box.blockSize : target.getBoundingClientRect().height;
+    const width = target.offsetWidth || box?.inlineSize || 0;
+    const height = target.offsetHeight || box?.blockSize || 0;
     if (!width || !height) return;
     canvas.style.width = `${width}px`;
     canvas.style.height = `${height}px`;
@@ -447,21 +462,20 @@ export function startLivePreview(
   const pollId = window.setInterval(maybeStart, 100);
   setTimeout(() => window.clearInterval(pollId), 15000);
 
-  return {
-    canvas,
-    firstPaint,
-    dispose() {
-      disposed = true;
-      window.clearInterval(pollId);
-      cancelAnimationFrame(rafId);
-      resizeObserver.disconnect();
-      drawableCanvas.onpaint = null;
-      if (target.parentNode === canvas && canvas.parentNode) {
-        canvas.parentNode.insertBefore(target, canvas);
-      }
-      target.removeAttribute('drawable');
-      canvas.remove();
-      if (window.__liveBadgeSource === canvas) window.__liveBadgeSource = null;
-    },
-  };
+  function dispose(): void {
+    if (disposed) return;
+    disposed = true;
+    window.clearInterval(pollId);
+    cancelAnimationFrame(rafId);
+    resizeObserver.disconnect();
+    drawableCanvas.onpaint = null;
+    if (target.parentNode === canvas && canvas.parentNode) {
+      canvas.parentNode.insertBefore(target, canvas);
+    }
+    target.removeAttribute('drawable');
+    canvas.remove();
+    if (window.__liveBadgeSource === canvas) window.__liveBadgeSource = null;
+  }
+
+  return { canvas, firstPaint, dispose };
 }

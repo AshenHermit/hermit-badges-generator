@@ -333,7 +333,15 @@ export function startShaderEffect(config: ShaderEffectConfig): ShaderEffectHandl
     } else {
       live = startLivePreview(config.target, { onUpdate: updateLiveRender });
       if (!live) return null;
-      await live.firstPaint;
+      try {
+        await live.firstPaint;
+      } catch (error) {
+        // A failed first capture must not leave the source canvas wrapped
+        // around the badge: fall back to the plain DOM before reporting it.
+        live.dispose();
+        live = null;
+        throw error;
+      }
       if (disposed) return null;
       // 0.3.0 exposed this so hosts can drive live frames synchronously.
       (window as unknown as { __liveBadgeRender?: (t: number) => void }).__liveBadgeRender = (
@@ -341,10 +349,11 @@ export function startShaderEffect(config: ShaderEffectConfig): ShaderEffectHandl
       ) => render(t);
     }
     // The badge may still be reflowing while its client initializes, so size
-    // the mirror from the DOM target instead of the canvas snapshot.
+    // the mirror from the DOM target's integer layout box instead of a
+    // fractional bounding rect; the mirror is already styled to those dims.
     const rect = config.target.getBoundingClientRect();
-    const width = Math.max(1, Math.round(rect.width));
-    const height = Math.max(1, Math.round(rect.height));
+    const width = config.target.offsetWidth || Math.max(1, Math.round(rect.width));
+    const height = config.target.offsetHeight || Math.max(1, Math.round(rect.height));
     return { canvas: live.canvas, width, height };
   }
 
