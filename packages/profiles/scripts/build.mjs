@@ -12,6 +12,7 @@ import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build as esbuildBuild, context } from 'esbuild';
+import { bundleClientScript, resolveClientScriptEntry } from './client-script-plugin.mjs';
 
 const require = createRequire(import.meta.url);
 const scriptsDir = dirname(fileURLToPath(import.meta.url));
@@ -85,39 +86,10 @@ const clientScriptPlugin = {
   name: 'profiles-client-script',
   setup(bld) {
     bld.onResolve({ filter: /client-script\.ts$/ }, (args) => {
-      const clientPath = resolve(args.resolveDir, args.path.replace('client-script.ts', 'client.ts'));
-      return { path: clientPath, namespace: 'client-script' };
+      return { path: resolveClientScriptEntry(args.resolveDir, args.path), namespace: 'client-script' };
     });
     bld.onLoad({ filter: /.*/, namespace: 'client-script' }, async (args) => {
-      const bundled = await esbuildBuild({
-        absWorkingDir: packageRoot,
-        entryPoints: [args.path],
-        // The browser never renders React: alias the JSX runtime to a no-op
-        // shim, so the client bundle has no bare `react/*` ESM specifiers.
-        alias: {
-          'react/jsx-runtime': resolve(scriptsDir, 'react-jsx-shim.mjs'),
-          'react/jsx-dev-runtime': resolve(scriptsDir, 'react-jsx-shim.mjs'),
-        },
-        bundle: true,
-        platform: 'browser',
-        format: 'esm',
-        target: 'es2022',
-        write: false,
-        sourcemap: false,
-        external: ['../../js/browser-libs.mjs'],
-      });
-      if (bundled.errors.length > 0) {
-        // Surface bundle errors instead of silently inlining an empty script.
-        throw new Error(
-          `client-script bundle failed for ${args.path}: ${bundled.errors
-            .map((e) => e.text)
-            .join('; ')}`,
-        );
-      }
-      const js = bundled.outputFiles[0].text;
-      if (!js.trim()) {
-        throw new Error(`client-script bundle for ${args.path} is empty`);
-      }
+      const js = await bundleClientScript(args.path, packageRoot);
       return { contents: `export default ${JSON.stringify(js)};`, loader: 'ts' };
     });
   },
@@ -131,7 +103,7 @@ const ctx = await context({
   format: 'cjs',
   target: 'node20',
   jsx: 'automatic',
-  external: ['react', 'react-dom', 'react-dom/server'],
+  external: ['react', 'react-dom'],
   loader: { '.css': 'text' },
   outfile,
   sourcemap: true,
