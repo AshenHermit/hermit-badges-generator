@@ -6,9 +6,10 @@
 // starts the shader instead. No inline JS strings; this module is bundled at
 // build time.
 
+import { readBadgeConfig } from '../badge-client-runtime.ts';
 import { installSetBadgeTime } from '../effects/set-badge-time.ts';
 import { startShaderEffect } from '../effects/effect-controller.ts';
-import { jitterVertex, jitterFragment, defaultUniforms, jitterUniformGroupName } from './shaders.ts';
+import { jitterVertex, jitterFragment, jitterUniformGroupName, defaultUniforms } from '../effects/shaders/jitter-shaders.ts';
 
 // Jimp + colour maths are bundled with the client (the build's `external` keeps
 // the shared 4 MB browser-libs chunk out; this import is the source it reads).
@@ -112,10 +113,17 @@ async function init(options: { color: string; earsPosition: string }): Promise<v
     ears.className = `ears ears-pos-${options.earsPosition}`;
   }
 
+  // React hosts drive the effect through PostProcessContainer; the generated
+  // HTML and the preview iframe have no React runtime, so start it here.
+  if (window.__badgeLivePreview !== true && document.querySelector('[data-reactroot], #root')) {
+    window.__badgeInit = 'done';
+    return;
+  }
+
   // Generated HTML has no React runtime, so startShaderEffect must run here in
   // both modes. PostProcessContainer provides the same effect for React hosts;
   // the iframe uses this module, exactly like 0.3.0's template client.
-  startShaderEffect({
+  const effect = startShaderEffect({
     target: badge,
     vertex: jitterVertex,
     fragment: jitterFragment,
@@ -126,6 +134,21 @@ async function init(options: { color: string; earsPosition: string }): Promise<v
       uniforms.uTime = timeSeconds;
     },
   });
+  // 0.3.0 hosts wait on these profile flags before screenshotting / driving.
+  // Declared here (not in the shared effects library) to keep that library
+  // effect-agnostic.
+  const legacyWindow = window as Window & {
+    __jitterReady?: boolean;
+    __jitterFailed?: boolean;
+  };
+  void effect.ready.then(
+    () => {
+      legacyWindow.__jitterReady = true;
+    },
+    () => {
+      legacyWindow.__jitterFailed = true;
+    },
+  );
 
   document.documentElement.style.setProperty('--tex-div', String(TEXTURES_DIVISION));
   window.__badgeInit = 'done';
@@ -133,15 +156,8 @@ async function init(options: { color: string; earsPosition: string }): Promise<v
 
 // Module entry: read config and initialize.
 (function bootstrap(): void {
-  const configEl = document.getElementById('badge-config');
-  if (!configEl) {
-    console.warn('garrison-cat-badge: no badge-config element found');
-    return;
-  }
-  let config: { color?: string; earsPosition?: string };
-  try {
-    config = JSON.parse(configEl.textContent ?? '{}');
-  } catch {
+  const config = readBadgeConfig<{ color?: string; earsPosition?: string }>(document);
+  if (!config) {
     console.warn('garrison-cat-badge: failed to parse badge-config');
     return;
   }

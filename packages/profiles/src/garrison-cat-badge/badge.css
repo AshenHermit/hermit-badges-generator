@@ -50,6 +50,19 @@ body {
   position: absolute;
   z-index: -1;
   height: calc(120px/var(--tex-div));
+  top: 0;
+}
+
+.ears-pos-left {
   left: calc(31px/var(--tex-div));
-  top: 0px;
+}
+
+.ears-pos-center {
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.ears-pos-right {
+  right: calc(31px/var(--tex-div));
+  transform: scaleX(-1);
 }

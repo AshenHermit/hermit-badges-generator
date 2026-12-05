@@ -23,10 +23,8 @@ function prepareTemplate(mutate?: (html: string) => string): string {
     earsPosition: 'left',
   });
   let html = new TemplateService().renderHtml(definition, normalized);
-  html = html.replace(
-    '<script type="module">',
-    '<script>window.__badgeLivePreview = true;</script><script type="module">',
-  );
+  // The profile page now ships its own live-preview bootstrap
+  // (`<script>window.__badgeLivePreview = true;</script>` before the module).
   if (mutate) html = mutate(html);
   const tempPath = path.join(
     definition.assetDir,

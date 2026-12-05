@@ -14,6 +14,9 @@ export type Mat3 = [number, number, number, number, number, number, number, numb
 
 /** Default vertex shader pass-through. */
 export const defaultVertex = `
+#version 300 es
+precision highp float;
+
 attribute vec2 aVertexPosition;
 attribute vec2 aTextureCoord;
 
@@ -29,6 +32,9 @@ void main(void) {
 
 /** Default fragment shader pass-through. */
 export const defaultFragment = `
+#version 300 es
+precision highp float;
+
 varying vec2 vTextureCoord;
 uniform sampler2D uSampler;
 
@@ -146,27 +152,91 @@ export function hueRotationMatrix(degrees: number): Mat3 {
  * can use it like the old value-noise helpers.
  */
 export const perlinNoiseGlsl = `
-vec2 perlinFade(vec2 t) {
-    return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
-}
+  // fast high-quality hash https://www.shadertoy.com/view/wfVczm
+  uint hash(uvec3 key, uint seed) {
+      uvec3 k = key;
+      k *= 0x27d4eb2fu;
+      k ^= k >> 16;
+      k *= 0x85ebca77u;
+      uint h = seed;
+      h ^= k.x;
+      h ^= h >> 16;
+      h *= 0x9e3779b1u;
+      h ^= k.y;
+      h ^= h >> 16;
+      h *= 0x9e3779b1u;
+      h ^= k.z;
+      h ^= h >> 16;
+      h *= 0x9e3779b1u;
+      h ^= h >> 16;
+      h *= 0xed5ad4bbu;
+      h ^= h >> 16;
+      return h;
+  }
 
-vec2 perlinGrad(vec2 p) {
-    float angle = fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123) * 6.28318530718;
-    return vec2(cos(angle), sin(angle));
-}
+  // generates a distinct seed for each octave
+  // that will behave like a 4th coordinate
+  // when mixed into the final hash
+  uint hash(uint key, uint seed) {
+      uint k = key;
+      k *= 0x27d4eb2fu;
+      k ^= k >> 16;
+      k *= 0x85ebca77u;
+      uint h = seed;
+      h ^= k;
+      h ^= h >> 16;
+      h *= 0x9e3779b1u;
+      return h;
+  }
 
-float perlinNoise(vec2 p) {
-    vec2 i = floor(p);
-    vec2 f = fract(p);
+  vec3 gradient(uint h) {
+      const vec3 gradients[12] = vec3[12](
+          vec3(1, 1, 0), vec3(-1, 1, 0), vec3(1, -1, 0), vec3(-1, -1, 0),
+          vec3(1, 0, 1), vec3(-1, 0, 1), vec3(1, 0, -1), vec3(-1, 0, -1),
+          vec3(0, 1, 1), vec3(0, -1, 1), vec3(0, 1, -1), vec3(0, -1, -1)
+      );
+      return gradients[int(h % 12u)];
+  }
 
-    float a = dot(perlinGrad(i), f);
-    float b = dot(perlinGrad(i + vec2(1.0, 0.0)), f - vec2(1.0, 0.0));
-    float c = dot(perlinGrad(i + vec2(0.0, 1.0)), f - vec2(0.0, 1.0));
-    float d = dot(perlinGrad(i + vec2(1.0, 1.0)), f - vec2(1.0, 1.0));
+  float interpolate(float value1, float value2, float value3, float value4, float value5, float value6, float value7, float value8, vec3 t) {
+      return mix(
+          mix(mix(value1, value2, t.x), mix(value3, value4, t.x), t.y),
+          mix(mix(value5, value6, t.x), mix(value7, value8, t.x), t.y),
+          t.z
+      );
+  }
 
-    vec2 u = perlinFade(f);
-    return 0.5 + 0.5 * mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
-}
+  vec3 fade(vec3 t) {
+      // 6t^5 - 15t^4 + 10t^3
+	return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
+  }
+
+  float perlinNoise2(vec3 position, uint seed) {
+      vec3 floorPosition = floor(position);
+      vec3 fractPosition = position - floorPosition;
+      uvec3 cellCoordinates = uvec3(ivec3(floorPosition));
+      float value1 = dot(gradient(hash(cellCoordinates, seed)), fractPosition);
+      float value2 = dot(gradient(hash(cellCoordinates + uvec3(1, 0, 0), seed)), fractPosition - vec3(1, 0, 0));
+      float value3 = dot(gradient(hash(cellCoordinates + uvec3(0, 1, 0), seed)), fractPosition - vec3(0, 1, 0));
+      float value4 = dot(gradient(hash(cellCoordinates + uvec3(1, 1, 0), seed)), fractPosition - vec3(1, 1, 0));
+      float value5 = dot(gradient(hash(cellCoordinates + uvec3(0, 0, 1), seed)), fractPosition - vec3(0, 0, 1));
+      float value6 = dot(gradient(hash(cellCoordinates + uvec3(1, 0, 1), seed)), fractPosition - vec3(1, 0, 1));
+      float value7 = dot(gradient(hash(cellCoordinates + uvec3(0, 1, 1), seed)), fractPosition - vec3(0, 1, 1));
+      float value8 = dot(gradient(hash(cellCoordinates + uvec3(1, 1, 1), seed)), fractPosition - vec3(1, 1, 1));
+      return interpolate(value1, value2, value3, value4, value5, value6, value7, value8, fade(fractPosition));
+  }
+
+  float perlinNoise(vec3 position, int octaveCount, float persistence, float lacunarity, uint seed) {
+      float value = 0.0;
+      float amplitude = 1.0;
+      for (int i = 0; i < octaveCount; i++) {
+          uint s = hash(uint(i), seed);
+          value += perlinNoise2(position, s) * amplitude;
+          amplitude *= persistence;
+          position *= lacunarity;
+      }
+      return value;
+  }
 `;
 
 /**
@@ -261,16 +331,19 @@ export function startLivePreview(
   let disposed = false;
 
   const onPaint = () => {
+    // `drawElementImage` may report success while the drawable subtree is still
+    // unsized (e.g. during font loading), which yields an empty capture. Skip
+    // notifying the shader until the mirror has a real size, then repaint.
+    const width = target.offsetWidth;
+    const height = target.offsetHeight;
+    if (!width || !height) {
+      if (!disposed) drawableCanvas.requestPaint?.();
+      return;
+    }
     try {
       ctx.reset();
       ctx.scale(dpr, dpr);
-      (ctx as DrawableContext).drawElementImage(
-        target,
-        0,
-        0,
-        target.offsetWidth,
-        target.offsetHeight,
-      );
+      (ctx as DrawableContext).drawElementImage(target, 0, 0, width, height);
       failures = 0;
       if (resolveFirstPaint) {
         const resolve = resolveFirstPaint;
@@ -297,24 +370,61 @@ export function startLivePreview(
   parent.insertBefore(canvas, target);
   canvas.appendChild(target);
   target.setAttribute('drawable', '');
-  drawableCanvas.onpaint = onPaint;
-  drawableCanvas.requestPaint?.();
 
-  // Keep repainting the live DOM (0.3.0 used a ~500ms throttle after the first
-  // few frames). `onpaint` refreshes the canvas the shader samples.
+  /** Size the mirror canvas to the badge box (CSS and backing pixels). */
+  const syncCanvasSize = (): void => {
+    const rect = target.getBoundingClientRect();
+    const width = rect.width || target.offsetWidth;
+    const height = rect.height || target.offsetHeight;
+    if (!width || !height) return;
+    canvas.style.width = `${width}px`;
+    canvas.style.height = `${height}px`;
+    canvas.width = Math.ceil(width * dpr);
+    canvas.height = Math.ceil(height * dpr);
+  };
+
+  // `drawElementImage` throws `No cached paint record` when it captures the
+  // element before the browser has laid it out inside the drawable canvas.
+  // Keep requesting paints (with a fresh size) until the first capture lands.
+  let paintAttempts = 0;
+  const requestPaint = (): void => {
+    if (disposed) return;
+    paintAttempts += 1;
+    syncCanvasSize();
+    drawableCanvas.requestPaint?.();
+  };
+
+  // Poll the badge size until it is measurable (fonts/images may still load),
+  // then start the throttled repaint loop. Capturing a 0x0 target produces an
+  // empty texture even though `drawElementImage` does not throw.
+  let rafId = 0;
   let activeFrames = 0;
   let lastPaintTime = 0;
-  let rafId = 0;
+  let observed = false;
   const schedulePaint = (now: number) => {
     if (disposed) return;
     activeFrames += 1;
     if (activeFrames >= 3 && now - lastPaintTime >= 500) {
       lastPaintTime = now;
-      drawableCanvas.requestPaint?.();
+      requestPaint();
     }
     rafId = requestAnimationFrame(schedulePaint);
   };
-  rafId = requestAnimationFrame(schedulePaint);
+  const startLoop = (): void => {
+    if (rafId) return;
+    activeFrames = 0;
+    lastPaintTime = performance.now();
+    rafId = requestAnimationFrame(schedulePaint);
+  };
+  const maybeStart = (): void => {
+    if (observed || disposed) return;
+    if (!target.offsetWidth || !target.offsetHeight) return;
+    observed = true;
+    resizeObserver.observe(target);
+    drawableCanvas.onpaint = onPaint;
+    requestPaint();
+    startLoop();
+  };
 
   // Track badge resizes (borderBoxSize mirrors the 0.3.0 implementation).
   const resizeObserver = new ResizeObserver((entries) => {
@@ -323,19 +433,26 @@ export function startLivePreview(
     const box = entry.borderBoxSize?.[0];
     const width = box ? box.inlineSize : target.getBoundingClientRect().width;
     const height = box ? box.blockSize : target.getBoundingClientRect().height;
+    if (!width || !height) return;
     canvas.style.width = `${width}px`;
     canvas.style.height = `${height}px`;
     canvas.width = Math.ceil(width * dpr);
     canvas.height = Math.ceil(height * dpr);
-    options.onUpdate?.();
+    // The canvas was just cleared by the resize; repaint instead of handing an
+    // empty texture to the shader.
+    requestPaint();
   });
-  resizeObserver.observe(target);
+  // Fonts and images can settle after the client script runs; keep polling
+  // until the badge has a measurable box, then start observing it.
+  const pollId = window.setInterval(maybeStart, 100);
+  setTimeout(() => window.clearInterval(pollId), 15000);
 
   return {
     canvas,
     firstPaint,
     dispose() {
       disposed = true;
+      window.clearInterval(pollId);
       cancelAnimationFrame(rafId);
       resizeObserver.disconnect();
       drawableCanvas.onpaint = null;

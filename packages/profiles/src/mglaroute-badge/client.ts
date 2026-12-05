@@ -3,6 +3,7 @@
 // SVG path data is imported from frame-data.ts as data constants.
 
 import { framePaths } from './frame-data.js';
+import { readBadgeConfig } from '../badge-client-runtime.js';
 import { installSetBadgeTime, registerFrameSource, startCssEffect } from '../effects/index.js';
 
 type FrameColors = {
@@ -117,20 +118,14 @@ declare global {
 }
 (function bootstrap(): void {
   if (window.__mglarouteBootstrapped) return;
-  const configEl = document.getElementById('badge-config');
-  if (!configEl) {
-    console.warn('mglaroute-badge: no badge-config element found');
-    return;
-  }
-  let config: { borderColor?: string; leftBgColor?: string; rightBgColor?: string; hueShift?: number };
-  try {
-    // `scriptJson` stores the payload as a JSON-encoded string inside the
-    // script body, so unwrap the outer JSON layer once before parsing config.
-    const raw = configEl.textContent ?? '{}';
-    const unwrapped: unknown = JSON.parse(raw);
-    const parsed = typeof unwrapped === 'string' ? JSON.parse(unwrapped) : unwrapped;
-    config = parsed as { borderColor?: string; leftBgColor?: string; rightBgColor?: string; hueShift?: number };
-  } catch {
+  type MglarouteConfig = {
+    borderColor?: string;
+    leftBgColor?: string;
+    rightBgColor?: string;
+    hueShift?: number;
+  };
+  const config = readBadgeConfig<MglarouteConfig>(document);
+  if (!config) {
     console.warn('mglaroute-badge: failed to parse badge-config');
     return;
   }

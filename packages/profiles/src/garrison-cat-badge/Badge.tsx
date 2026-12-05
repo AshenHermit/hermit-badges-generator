@@ -3,7 +3,7 @@ import { scriptJson, type Values } from '../define-profile.js';
 import { manifest } from './manifest.js';
 import clientScript from './client-script.ts';
 import { EffectPageSetup, EffectStyle, PostProcessContainer } from '../effects/index.js';
-import { jitterVertex, jitterFragment, jitterUniformGroupName, defaultUniforms } from './shaders.js';
+import { jitterVertex, jitterFragment, jitterUniformGroupName, defaultUniforms } from '../effects/shaders/jitter-shaders.ts';
 import badgeCss from './badge.css';
 
 export type BadgeProps = Values<typeof manifest>;

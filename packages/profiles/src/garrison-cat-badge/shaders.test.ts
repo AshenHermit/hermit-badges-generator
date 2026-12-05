@@ -4,7 +4,7 @@ import {
   jitterFragment,
   jitterUniformGroupName,
   defaultUniforms,
-} from './shaders.js';
+} from '../effects/shaders/jitter-shaders.ts';
 
 describe('garrison jitter shaders', () => {
   it('uses PIXI v8 GLSL ES 3.0 syntax', () => {
@@ -32,12 +32,20 @@ describe('garrison jitter shaders', () => {
     expect(defaultUniforms).toHaveProperty('uNoiseSpeed');
   });
 
-  it('uses the shared Perlin snippet instead of value noise', () => {
-    expect(jitterFragment).toContain('vec2 perlinFade(vec2 t)');
-    expect(jitterFragment).toContain('vec2 perlinGrad(vec2 p)');
-    expect(jitterFragment).toContain('0.5 + 0.5 * mix');
-    expect(jitterFragment.match(/perlinNoise\(uvS/g) ?? []).toHaveLength(3);
-    expect(jitterFragment).not.toContain('float hash(');
+  it('makes the noise seekable in time (no frame quantization)', () => {
+    // Deterministic per-frame frames: the renderer may sample arbitrary times,
+    // so the shader must not quantize `uTime` behind a commented-out ceil.
+    expect(jitterFragment).toContain('float t = uTime;');
+  });
+
+  it('uses the shared uint-hash noise instead of the old value/perlin helpers', () => {
+    expect(jitterFragment).not.toContain('perlinFade(');
     expect(jitterFragment).not.toContain('3.0 - 2.0 * f');
+    expect(jitterFragment).toContain('uint hash(uvec3 key, uint seed)');
+    expect(jitterFragment).toContain('makeNoise(vec3(uvS * uNoiseScale');
+  });
+
+  it('discards fully transparent samples', () => {
+    expect(jitterFragment).toContain('discard');
   });
 });

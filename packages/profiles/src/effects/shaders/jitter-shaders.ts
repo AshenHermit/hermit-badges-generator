@@ -11,10 +11,11 @@
  * them as a uniform block; see `createShaderFilter` in shader-primitives.
  */
 
-import { perlinNoiseGlsl } from '../effects/shader-primitives.js';
+import { perlinNoiseGlsl } from '../shader-primitives.js';
 
 /** PIXI v8 filter vertex shader (GLSL ES 3.0, built-in filter helpers). */
 export const jitterVertex = `
+#version 300 es
 in vec2 aPosition;
 out vec2 vTextureCoord;
 
@@ -50,6 +51,7 @@ void main(void)
  * preserved; transparent pixels are discarded.
  */
 export const jitterFragment = `
+#version 300 es
 precision highp float;
 in vec2 vTextureCoord;
 out vec4 finalColor;
@@ -65,22 +67,30 @@ vec2 sizeFactor = vec2(443.0, 68.0) / 68.0;
 
 ${perlinNoiseGlsl}
 
+float makeNoise(vec3 coord){
+  uint seed = 42u;
+  return perlinNoise(coord, 1, 0.5, 1.0, seed);
+}
+
 void main(void) {
     vec2 uv = vTextureCoord;
-    vec2 uvS = vTextureCoord * sizeFactor;
+    vec2 uvS = vTextureCoord;
     vec4 orig = texture(uTexture, uv);
-    if (orig.a <= 0.0) discard;
 
-    float t = ceil(uTime);
-    float nx = perlinNoise(uvS * uNoiseScale + vec2(t * uNoiseSpeed, 0.0));
-    float ny = perlinNoise(uvS * uNoiseScale + vec2(0.0, t * uNoiseSpeed));
+    // float t = ceil(uTime);
+    float t = uTime;
+    // float nx = perlinNoise(uvS * uNoiseScale + vec2(t * uNoiseSpeed, 0.0));
+    float nx = makeNoise(vec3(uvS * uNoiseScale, t * uNoiseSpeed));
+    float ny = makeNoise(vec3(uvS * uNoiseScale, -t * uNoiseSpeed));
     vec2 randDir = vec2(nx * 2.0 - 1.0, ny * 2.0 - 1.0);
     float len = length(randDir);
     randDir = len > 0.00001 ? randDir / len : vec2(0.0);
-    float n = perlinNoise(uvS * uNoiseScale + vec2(t * uNoiseSpeed));
+    // float n = perlinNoise(uvS * uNoiseScale + vec2(t * uNoiseSpeed));
+    float n = makeNoise(vec3(uvS * uNoiseScale, (t * uNoiseSpeed) + + 5.0));
     float offsetAmount = (n * 2.0 - 1.0) * uAmplitude;
-    vec2 uv2 = uv + randDir * offsetAmount * uInputSize.zw;
+    vec2 uv2 = uv + vec2(nx, ny) * uAmplitude * uInputSize.zw;
     finalColor = texture(uTexture, uv2);
+    if (finalColor.a <= 0.0) discard;
 }
 `;
 
@@ -90,8 +100,8 @@ export const jitterUniformGroupName = 'jitterUniforms';
 /** Default animation parameters for the jitter effect. */
 export const defaultUniforms = {
   uTime: 0,
-  uAmplitude: 5.0,
-  uNoiseScale: 1.0,
-  uNoiseSpeed: 10.0,
+  uAmplitude: 3.0,
+  uNoiseScale: 4.0,
+  uNoiseSpeed: 5.0,
 
 } as const;

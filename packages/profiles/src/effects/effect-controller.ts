@@ -162,6 +162,8 @@ export function startShaderEffect(config: ShaderEffectConfig): ShaderEffectHandl
   let lastTimeMs = 0;
   /** In-flight first mount (live pin or PNG source); frames wait for it. */
   let mounting: Promise<void> | null = null;
+  /** The live mirror repainted since the last successful texture upload. */
+  let liveDirty = false;
 
   function fail(error: unknown): void {
     window.__badgeEffectFailed = true;
@@ -228,6 +230,7 @@ export function startShaderEffect(config: ShaderEffectConfig): ShaderEffectHandl
     try {
       lastTimeMs = timeMs;
       if (!appInited || !filter || !liveUniforms) return;
+      if (liveDirty) tryLiveUpdate();
       config.onFrame?.(timeMs / 1000, liveUniforms);
       app.render();
       app.canvas.style.display = 'block';
@@ -274,6 +277,8 @@ export function startShaderEffect(config: ShaderEffectConfig): ShaderEffectHandl
       display: 'block',
     };
     if (liveCanvas && parent && rect) {
+      // Live preview hosts query the shader canvas by this attribute.
+      app.canvas.setAttribute?.('data-badge-live-shader', '');
       Object.assign(app.canvas.style, {
         left: `${rect.left + window.scrollX}px`,
         top: `${rect.top + window.scrollY}px`,
@@ -289,6 +294,15 @@ export function startShaderEffect(config: ShaderEffectConfig): ShaderEffectHandl
   /** Refresh the live texture and re-render the shader on every DOM paint. */
   function updateLiveRender(): void {
     if (!live || disposed) return;
+    // A repaint invalidates the paint record; the next capture may land before
+    // the browser caches it, so hold the last good texture until one succeeds.
+    liveDirty = true;
+    tryLiveUpdate();
+  }
+
+  /** Re-render from the live texture only when the last capture succeeded. */
+  function tryLiveUpdate(): void {
+    if (!live || disposed || !liveDirty) return;
     const rect = live.canvas.getBoundingClientRect();
     const width = Math.max(1, Math.round(rect.width));
     const height = Math.max(1, Math.round(rect.height));
@@ -299,9 +313,16 @@ export function startShaderEffect(config: ShaderEffectConfig): ShaderEffectHandl
       app.canvas.style.width = `${width}px`;
       app.canvas.style.height = `${height}px`;
     }
-    if (texture?.source && typeof texture.source.update === 'function') {
-      texture.source.update();
+    try {
+      if (texture?.source && typeof texture.source.update === 'function') {
+        texture.source.update();
+      }
+    } catch {
+      // `No cached paint record` right after requestPaint; retry on the next
+      // successful `onUpdate` instead of uploading a blank texture.
+      return;
     }
+    liveDirty = false;
     render(lastTimeMs);
   }
 
@@ -319,7 +340,9 @@ export function startShaderEffect(config: ShaderEffectConfig): ShaderEffectHandl
         t: number,
       ) => render(t);
     }
-    const rect = live.canvas.getBoundingClientRect();
+    // The badge may still be reflowing while its client initializes, so size
+    // the mirror from the DOM target instead of the canvas snapshot.
+    const rect = config.target.getBoundingClientRect();
     const width = Math.max(1, Math.round(rect.width));
     const height = Math.max(1, Math.round(rect.height));
     return { canvas: live.canvas, width, height };

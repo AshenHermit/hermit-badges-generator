@@ -15,6 +15,31 @@ describe('profiles registry', () => {
   });
 });
 
+describe('garrison-cat-badge config', () => {
+  function readConfig(html: string): Record<string, string> {
+    const body = /<script id="badge-config" type="application\/json">([\s\S]*?)<\/script>/.exec(
+      html,
+    )?.[1];
+    expect(body).toBeDefined();
+    // `scriptJson` wraps the payload in a JSON string, so clients unwrap twice.
+    const once: unknown = JSON.parse(body as string);
+    const parsed = typeof once === 'string' ? JSON.parse(once) : once;
+    return parsed as Record<string, string>;
+  }
+
+  it('round-trips earsPosition for every select option', () => {
+    for (const earsPosition of ['left', 'center', 'right']) {
+      const html = renderProfile('garrison-cat-badge', {
+        left: 'Hello',
+        right: 'World',
+        earsPosition,
+      });
+      expect(html).toContain(`class="ears ears-pos-${earsPosition}"`);
+      expect(readConfig(html).earsPosition).toBe(earsPosition);
+    }
+  });
+});
+
 describe('scriptJson', () => {
   it('escapes markup and line separators', () => {
     const result = scriptJson('a</script>\u2028');
