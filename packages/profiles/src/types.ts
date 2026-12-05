@@ -53,7 +53,7 @@ export interface ProfileConfig {
   animations?: AnimationProfile[];
 }
 
-/** A registered profile: validated metadata plus its SSR render helper. */
+/** A registered profile: validated metadata plus its HTML render helper. */
 export interface Profile extends ProfileConfig {
   render(values: Record<string, string>): string;
 }

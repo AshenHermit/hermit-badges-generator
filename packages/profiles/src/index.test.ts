@@ -54,3 +54,9 @@ describe('scriptJson', () => {
     expect(result).not.toContain('\u2028');
   });
 });
+
+it('does not export SSR-only effect setup components', async () => {
+  const mod = await import('./effects/index.js');
+  expect(mod).not.toHaveProperty('EffectPageSetup');
+  expect(mod).not.toHaveProperty('EffectStyle');
+});

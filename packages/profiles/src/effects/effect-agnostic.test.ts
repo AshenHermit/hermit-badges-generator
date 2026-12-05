@@ -12,7 +12,6 @@ const LIBRARY_FILES = [
   'shader-primitives.ts',
   'effect-controller.ts',
   'set-badge-time.ts',
-  'EffectSetup.tsx',
   'index.ts',
   'types.ts',
 ];

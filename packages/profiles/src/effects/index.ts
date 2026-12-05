@@ -2,7 +2,7 @@
  * Public surface of the shared, effect-agnostic shader post-processing library.
  *
  * Profiles use these tools to add their own shader effects: page prep, an
- * effect controller, the host `setBadgeTime` hook, and SSR helpers.
+ * effect controller, and the host `setBadgeTime` hook.
  */
 
 import './types.js';
@@ -24,12 +24,6 @@ export {
   type FrameSource,
 } from './registry.js';
 export { installSetBadgeTime } from './set-badge-time.js';
-export {
-  EffectPageSetup,
-  EffectStyle,
-  type EffectPageSetupProps,
-  type EffectStyleProps,
-} from './EffectSetup.js';
 export {
   createShaderApp,
   createShaderFilter,
