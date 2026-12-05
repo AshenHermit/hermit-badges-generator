@@ -7,6 +7,12 @@ import {
 } from '../templates/template-params.service';
 import { TemplateService } from './template.service';
 
+function readBadgeProps(html: string): Record<string, string> {
+  const raw = /<script id="badge-props" type="application\/json">([\s\S]*?)<\/script>/.exec(html)?.[1];
+  if (raw === undefined) throw new Error('badge props script not found');
+  return JSON.parse(JSON.parse(raw)) as Record<string, string>;
+}
+
 describe('TemplateService HTML rendering', () => {
   const manifests = new TemplateManifestService();
   const params = new TemplateParamsService();
@@ -36,8 +42,13 @@ describe('TemplateService HTML rendering', () => {
       values({ left: '<script>alert(1)</script>' }),
     );
 
-    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+    const propsScript = /<script id="badge-props" type="application\/json">([\s\S]*?)<\/script>/.exec(html)?.[1];
+    expect(propsScript).toBeDefined();
+    expect(propsScript).toContain('\\u003cscript>alert(1)\\u003c/script>');
     expect(html).not.toContain('<script>alert(1)</script>');
+    // If a raw closing tag appeared in the props, the script boundary would
+    // break and the double-encoded JSON would fail to parse.
+    expect(readBadgeProps(html).left).toBe('<script>alert(1)</script>');
   });
 
   it('injects the asset base tag before the original style tag', () => {

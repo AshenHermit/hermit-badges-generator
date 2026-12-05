@@ -4,6 +4,12 @@ import request from 'supertest';
 import { chromium } from 'playwright-core';
 import { createApp } from './helpers/create-app';
 
+function readBadgeProps(html: string): Record<string, string> {
+  const raw = /<script id="badge-props" type="application\/json">([\s\S]*?)<\/script>/.exec(html)?.[1];
+  if (raw === undefined) throw new Error('badge props script not found');
+  return JSON.parse(JSON.parse(raw)) as Record<string, string>;
+}
+
 describe('HTML badge endpoint', () => {
   let app: INestApplication;
 
@@ -36,7 +42,9 @@ describe('HTML badge endpoint', () => {
       '/api/v1/generate/html?template=garrison-cat-badge&left=%3Cscript%3E&right=World',
     ).expect(200);
 
-    expect(res.text).toContain('&lt;script&gt;');
+    const propsScript = /<script id="badge-props" type="application\/json">([\s\S]*?)<\/script>/.exec(res.text)?.[1];
+    expect(propsScript).toContain('\\u003cscript>');
+    expect(readBadgeProps(res.text).left).toBe('<script>');
   });
 
   it('animates the hue profile in an embedded browser', async () => {

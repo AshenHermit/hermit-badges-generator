@@ -43,7 +43,7 @@ describe('TemplateManifestService', () => {
 
     expect(definition.animations).toEqual([
       { slug: 'none' },
-      { slug: 'jitter', fps: 24, durationMs: 2000 },
+      { slug: 'jitter', fps: 8, durationMs: 1000, livePreview: true, sourceFromDom: true },
     ]);
     expect(defaultAnimationSlug(definition.animations)).toBe('none');
   });

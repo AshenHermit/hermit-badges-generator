@@ -166,8 +166,8 @@ describe('garrison jitter hook failure handling', () => {
   it('rejects every later jitter frame when initialization fails', async () => {
     const page = await open((html) =>
       html.replace(
-        'async function initJitter() {',
-        "async function initJitter() { throw new Error('forced init failure');",
+        'window.__badgeEffectApply = apply;',
+        'window.__badgeEffectApply = function () { fail(new Error("forced init failure")); throw new Error("forced init failure"); };',
       ),
     );
     const source = await sourceFor(page);

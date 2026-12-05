@@ -6,6 +6,12 @@ import { TemplateManifestService } from '../templates/template-manifest.service'
 import { TemplateParamsService } from '../templates/template-params.service';
 import { GenerationService } from './generation.service';
 
+function readBadgeProps(html: string): Record<string, string> {
+  const raw = /<script id="badge-props" type="application\/json">([\s\S]*?)<\/script>/.exec(html)?.[1];
+  if (raw === undefined) throw new Error('badge props script not found');
+  return JSON.parse(JSON.parse(raw)) as Record<string, string>;
+}
+
 describe('GenerationService.generateHtml', () => {
   const originalWatch = process.env.WATCH;
   const manifests = new TemplateManifestService();
@@ -72,9 +78,9 @@ describe('GenerationService.generateHtml', () => {
     expect(html).not.toMatch(
       /\{\{\s*(left|right|textColor|borderColor|leftBgColor|rightBgColor|hueShift|animation)\s*\}\}/,
     );
-    // Integer values render as raw literals (no `Number(...)` coercion), so
-    // assert the resolved shift reaches the client config.
-    expect(html).toContain('\\"hueShift\\":90');
+    // Values are double-JSON-encoded in the inert #badge-props script; the
+    // client parses them and coerces the integer with Number(...).
+    expect(readBadgeProps(html).hueShift).toBe('90');
     expect(html).toContain('data-badge-animation="hue"');
   });
 

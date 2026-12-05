@@ -3,6 +3,12 @@ import { TemplateManifestService } from '../templates/template-manifest.service'
 import { TemplateParamsService } from '../templates/template-params.service';
 import { TemplateService } from './template.service';
 
+function readBadgeProps(html: string): Record<string, string> {
+  const raw = /<script id="badge-props" type="application\/json">([\s\S]*?)<\/script>/.exec(html)?.[1];
+  if (raw === undefined) throw new Error('badge props script not found');
+  return JSON.parse(JSON.parse(raw)) as Record<string, string>;
+}
+
 describe('TemplateService', () => {
   const manifests = new TemplateManifestService();
   const params = new TemplateParamsService();
@@ -12,7 +18,7 @@ describe('TemplateService', () => {
     return params.resolve(definition, { left: 'L', right: 'R', ...overrides });
   }
 
-  it('escapes user text before injecting it into the rendered HTML', () => {
+  it('passes user text to the client as inert JSON props, not HTML', () => {
     const service = new TemplateService();
 
     const html = service.renderHtml(
@@ -20,15 +26,15 @@ describe('TemplateService', () => {
       values({ left: '<b>&"', right: "x'y" }),
     );
 
-    expect(html).toContain('&lt;b&gt;&amp;&quot;');
+    const propsScript = /<script id="badge-props" type="application\/json">([\s\S]*?)<\/script>/.exec(html)?.[1];
+    expect(propsScript).toBeDefined();
+    expect(propsScript).toContain('\\u003cb>');
     expect(html).not.toContain('<b>');
-    expect(html).toContain('x&#x27;y');
+    expect(readBadgeProps(html)).toMatchObject({ left: '<b>&"', right: "x'y" });
   });
 
-  it('substitutes color variables and the text color', () => {
-    const service = new TemplateService();
-
-    const html = service.renderHtml(
+  it('substitutes normalized colors into props and the document body color', () => {
+    const html = new TemplateService().renderHtml(
       definition,
       values({
         borderColor: '#ff0000',
@@ -38,17 +44,20 @@ describe('TemplateService', () => {
       }),
     );
 
-    // Frame paths are rebuilt in the client script from data constants, so the
-    // color substitution lives as a JSON config in the inlined HTML.
-    expect(html).toContain('rgb(1, 2, 3)');
-    expect(html).toContain('rgb(0, 255, 0)');
-    expect(html).toContain('color:rgb(255, 255, 255)');
+    expect(readBadgeProps(html)).toMatchObject({
+      borderColor: 'rgb(255, 0, 0)',
+      leftBgColor: 'rgb(1, 2, 3)',
+      rightBgColor: 'rgb(0, 255, 0)',
+      textColor: 'rgb(255, 255, 255)',
+    });
+    expect(html).toContain('<body style="color: rgb(255, 255, 255)">');
   });
 
-  it('returns rendered markup without token placeholders', () => {
+  it('renders the base shell without token placeholders', () => {
     const html = new TemplateService().renderHtml(definition, values());
 
-    expect(typeof html).toBe('string');
+    expect(html).toContain('<div id="badge-root"></div>');
+    expect(html).toContain('<script type="module">');
     // The inlined client bundle contains unrelated `{{...}}` snippets from
     // pixi.js shader helpers, so only check that no template token survived.
     expect(html).not.toMatch(/\{\{\s*(left|right|textColor|borderColor|leftBgColor|rightBgColor|hueShift)\s*\}\}/);

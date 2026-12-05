@@ -11,13 +11,25 @@ const WEBP_MAGIC = Buffer.from('WEBP', 'ascii');
 
 describe('generate', () => {
   let app: INestApplication;
+  const cacheEnv = ['WATCH', 'CACHE_DISABLED', 'FRESH_TEMPLATE', 'FRESH_MANIFEST'] as const;
+  const previousEnv = new Map<string, string | undefined>();
 
   beforeAll(async () => {
+    // Cache assertions need the production cache path even when the nx/root
+    // .env enables WATCH for local development.
+    for (const name of cacheEnv) {
+      previousEnv.set(name, process.env[name]);
+      delete process.env[name];
+    }
     app = await createApp();
   });
 
   afterAll(async () => {
     await app.close();
+    for (const [name, value] of previousEnv) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
   });
 
   const generate = (url: string) => request(app.getHttpServer()).get(url);
