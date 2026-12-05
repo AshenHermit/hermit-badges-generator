@@ -26,6 +26,10 @@ export interface AnimationProfile {
   durationMs?: number;
   /** Variables activated while this profile is selected, in addition to the base variables. */
   variables?: TemplateVariable[];
+  /** Host should install the live-preview bootstrap when this animation is selected. */
+  livePreview?: boolean;
+  /** Host should capture the first frame from the rendered DOM for this animation. */
+  sourceFromDom?: boolean;
 }
 
 export const RESIZE_KERNELS = [

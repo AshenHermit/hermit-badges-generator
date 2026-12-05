@@ -114,6 +114,18 @@ function parseAnimationTiming(
   return raw;
 }
 
+function parseCapability(
+  raw: unknown,
+  slug: string,
+  field: 'livePreview' | 'sourceFromDom',
+): boolean | undefined {
+  if (raw === undefined) return undefined;
+  if (typeof raw !== 'boolean') {
+    throw fail(`animation "${slug}" ${field} must be a boolean`);
+  }
+  return raw;
+}
+
 function parseVariable(value: unknown): TemplateVariable {
   if (typeof value !== 'object' || value === null) {
     throw fail('variable must be an object');
@@ -259,12 +271,19 @@ function parseAnimations(raw: unknown): AnimationProfile[] | undefined {
     }
     slugs.add(slug);
 
+    const livePreview = parseCapability(rawProfile.livePreview, slug, 'livePreview');
+    const sourceFromDom = parseCapability(rawProfile.sourceFromDom, slug, 'sourceFromDom');
+    const capabilities = {
+      ...(livePreview !== undefined ? { livePreview } : {}),
+      ...(sourceFromDom !== undefined ? { sourceFromDom } : {}),
+    };
+
     if (slug === NO_ANIMATION) {
       if (rawProfile.fps !== undefined || rawProfile.durationMs !== undefined) {
         throw fail(`animation "${slug}" must not declare fps or durationMs`);
       }
       const variables = parseProfileVariables(rawProfile.variables, slug);
-      animations.push({ slug, ...(variables ? { variables } : {}) });
+      animations.push({ slug, ...(variables ? { variables } : {}), ...capabilities });
       continue;
     }
 
@@ -280,7 +299,7 @@ function parseAnimations(raw: unknown): AnimationProfile[] | undefined {
     if (Math.round((fps * durationMs) / 1000) > MAX_ANIMATION_FRAMES) {
       throw fail(`animation "${slug}" must not exceed ${MAX_ANIMATION_FRAMES} frames`);
     }
-    animations.push({ slug, fps, durationMs, ...(variables ? { variables } : {}) });
+    animations.push({ slug, fps, durationMs, ...(variables ? { variables } : {}), ...capabilities });
   }
   return animations;
 }

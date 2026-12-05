@@ -51,8 +51,10 @@ export const manifest = defineProfile({
     { slug: 'none' },
     {
       slug: 'jitter',
-      fps: 24,
-      durationMs: 2000,
+      fps: 8,
+      durationMs: 1000,
+      livePreview: true,
+      sourceFromDom: true,
     },
   ],
 });

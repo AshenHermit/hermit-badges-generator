@@ -56,6 +56,8 @@ describe('garrison-cat-badge SSR', () => {
     expect(profile?.animations?.find((animation) => animation.slug === 'jitter')).toMatchObject({
       fps: 24,
       durationMs: 2000,
+      livePreview: true,
+      sourceFromDom: true,
     });
   });
 });

@@ -119,6 +119,38 @@ describe('defineProfile validation', () => {
     ).toThrow(INVALID);
   });
 
+  it('rejects a non-boolean livePreview flag', () => {
+    expect(() =>
+      defineProfile({
+        id: 'test',
+        variables: [...BASE_VARIABLES],
+        animations: [{ slug: 'hue', fps: 24, durationMs: 2000, livePreview: 'yes' as never }],
+      }),
+    ).toThrow(INVALID);
+  });
+
+  it('rejects a non-boolean sourceFromDom flag', () => {
+    expect(() =>
+      defineProfile({
+        id: 'test',
+        variables: [...BASE_VARIABLES],
+        animations: [{ slug: 'hue', fps: 24, durationMs: 2000, sourceFromDom: 1 as never }],
+      }),
+    ).toThrow(INVALID);
+  });
+
+  it('preserves host capability flags on a valid animation', () => {
+    const config = {
+      id: 'test',
+      variables: [...BASE_VARIABLES],
+      animations: [
+        { slug: 'hue', fps: 8, durationMs: 1000, livePreview: true, sourceFromDom: true },
+      ],
+    };
+
+    expect(defineProfile(config)).toEqual(config);
+  });
+
   it('accepts fps 60 and durationMs 10000 (exactly 600 frames)', () => {
     expect(() =>
       defineProfile({
