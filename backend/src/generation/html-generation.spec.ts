@@ -109,7 +109,7 @@ describe('GenerationService.generateHtml', () => {
     ).toThrow();
   });
 
-  it('injects the live-preview bootstrap for jitter in WATCH mode', () => {
+  it('injects the live-preview bootstrap for a flagged animation in WATCH mode', () => {
     process.env.WATCH = 'true';
 
     const html = service.generateHtml({
@@ -135,14 +135,14 @@ describe('GenerationService.generateHtml', () => {
     expect(html).not.toContain('data-badge-live-preview');
   });
 
-  it('does not inject the live-preview bootstrap for a non-jitter profile', () => {
+  it('does not inject the live-preview bootstrap for an unflagged animation in WATCH mode', () => {
     process.env.WATCH = 'true';
 
     const html = service.generateHtml({
       template: 'mglaroute-badge',
       left: 'Hello',
       right: 'World',
-      animation: 'none',
+      animation: 'hue',
     });
 
     expect(html).not.toContain('data-badge-live-preview');

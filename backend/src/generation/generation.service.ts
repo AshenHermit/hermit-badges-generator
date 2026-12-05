@@ -94,8 +94,8 @@ export class GenerationService {
       (item) => item.slug === query.animation,
     );
     const liveBootstrap =
-      isWatchMode() && profile?.slug === 'jitter'
-        ? '<script data-badge-live-preview="jitter">window.__badgeLivePreview = true;</script>\n'
+      isWatchMode() && profile?.livePreview === true
+        ? `<script data-badge-live-preview="${profile.slug}">window.__badgeLivePreview = true;</script>\n`
         : '';
     if (
       !profile ||
