@@ -1,10 +1,11 @@
-import { createElement, type ReactElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { defineProfile, scriptJson } from './define-profile.js';
-import Badge, { type BadgeProps } from './mglaroute-badge/Badge.js';
+import { renderShell } from './client/render-shell.js';
 import { manifest as mglarouteBadgeManifest } from './mglaroute-badge/manifest.js';
-import GarrisonCatBadge, { type BadgeProps as GarrisonCatBadgeProps } from './garrison-cat-badge/Badge.js';
+import mglarouteCss from './mglaroute-badge/badge.css';
+import mglarouteScript from './mglaroute-badge/client-script.ts';
 import { manifest as garrisonCatBadgeManifest } from './garrison-cat-badge/manifest.js';
+import garrisonCss from './garrison-cat-badge/badge.css';
+import garrisonScript from './garrison-cat-badge/client-script.ts';
 import type { Profile } from './types.js';
 
 // Kept mutable here so profile modules can register themselves in later tasks;
@@ -12,20 +13,28 @@ import type { Profile } from './types.js';
 const registry: Profile[] = [];
 export const profiles: readonly Profile[] = registry;
 
-/** React SSR omits the doctype; full documents need it to avoid quirks mode. */
-export function renderDocument(element: ReactElement): string {
-  return `<!doctype html>${renderToStaticMarkup(element)}`;
-}
-
 registry.push({
   ...mglarouteBadgeManifest,
-  render: (values) => renderDocument(createElement(Badge, values as BadgeProps)),
+  render: (values) =>
+    renderShell({
+      title: 'MGLARoute frame badge',
+      css: mglarouteCss,
+      script: mglarouteScript,
+      props: values,
+      bodyColor: values.textColor,
+    }),
 });
 
 registry.push({
   ...garrisonCatBadgeManifest,
   render: (values) =>
-    renderDocument(createElement(GarrisonCatBadge, values as GarrisonCatBadgeProps)),
+    renderShell({
+      title: 'Hermit frame badge',
+      css: garrisonCss,
+      script: garrisonScript,
+      props: values,
+      bodyColor: values.textColor,
+    }),
 });
 
 export function getProfile(id: string): Profile | undefined {

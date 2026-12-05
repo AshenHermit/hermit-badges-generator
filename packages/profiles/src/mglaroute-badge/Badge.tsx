@@ -1,54 +1,55 @@
-import type { CSSProperties } from 'react';
-import { scriptJson, type Values } from '../define-profile.js';
+import * as React from 'react';
+import { BadgeFrame, BadgePart } from '../client/BadgeFrame.js';
+import { markBadgeDone, useBadgeRuntime } from '../client/use-badge-runtime.js';
+import { useCssEffect } from '../client/use-css-effect.js';
+import type { Values } from '../define-profile.js';
+import { frameCalls } from './data.js';
 import { manifest } from './manifest.js';
-import clientScript from './client-script.ts';
-import { EffectPageSetup, EffectStyle } from '../effects/index.js';
-import badgeCss from './badge.css';
 
 export type BadgeProps = Values<typeof manifest>;
 
+/** Apply initial hue rotation for static renders. */
+export function initialHue(hueShift: number): void {
+  const shift = typeof hueShift === 'number' ? hueShift : Number(hueShift);
+  if (Number.isFinite(shift) && shift !== 0) {
+    const badge = document.querySelector('.github-badge');
+    if (badge instanceof HTMLElement) {
+      badge.style.filter = `hue-rotate(${shift}deg)`;
+    }
+  }
+}
+
 export default function Badge(props: BadgeProps) {
-  const config = scriptJson(
-    JSON.stringify({
-      borderColor: props.borderColor,
-      leftBgColor: props.leftBgColor,
-      rightBgColor: props.rightBgColor,
-      textColor: props.textColor,
-      hueShift: Number(props.hueShift ?? 0) || 0,
-    }),
-  );
+  useBadgeRuntime();
+  const frameRef = React.useRef<HTMLDivElement>(null);
+  const shift = Number(props.hueShift ?? 0) || 0;
+
+  useCssEffect({
+    targetRef: frameRef,
+    applyInitial: () => initialHue(shift),
+    onFrame(timeSeconds, target) {
+      target.style.filter = `hue-rotate(${(timeSeconds / 2) * 360 + shift}deg)`;
+    },
+  });
+
+  React.useEffect(() => {
+    frameCalls({
+      border: props.borderColor,
+      leftBg: props.leftBgColor,
+      rightBg: props.rightBgColor,
+    });
+    document.getAnimations().forEach((animation) => animation.pause());
+    markBadgeDone();
+  }, []); // Colors are fixed for the lifetime of a generated badge.
 
   return (
-    <html lang="en" style={{ width: 'fit-content', height: 'fit-content' }}>
-      <head>
-        <meta charSet="utf-8" />
-        <title>MGLARoute frame badge</title>
-        <EffectStyle css={badgeCss} />
-      </head>
-      <body style={{ color: props.textColor }}>
-        <script id="badge-config" type="application/json">
-          {config}
-        </script>
-        <EffectPageSetup script={clientScript} />
-        <div className="github-badge">
-          <div
-            className="badge-left-part"
-            style={{
-              '--frame-data': 'var(--left-frame-data)',
-            } as CSSProperties}
-          >
-            {props.left}
-          </div>
-          <div
-            className="badge-right-part"
-            style={{
-              '--frame-data': 'var(--right-frame-data)',
-            } as CSSProperties}
-          >
-            {props.right}
-          </div>
-        </div>
-      </body>
-    </html>
+    <BadgeFrame ref={frameRef}>
+      <BadgePart side="left" frameVar="--left-frame-data">
+        {props.left}
+      </BadgePart>
+      <BadgePart side="right" frameVar="--right-frame-data">
+        {props.right}
+      </BadgePart>
+    </BadgeFrame>
   );
 }

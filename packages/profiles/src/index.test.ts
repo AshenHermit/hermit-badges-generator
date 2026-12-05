@@ -4,6 +4,10 @@ import { getProfile, profiles, renderProfile, scriptJson } from './index.js';
 describe('profiles registry', () => {
   it('exposes an array of profiles', () => {
     expect(Array.isArray(profiles)).toBe(true);
+    expect(profiles.map((profile) => profile.id)).toEqual([
+      'mglaroute-badge',
+      'garrison-cat-badge',
+    ]);
   });
 
   it('returns undefined for an unknown id', () => {
@@ -15,9 +19,9 @@ describe('profiles registry', () => {
   });
 });
 
-describe('garrison-cat-badge config', () => {
-  function readConfig(html: string): Record<string, string> {
-    const body = /<script id="badge-config" type="application\/json">([\s\S]*?)<\/script>/.exec(
+describe('garrison-cat-badge props', () => {
+  function readProps(html: string): Record<string, string> {
+    const body = /<script id="badge-props" type="application\/json">([\s\S]*?)<\/script>/.exec(
       html,
     )?.[1];
     expect(body).toBeDefined();
@@ -32,10 +36,12 @@ describe('garrison-cat-badge config', () => {
       const html = renderProfile('garrison-cat-badge', {
         left: 'Hello',
         right: 'World',
+        textColor: 'rgb(255, 255, 255)',
+        color: '#7EC17E',
         earsPosition,
       });
-      expect(html).toContain(`class="ears ears-pos-${earsPosition}"`);
-      expect(readConfig(html).earsPosition).toBe(earsPosition);
+      expect(html).toContain('<div id="badge-root"></div>');
+      expect(readProps(html).earsPosition).toBe(earsPosition);
     }
   });
 });

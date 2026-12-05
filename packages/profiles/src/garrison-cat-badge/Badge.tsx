@@ -1,62 +1,89 @@
-import type { CSSProperties } from 'react';
-import { scriptJson, type Values } from '../define-profile.js';
+import * as React from 'react';
+import { BadgeFrame, BadgePart } from '../client/BadgeFrame.js';
+import { loadBrowserLibs } from '../client/browser-libs.js';
+import { cropToPngDataUrl, recolorJimp } from '../client/recolor-image.js';
+import { setCssFrameVar } from '../client/svg-frame.js';
+import { markBadgeDone, markBadgeFailed, useBadgeRuntime } from '../client/use-badge-runtime.js';
+import { useBadgeAssets } from '../client/use-badge-assets.js';
+import type { Values } from '../define-profile.js';
+import { PostProcessContainer } from '../effects/PostProcessContainer.js';
+import {
+  defaultUniforms,
+  jitterFragment,
+  jitterUniformGroupName,
+  jitterVertex,
+} from '../effects/shaders/jitter-shaders.js';
+import { DEFAULT_COLOR, FRAME_RECTS, TEXTURES_DIVISION } from './data.js';
 import { manifest } from './manifest.js';
-import clientScript from './client-script.ts';
-import { EffectPageSetup, EffectStyle, PostProcessContainer } from '../effects/index.js';
-import { jitterVertex, jitterFragment, jitterUniformGroupName, defaultUniforms } from '../effects/shaders/jitter-shaders.ts';
-import badgeCss from './badge.css';
 
 export type BadgeProps = Values<typeof manifest>;
 
-export default function Badge(props: BadgeProps) {
-  const config = scriptJson(
-    JSON.stringify({
-      color: props.color,
-      textColor: props.textColor,
-      earsPosition: props.earsPosition,
-    }),
+type LegacyJitterWindow = Window & {
+  __jitterReady?: boolean;
+  __jitterFailed?: boolean;
+};
+
+/** Load, recolor and crop the PNG assets used by the badge frame. */
+async function loadBadgeAssets(color: string): Promise<string> {
+  const { Jimp, Color } = await loadBrowserLibs();
+
+  document.documentElement.style.setProperty('--tex-div', String(TEXTURES_DIVISION));
+
+  const frame = await Jimp.read('./garrison-cat-badge-frame.png');
+  const ears = await Jimp.read('./garrison-cat-badge-ears.png');
+
+  recolorJimp(frame, DEFAULT_COLOR, color, Color);
+  recolorJimp(ears, DEFAULT_COLOR, color, Color);
+
+  setCssFrameVar(
+    '--left-frame-data',
+    await cropToPngDataUrl(frame, FRAME_RECTS.left),
+  );
+  setCssFrameVar(
+    '--right-frame-data',
+    await cropToPngDataUrl(frame, FRAME_RECTS.right),
   );
 
+  return ears.getBase64('image/png');
+}
+
+export default function Badge(props: BadgeProps) {
+  useBadgeRuntime();
+  const assets = useBadgeAssets(() => loadBadgeAssets(props.color));
+
   return (
-    <html lang="en" style={{ width: 'fit-content', height: 'fit-content' }}>
-      <head>
-        <meta charSet="utf-8" />
-        <title>Hermit frame badge</title>
-        <EffectStyle css={badgeCss} />
-      </head>
-      <body style={{ color: props.textColor }}>
-        <span className="font-probe">x</span>
-        <script id="badge-config" type="application/json">
-          {config}
-        </script>
-        <EffectPageSetup script={clientScript} />
+    <>
+      <span className="font-probe">x</span>
+      {assets.status === 'ready' && assets.data !== null && (
         <PostProcessContainer
           vertexShaderText={jitterVertex}
           fragmentShaderText={jitterFragment}
           uniforms={{ ...defaultUniforms }}
           uniformGroupName={jitterUniformGroupName}
+          onStarted={markBadgeDone}
+          onReady={() => {
+            (window as LegacyJitterWindow).__jitterReady = true;
+          }}
+          onError={(error) => {
+            (window as LegacyJitterWindow).__jitterFailed = true;
+            markBadgeFailed(error);
+          }}
         >
-          <div className="github-badge">
-            <img className="ears" />
-            <div
-              className="badge-left-part"
-              style={{
-                '--frame-data': 'var(--left-frame-data)',
-              } as CSSProperties}
-            >
+          <BadgeFrame>
+            <img
+              className={`ears ears-pos-${props.earsPosition}`}
+              src={assets.data}
+              alt=""
+            />
+            <BadgePart side="left" frameVar="--left-frame-data">
               <span>{props.left}</span>
-            </div>
-            <div
-              className="badge-right-part"
-              style={{
-                '--frame-data': 'var(--right-frame-data)',
-              } as CSSProperties}
-            >
+            </BadgePart>
+            <BadgePart side="right" frameVar="--right-frame-data">
               <span>{props.right}</span>
-            </div>
-          </div>
+            </BadgePart>
+          </BadgeFrame>
         </PostProcessContainer>
-      </body>
-    </html>
+      )}
+    </>
   );
 }

@@ -35,6 +35,12 @@ export type PostProcessContainerProps = {
   uniforms?: Record<string, ShaderUniformValue>;
   /** Name of the PIXI v8 uniform resource group (defaults to `effectUniforms`). */
   uniformGroupName?: string;
+  /** Called once the effect and its frame callback are wired up. */
+  onStarted?: () => void;
+  /** Called when the effect's first frame is ready. */
+  onReady?: () => void;
+  /** Called if the effect fails to initialize. */
+  onError?: (error: Error) => void;
 };
 
 export function PostProcessContainer({
@@ -44,10 +50,15 @@ export function PostProcessContainer({
   children,
   uniforms: initialUniforms,
   uniformGroupName,
+  onStarted,
+  onReady,
+  onError,
 }: PostProcessContainerProps): React.ReactElement {
   const containerRef = React.useRef<HTMLDivElement | null>(null);
   const effectRef = React.useRef<ShaderEffectHandle | null>(null);
   const uniformsRef = React.useRef<Record<string, ShaderUniformValue>>({});
+  const callbacksRef = React.useRef({ onStarted, onReady, onError });
+  callbacksRef.current = { onStarted, onReady, onError };
 
   React.useImperativeHandle(ref, () => containerRef.current!);
 
@@ -76,6 +87,19 @@ export function PostProcessContainer({
     });
 
     effectRef.current = handle;
+
+    // Report start synchronously: the host waits on ``done`` before sending the
+    // first frame, so readiness must never be gated on ``handle.ready``.
+    callbacksRef.current.onStarted?.();
+
+    void handle.ready.then(
+      () => callbacksRef.current.onReady?.(),
+      (error: unknown) => {
+        callbacksRef.current.onError?.(
+          error instanceof Error ? error : new Error(String(error)),
+        );
+      },
+    );
 
     return () => {
       handle.destroy();
