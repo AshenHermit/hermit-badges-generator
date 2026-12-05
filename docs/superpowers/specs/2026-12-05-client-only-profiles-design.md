@@ -13,7 +13,7 @@
 - `badge-client-runtime.ts`: конфиг пишется дважды JSON-слоями (`scriptJson`) и дважды читается.
 - `garrison-cat-badge/client.ts`: Jimp-перекраска, crop frame-частей, lazy `loadJimp`, `startShaderEffect`, legacy `__jitterReady/__jitterFailed`, `__badgeInit`, live/offscreen-ветвление.
 - `mglaroute-badge/client.ts`: SVG frame-генерация из `frame-data.ts`, `startCssEffect`, `installSetBadgeTime`, `registerFrameSource`, `__badgeInit`.
-- `rust-badge` — незавершённая работа пользователя: есть `manifest.ts`, `client-script.ts`, ассеты; нет `Badge.tsx`, `client.ts`, регистрации. Не трогать.
+- `rust-badge` — незавершённая работа пользователя: есть `manifest.ts`, `client-script.ts`, ассеты; нет `Badge.tsx`, `client.ts`, регистрации. Оставляем вне реестра и вне плана.
 - Контракт бэкенда: `TemplateService.prepare/renderHtml`, `<base href="/api/v1/assets/templates/<id>/">` (`generation.service.ts:87-109`), Playwright ждёт `__badgeInit` и шрифт, `.github-badge` и `window.setBadgeTime(t, slug, source?)`, capability-флаги `livePreview`/`sourceFromDom`.
 
 ## Цели
@@ -28,8 +28,8 @@
 ## Non-goals / антицели
 
 - Не достраивать `rust-badge` и не регистрировать его.
-- Не менять API бэкенда, named-флаги и селекторы; не трогать незакоммиченные правки пользователя (`git status` от 2026-12-05).
-- Не чинить застарелые расхождения в тестах (`fps: 24, durationMs: 2000` против `8/1000` в манифесте) — это отдельная работа.
+- Не менять API бэкенда, capability-флаги и селекторы. Правки в рабочем дереве пользователь вогнал в историю только для отката: файлы можно свободно изменять в ходе рефактора, включая `build.mjs`, `Badge.tsx`, `client.ts`, `badge.css`, `effect-controller.ts`, `shader-primitives.ts` и e2e-фикстуры. Сохранять их содержимое дословно не требуется; сохранять нужно работоспособность и внятную историю коммитов.
+- Расхождения в тестах (`fps: 24, durationMs: 2000` против `8/1000` в манифесте) исправлены вместе с переходом на клиентский контракт; манифест не менялся.
 - Не добавлять генеративный AI и не обещать совместимость с Photoshop.
 
 ## Ограничения
@@ -50,17 +50,17 @@
 
 ### 1. Каркас документа (серверная часть без React)
 
-Новый `src/client/render-shell.ts`: чистая функция `renderShell({ title, css, script, props, rootId }): string` — собирает `<!doctype html><html><head>…<style>{css}</style>…</head><body><div id="badge-root"></div><script id="badge-props" type="application/json">{scriptJson(props)}</script><script type="module">{script}</script></body></html>`. Экранирование через существующий `scriptJson`. `Profile.render(values)` вызывает её; `react-dom/server` и `createElement` удаляются из `index.ts`.
+Новый `src/client/render-shell.ts`: чистая функция `renderShell({ title, css, script, props, rootId, bodyColor, documentStyle }): string` — собирает `<!doctype html><html style={documentStyle}><head>…<style>{css}</style>…</head><body style={{color: bodyColor}}><div id="badge-root"></div><script id="badge-props" type="application/json">{scriptJson(JSON.stringify(props))}</script><script type="module">{script}</script></body></html>`. Инлайн-стили `<html>`/`body` сохраняются в точности как сейчас (`width/height: fit-content`, `color` из `props.textColor`) — это влияет на golden PNG. Проба шрифта `<span class="font-probe">x</span>` остаётся в `Badge.tsx` garrison-профиля (он её и объявляет в CSS), shell её не дублирует. Экранирование через существующий `scriptJson`; props кодируются его вызовом на уже сериализованном объекте (двойной JSON-слой, как сегодня). `Profile.render(values)` вызывает `renderShell`; `react-dom/server` и `createElement` удаляются из `index.ts`.
 
 ### 2. Точка монтирования
 
-`src/client/mount-badge.tsx`: `mountBadge({ Badge })` читает `#badge-props` один раз (`JSON.parse` + `scriptJson`-совместимый разбор), синхронно ставит `window.setBadgeTime` (`installSetBadgeTime`) и legacy-флаги, затем `createRoot(document.getElementById('badge-root')!).render(<Badge {...props} />)`. Защита от повторного монтирования. Entry профиля — `src/<slug>/client.tsx`: импортирует `Badge` и вызывает `mountBadge({ Badge })`.
+`src/client/mount-badge.tsx`: `mountBadge({ Badge })` читает `#badge-props` один раз через общий `readBadgeProps()` (двойной `JSON.parse`, как текущий `readBadgeConfig`), синхронно ставит `window.setBadgeTime` (`installSetBadgeTime`) и legacy-флаги, затем `createRoot(document.getElementById('badge-root')!).render(<Badge {...props} />)`. Защита от повторного монтирования. Entry профиля — `src/<slug>/client.tsx`: импортирует `Badge` и вызывает `mountBadge({ Badge })`.
 
 ### 3. Core-хуки и компоненты
 
-- `useBadgeRuntime()` — ставит generic-глобалы (`prepareEffectPage`), следит за `__badgeLivePreview`, выставляет `__badgeInit` в `loading|done|failed:…`; прежняя работа с `window.__badgeInit` из `client.ts` переезжает сюда.
+- `useBadgeRuntime()` — ставит generic-глобалы (`prepareEffectPage`), следит за `__badgeLivePreview`, выставляет `__badgeInit` в `loading|done|failed:…`; прежняя работа с `window.__badgeInit` из `client.ts` переезжает сюда. Контракт `done`: ассеты применены, эффект создан, `setBadgeTime` установлен. **Не ждать `effect.ready`** — в offscreen-режиме первый кадр приходит от хоста только после `done`, иначе дедлок. `effect.ready` по-прежнему только помечает `__badgeEffectReady` и legacy-флаги garrison; отказ инициализации ведёт в `failed:…`.
 - `useBadgeAssets(loader)` — асинхронная загрузка ассетов профиля (Jimp/SVG), возвращает `ready|error`; `Badge.tsx` рендерит эффект только когда ассеты готовы.
-- `useBadgeEffect({ kind: 'shader' | 'css', targetRef, … })` — обёртка над `startShaderEffect`/`startCssEffect` + `registerFrameSource`, с `onFrame` и таймингами; снимает дубли с `PostProcessContainer` и `client.ts`. `PostProcessContainer` переписывается на этот хук и остаётся публичным API.
+- Shader-путь остаётся в `PostProcessContainer` (публичный React-компонент), получает lifecycle-колбэки `onStarted/onReady/onError`; CSS-путь обёрнут в `useCssEffect({ targetRef, applyInitial?, onFrame })` + `registerFrameSource`. Отдельный универсальный `useBadgeEffect` не нужен: после удаления `client.ts` дублирования нет.
 - `BadgeFrame` / `BadgePart` — компоненты разметки `.github-badge` и `.badge-left-part`/`.badge-right-part` с CSS-переменной `--frame-data`, чтобы профили не повторяли обёртку.
 - `src/client/browser-libs.ts` — `loadBrowserLibs()` с типами из `../../js/browser-libs.mjs` (внутри/core, не в профиле).
 - `frame-data.ts` (core) — `setCssFrameVar(varId, dataUrl)`, `svgFrameData({ paths, colors, props })`; `recolor-image.ts` — `recolorJimp(image, from, to, Color)` и `cropToDataUrl`. Профильную специфику (`framePaths`, цвета, прямоугольники кропа) оставить в `src/<slug>/data.ts`.
@@ -84,8 +84,8 @@
 ### 6. Тесты и проверка
 
 - `index.test.ts`, `garrison-cat-badge.test.ts`, `mglaroute-badge.test.ts`: вместо SSR-разметки проверять каркас (`doctype`, `#badge-root`, `#badge-props`, inline-бандл), экранирование `scriptJson`, наличие профильных артефактов в бандле (uniform-имена, пути ассетов, внешний импорт browser-libs) и ошибку для неизвестного профиля.
-- Новые unit-тесты core: `renderShell` (экранирование, структура), `mountBadge` (разбор props, инициализация хука), `frame-data`/`recolor-image` на чистых данных.
-- Обязательная проверка бэкенда: `pnpm --filter @badges/profiles build`, `pnpm --filter @badges/profiles test`, `pnpm --filter badge-generator-backend test -- --runInBand`, затем e2e (`html`, `gif`, `live-canvas`, `jitter-failure`) и сравнение golden PNG. Расхождения в `fps/durationMs` фиксировать как существующие, не править.
+- Новые unit-тесты core: `renderShell` (экранирование, структура, стили документа), `readBadgeProps` (двойной JSON, битые данные), `frame-data`/`recolor-image` на чистых данных. Vitest остаётся в `environment: 'node'`; новый jsdom/happy-dom не вводим — монтирование в DOM покрывается существующими backend e2e (`live-canvas`, `jitter-failure`, `html`).
+- Обязательная проверка бэкенда: `pnpm --filter @badges/profiles build`, `pnpm --filter @badges/profiles test`, `pnpm --filter badge-generator-backend test`, затем `pnpm backend:test:e2e` (`html`, `gif`, `generate`, `live-canvas`, `jitter-failure`) и сравнение golden PNG.
 - Готовность: `__badgeInit` выставляется только после того, как React смонтировал badge и профильные ассеты/эффект применены; до этого `setBadgeTime` безопасен.
 
 ## Что остаётся на реализатора
