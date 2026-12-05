@@ -19,7 +19,10 @@ const SCREENSHOT_OPTIONS = { path: undefined, type: 'png' as const, omitBackgrou
 const definition: TemplateDefinition = new TemplateManifestService().get('mglaroute-badge');
 const sourceDefinition: TemplateDefinition = {
   ...definition,
-  animations: [{ slug: 'source-effect', fps: 8, durationMs: 1000, sourceFromDom: true }],
+  animations: [
+    { slug: 'source-effect', fps: 8, durationMs: 1000, sourceFromDom: true },
+    { slug: 'hue', fps: 24, durationMs: 2000 },
+  ],
 };
 const values = new TemplateParamsService().resolve(definition, {
   left: 'Hello',
@@ -365,7 +368,7 @@ describe('BrowserRenderer.renderFrames', () => {
 
     const calls = hookCalls(evaluate);
     expect(calls).toHaveLength(1);
-    expect((calls[0][1] as { source?: string }).source).toBeUndefined();
+    expect(calls[0][1]).toEqual({ t: 0, slug: 'hue', source: undefined });
     expect(screenshot).toHaveBeenCalledTimes(1);
   });
 
