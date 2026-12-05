@@ -17,6 +17,10 @@ const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3
 const TEMP_HTML = 'C:\\badges\\template-fake.html';
 const SCREENSHOT_OPTIONS = { path: undefined, type: 'png' as const, omitBackground: true };
 const definition: TemplateDefinition = new TemplateManifestService().get('mglaroute-badge');
+const sourceDefinition: TemplateDefinition = {
+  ...definition,
+  animations: [{ slug: 'source-effect', fps: 8, durationMs: 1000, sourceFromDom: true }],
+};
 const values = new TemplateParamsService().resolve(definition, {
   left: 'Hello',
   right: 'World',
@@ -312,7 +316,7 @@ describe('BrowserRenderer.renderFrames', () => {
     expect(close).toHaveBeenCalledTimes(1);
   });
 
-  it('passes a DOM screenshot as the source for jitter frames', async () => {
+  it('passes the DOM source only to the first frame with a sourceFromDom profile', async () => {
     const { page, evaluate, screenshot, close } = fakeFramePage(true);
     const injected = {
       newPage: jest.fn().mockResolvedValue(page),
@@ -324,20 +328,45 @@ describe('BrowserRenderer.renderFrames', () => {
     const renderer = new BrowserRenderer(templates, injected);
 
     await renderer.renderFrames({
-      template: definition,
+      template: sourceDefinition,
       values,
-      frames: [{ time: 0, slug: 'jitter' }],
+      frames: [
+        { time: 0, slug: 'source-effect' },
+        { time: 500, slug: 'source-effect' },
+      ],
     });
 
-    expect(screenshot).toHaveBeenCalledTimes(2);
+    expect(screenshot).toHaveBeenCalledTimes(3);
     expect(screenshot.mock.calls[0][0]).toEqual(SCREENSHOT_OPTIONS);
     const source = `data:image/png;base64,${PNG.toString('base64')}`;
-    expect(
-      hookCalls(evaluate).some(
-        (call) => (call[1] as { source?: string } | undefined)?.source === source,
-      ),
-    ).toBe(true);
+    const calls = hookCalls(evaluate);
+    expect(calls).toHaveLength(2);
+    expect((calls[0][1] as { source?: string }).source).toBe(source);
+    expect((calls[1][1] as { source?: string }).source).toBeUndefined();
     expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not capture a DOM source for an unflagged animation', async () => {
+    const { page, evaluate, screenshot } = fakeFramePage(true);
+    const injected = {
+      newPage: jest.fn().mockResolvedValue(page),
+      close: jest.fn().mockResolvedValue(undefined),
+    } as unknown as BrowserLike;
+    const templates = {
+      prepare: jest.fn().mockReturnValue(TEMP_HTML),
+    } as unknown as TemplateService;
+    const renderer = new BrowserRenderer(templates, injected);
+
+    await renderer.renderFrames({
+      template: sourceDefinition,
+      values,
+      frames: [{ time: 0, slug: 'hue' }],
+    });
+
+    const calls = hookCalls(evaluate);
+    expect(calls).toHaveLength(1);
+    expect((calls[0][1] as { source?: string }).source).toBeUndefined();
+    expect(screenshot).toHaveBeenCalledTimes(1);
   });
 
   it('never calls setBadgeTime for a frame without a slug', async () => {

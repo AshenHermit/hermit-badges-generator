@@ -139,8 +139,13 @@ export class BrowserRenderer implements Renderer, OnModuleDestroy {
           );
         }
       }
-      let jitterSource: string | undefined;
-      if (input.frames.some((frame) => frame.slug === 'jitter')) {
+      const sourceSlugs = new Set(
+        (input.template.animations ?? [])
+          .filter((profile) => profile.sourceFromDom === true)
+          .map((profile) => profile.slug),
+      );
+      let domSource: string | undefined;
+      if (input.frames.some((frame) => frame.slug !== undefined && sourceSlugs.has(frame.slug))) {
         // Rasterize the real DOM here instead of in the template: SVG
         // foreignObject rendering changes the font metrics of the badge.
         const sourcePng = await page.locator('.github-badge').screenshot({
@@ -148,15 +153,16 @@ export class BrowserRenderer implements Renderer, OnModuleDestroy {
           type: 'png',
           omitBackground: true,
         });
-        jitterSource = `data:image/png;base64,${sourcePng.toString('base64')}`;
+        domSource = `data:image/png;base64,${sourcePng.toString('base64')}`;
       }
 
       const screenshots: Buffer[] = [];
       for (const frame of input.frames) {
         const slug = frame.slug;
         if (slug !== undefined) {
-          const source = slug === 'jitter' ? jitterSource : undefined;
-          if (slug === 'jitter') jitterSource = undefined;
+          const needsSource = sourceSlugs.has(slug);
+          const source = needsSource ? domSource : undefined;
+          if (needsSource) domSource = undefined;
           await page.evaluate(
             ({
               t,
