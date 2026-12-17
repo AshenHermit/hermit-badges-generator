@@ -58,7 +58,12 @@ describe('HTML badge endpoint', () => {
     try {
       const page = await browser.newPage();
       await page.setContent(res.text);
-      await page.waitForTimeout(120);
+      await page.waitForFunction(
+        () =>
+          (document.querySelector('.github-badge') as HTMLElement)?.style.filter.includes(
+            'hue-rotate',
+          ),
+      );
       const first = await page.evaluate(
         () =>
           (document.querySelector('.github-badge') as HTMLElement).style.filter,

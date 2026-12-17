@@ -18,11 +18,6 @@ import { manifest } from './manifest.js';
 
 export type BadgeProps = Values<typeof manifest>;
 
-type LegacyJitterWindow = Window & {
-  __jitterReady?: boolean;
-  __jitterFailed?: boolean;
-};
-
 /** Load, recolor and crop the PNG assets used by the badge frame. */
 async function loadBadgeAssets(color: string): Promise<string> {
   const { Jimp, Color } = await loadBrowserLibs();
@@ -61,11 +56,7 @@ export default function Badge(props: BadgeProps) {
           uniforms={{ ...defaultUniforms }}
           uniformGroupName={jitterUniformGroupName}
           onStarted={markBadgeDone}
-          onReady={() => {
-            (window as LegacyJitterWindow).__jitterReady = true;
-          }}
           onError={(error) => {
-            (window as LegacyJitterWindow).__jitterFailed = true;
             markBadgeFailed(error);
           }}
         >

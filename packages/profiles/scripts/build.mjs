@@ -126,8 +126,12 @@ const ctx = await context({
   ],
 });
 
-// Always publish the shared chunk, including `--watch-only` starts (dev
-// servers use them) and after the file has been deleted from the assets dir.
+// Always publish generated assets and the shared chunk, including
+// `--watch-only` starts (dev servers use them) and after files were deleted.
+execFileSync(process.execPath, ['--experimental-strip-types', resolve(scriptsDir, 'build-sprite-sheet.ts')], {
+  cwd: packageRoot,
+  stdio: 'inherit',
+});
 await buildBrowserLibs();
 
 if (watchOnly) {

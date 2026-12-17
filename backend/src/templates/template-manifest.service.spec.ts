@@ -7,9 +7,13 @@ describe('TemplateManifestService', () => {
 
   it('lists the registered profile ids', () => {
     expect(manifests.list()).toEqual(
-      expect.arrayContaining(['mglaroute-badge', 'garrison-cat-badge']),
+      expect.arrayContaining([
+        'mglaroute-badge',
+        'garrison-cat-badge',
+        'crab-badge',
+      ]),
     );
-    expect(manifests.list()).toHaveLength(2);
+    expect(manifests.list()).toHaveLength(3);
   });
 
   it('returns a definition with variables and animations but no placeholder', () => {

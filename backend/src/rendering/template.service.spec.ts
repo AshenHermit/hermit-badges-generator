@@ -1,3 +1,6 @@
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
 import { TemplateDefinition } from '../templates/template-definition';
 import { TemplateManifestService } from '../templates/template-manifest.service';
 import { TemplateParamsService } from '../templates/template-params.service';
@@ -61,5 +64,46 @@ describe('TemplateService', () => {
     // The inlined client bundle contains unrelated `{{...}}` snippets from
     // pixi.js shader helpers, so only check that no template token survived.
     expect(html).not.toMatch(/\{\{\s*(left|right|textColor|borderColor|leftBgColor|rightBgColor|hueShift)\s*\}\}/);
+  });
+
+  it('creates the template asset directory when preparing a badge', () => {
+    const missingDir = path.join(os.tmpdir(), `badge-missing-${Date.now()}`);
+    const newDefinition: TemplateDefinition = {
+      ...definition,
+      id: 'crab-badge',
+      assetDir: missingDir,
+    };
+
+    try {
+      const prepared = new TemplateService().prepare(newDefinition, values());
+      expect(fs.existsSync(prepared)).toBe(true);
+    } finally {
+      fs.rmSync(missingDir, { recursive: true, force: true });
+    }
+  });
+
+  it('includes the underlying failure and target path in prepare errors', () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'badge-template-'));
+    const templateError = Object.assign(new Error('write failed'), {
+      code: 'ENOTDIR',
+      syscall: 'open',
+      path: path.join(tempDir, 'template.html'),
+    });
+    const brokenDefinition: TemplateDefinition = {
+      ...definition,
+      id: 'crab-badge',
+      assetDir: tempDir,
+      render: () => {
+        throw templateError;
+      },
+    };
+
+    try {
+      expect(() => new TemplateService().prepare(brokenDefinition, values())).toThrow(
+        /badge HTML prepare failed.*template "crab-badge".*ENOTDIR.*write failed/u,
+      );
+    } finally {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    }
   });
 });

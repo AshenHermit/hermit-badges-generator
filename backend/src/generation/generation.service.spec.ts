@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { BadgeCache } from '../cache/badge-cache';
 import { CacheKeyFactory } from '../cache/cache-key.factory';
 import { BrowserLike, BrowserRenderer, PageLike } from '../rendering/browser-renderer';
@@ -127,6 +128,32 @@ describe('GenerationService', () => {
     expect(transformer.transform).toHaveBeenCalledWith(PNG, 'png', 60, undefined);
     expect(prepare).toHaveBeenCalledTimes(1);
     expect(badgeCache.set).toHaveBeenCalledWith('cache-key', PNG);
+  });
+
+  it('logs the concrete cause and request context when a badge build fails', async () => {
+    const logger = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const cause = Object.assign(new Error('no such directory'), {
+      code: 'ENOENT',
+      syscall: 'open',
+      path: TEMP_HTML,
+    });
+    render.mockRejectedValueOnce(cause);
+
+    await expect(
+      service.generate(queryWith({ format: 'webp', animation: 'hue', height: '80' })),
+    ).rejects.toThrow();
+
+    expect(logger).toHaveBeenCalledWith(
+      expect.stringContaining('badge build failed'),
+    );
+    const log = logger.mock.calls[0][0] as string;
+    expect(log).toContain('template="mglaroute-badge"');
+    expect(log).toContain('format="webp"');
+    expect(log).toContain('animation="hue"');
+    expect(log).toContain('height="80"');
+    expect(log).toContain("cause='ENOENT open: no such directory");
+    expect(log).toContain(TEMP_HTML);
+    logger.mockRestore();
   });
 
   it('returns the cached buffer without rendering or transforming on a hit', async () => {

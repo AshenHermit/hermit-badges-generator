@@ -4,6 +4,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { TemplateDefinition } from '../templates/template-definition';
 import { ResolvedValues } from '../templates/template-params.service';
+import { describeError } from './describe-error';
 
 @Injectable()
 export class TemplateService {
@@ -12,9 +13,17 @@ export class TemplateService {
       template.assetDir,
       `template-${randomUUID()}.html`,
     );
-    fs.writeFileSync(tempPath, this.renderHtml(template, values), 'utf8');
+    try {
+      fs.mkdirSync(template.assetDir, { recursive: true });
+      fs.writeFileSync(tempPath, this.renderHtml(template, values), 'utf8');
+    } catch (error) {
+      throw new Error(
+        `badge HTML prepare failed: template "${template.id}": ${describeError(error)} (target: ${tempPath})`,
+      );
+    }
     return tempPath;
   }
+
 
   renderHtml(template: TemplateDefinition, values: ResolvedValues): string {
     return template.render(values);

@@ -36,8 +36,10 @@ describe('garrison-cat-badge client shell', () => {
     expect(clientScript).toContain('uNoiseScale');
     expect(clientScript).toContain('uNoiseSpeed');
     expect(clientScript).toContain('jitterUniforms');
-    expect(clientScript).toContain('__jitterReady');
-    expect(clientScript).toContain('__jitterFailed');
+    expect(clientScript).toContain('__badgeEffectReady');
+    expect(clientScript).toContain('__badgeEffectFailed');
+    expect(clientScript).not.toContain('__jitterReady');
+    expect(clientScript).not.toContain('__jitterFailed');
     expect(clientScript).toContain('font-probe');
     // Profile asset paths prove the real client (not a string stub) was bundled.
     expect(clientScript).toContain('garrison-cat-badge-frame.png');

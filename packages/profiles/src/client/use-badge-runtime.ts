@@ -8,8 +8,14 @@
  * `done`, so waiting would deadlock.
  */
 
-import * as React from 'react';
 import '../effects/types.js';
+
+/** Mark badge initialization as in progress. */
+export function markBadgeLoading(): void {
+  const state = window.__badgeInit;
+  if (state === 'done' || state?.startsWith('failed:')) return;
+  window.__badgeInit = 'loading';
+}
 
 /** Mark badge initialization as complete. */
 export function markBadgeDone(): void {
@@ -28,9 +34,8 @@ export function markBadgeFailed(error: unknown): void {
  * host currently drives a live browser preview.
  */
 export function useBadgeRuntime(): { livePreview: boolean } {
-  React.useEffect(() => {
-    window.__badgeInit = 'loading';
-  }, []);
+  // Set this during render, before child effects can mark the badge done.
+  markBadgeLoading();
 
   const livePreview =
     typeof window !== 'undefined' && window.__badgeLivePreview === true;

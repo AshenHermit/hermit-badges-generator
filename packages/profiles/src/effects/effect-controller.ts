@@ -97,30 +97,6 @@ function rasterize(image: HTMLImageElement): ShaderSource {
   return { canvas, width, height };
 }
 
-/** Capture a live DOM element into a 2x canvas via `drawElementImage`. */
-function rasterizeElement(element: HTMLElement): ShaderSource {
-  const domRect = element.getBoundingClientRect();
-  const width = Math.max(1, Math.ceil(domRect.width));
-  const height = Math.max(1, Math.ceil(domRect.height));
-  const canvas = document.createElement('canvas');
-  canvas.width = width * 2;
-  canvas.height = height * 2;
-  const ctx =
-    canvas.getContext('2d') ??
-    (() => {
-      throw new Error('2d context unavailable for badge texture');
-    })();
-  const drawable = ctx as unknown as {
-    drawElementImage?: (el: Element, x: number, y: number, w: number, h: number) => void;
-  };
-  if (typeof drawable.drawElementImage !== 'function') {
-    throw new Error('drawElementImage is unavailable for element capture');
-  }
-  ctx.scale(2, 2);
-  drawable.drawElementImage(element, 0, 0, width, height);
-  return { canvas, width, height };
-}
-
 /** Load the host PNG (if any) into a shader source. */
 function prepareSource(sourceDataUrl?: string): Promise<ShaderSource | null> {
   return (sourceDataUrl ? loadImage(sourceDataUrl).then(rasterize) : Promise.resolve(null)).catch(
@@ -224,6 +200,19 @@ export function startShaderEffect(config: ShaderEffectConfig): ShaderEffectHandl
         (child as HTMLElement).style.visibility = 'hidden';
       }
     }
+  }
+
+  /** Replace the shader texture with a fresh PNG source (per-frame updates). */
+  async function replaceSource(sourceDataUrl: string): Promise<void> {
+    const source = await prepareSource(sourceDataUrl);
+    if (!source || !sprite || !appInited || disposed) return;
+    const next = PIXI.Texture.from(source.canvas);
+    const previous = texture;
+    sprite.texture = next;
+    sprite.width = source.width;
+    sprite.height = source.height;
+    texture = next;
+    previous?.destroy(true);
   }
 
   function render(timeMs: number): void {
@@ -362,10 +351,20 @@ export function startShaderEffect(config: ShaderEffectConfig): ShaderEffectHandl
     pendingTimeMs = timeMs;
 
     if (filter) {
+      // Live mode owns its texture through the DOM mirror; only generated
+      // frames replace the texture from a supplied PNG source.
+      if (sourceDataUrl && !config.livePreview) {
+        void replaceSource(sourceDataUrl).then(() => render(lastTimeMs));
+      }
       render(timeMs);
       return;
     }
     if (mounting) return;
+
+    // Generate mode has no DOM capture of its own: wait for the host to send
+    // the PNG source instead of rasterizing (drawElementImage needs a drawable
+    // canvas the badge DOM does not have).
+    if (!config.livePreview && !sourceDataUrl) return;
 
     mounting = (async () => {
       try {
@@ -374,7 +373,6 @@ export function startShaderEffect(config: ShaderEffectConfig): ShaderEffectHandl
           source = await pinLiveSource();
         } else {
           source = await prepareSource(sourceDataUrl);
-          if (!source) source = rasterizeElement(config.filterTarget ?? config.target);
         }
         if (disposed || !source) return;
         await ensureApp(source.width, source.height);

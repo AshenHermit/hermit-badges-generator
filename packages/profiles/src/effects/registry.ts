@@ -24,9 +24,7 @@ let active: FrameSource | null = null;
 export function registerFrameSource(source: FrameSource): void {
   active = source;
   window.__badgeEffectApply = (t, sourceDataUrl) => {
-    // Only the shader controller consumes the optional PNG source.
-    if ('ready' in source) source.apply(t, sourceDataUrl);
-    else source.apply(t);
+    source.apply(t, sourceDataUrl);
   };
 }
 

@@ -8,6 +8,7 @@ import type {
 
 export type {
   AnimationProfile,
+  AuthoredFrames,
   Profile,
   ProfileConfig,
   ResizeKernel,

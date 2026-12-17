@@ -139,6 +139,69 @@ describe('defineProfile validation', () => {
     ).toThrow(INVALID);
   });
 
+  it('rejects an authored frame pattern without the index placeholder', () => {
+    expect(() =>
+      defineProfile({
+        id: 'test',
+        variables: [...BASE_VARIABLES],
+        animations: [
+          {
+            slug: 'hue',
+            fps: 24,
+            durationMs: 2000,
+            authoredFrames: {
+              dir: 'frames',
+              filePattern: 'frame.png',
+            },
+          },
+        ],
+      }),
+    ).toThrow(INVALID);
+  });
+
+  it('rejects an authored frame directory that escapes the assets root', () => {
+    expect(() =>
+      defineProfile({
+        id: 'test',
+        variables: [...BASE_VARIABLES],
+        animations: [
+          {
+            slug: 'hue',
+            fps: 24,
+            durationMs: 2000,
+            authoredFrames: {
+              dir: '../frames',
+              filePattern: 'frame{index}.png',
+            },
+          },
+        ],
+      }),
+    ).toThrow(INVALID);
+  });
+
+  it('preserves an authored frame manifest', () => {
+    const config = defineProfile({
+      id: 'test',
+      variables: [...BASE_VARIABLES],
+      animations: [
+        {
+          slug: 'hue',
+          fps: 24,
+          durationMs: 2000,
+          authoredFrames: {
+            dir: 'frames',
+            filePattern: 'frame{index}.png',
+          },
+        },
+      ],
+    });
+
+    expect(config.animations?.[0].authoredFrames).toEqual({
+      dir: 'frames',
+      filePattern: 'frame{index}.png',
+    });
+  });
+
   it('preserves host capability flags on a valid animation', () => {
     const config = {
       id: 'test',

@@ -19,7 +19,11 @@ export type CssEffectConfig = {
    * Called for every applied frame with elapsed seconds. Mutate styles or CSS
    * custom properties here; the browser handles the rest.
    */
-  onFrame: (timeSeconds: number, target: HTMLElement) => void;
+  onFrame: (
+    timeSeconds: number,
+    target: HTMLElement,
+    sourceDataUrl?: string,
+  ) => void;
   /**
    * Apply one static frame immediately, before any `setBadgeTime` call. Static
    * renders never call the hook, so the initial frame must be applied here.
@@ -28,8 +32,8 @@ export type CssEffectConfig = {
 };
 
 export type CssEffectHandle = {
-  /** Render one frame at the given animation time (ms). */
-  apply(timeMs: number): void;
+  /** Render one frame at the given animation time (ms) and optional source. */
+  apply(timeMs: number, sourceDataUrl?: string): void;
   /** Restore nothing but drop the callback; styles are left as-is. */
   destroy(): void;
 };
@@ -38,14 +42,15 @@ export type CssEffectHandle = {
 export function startCssEffect(config: CssEffectConfig): CssEffectHandle {
   let disposed = false;
 
-  function apply(timeMs: number): void {
+  function apply(timeMs: number, sourceDataUrl?: string): void {
     if (disposed || !Number.isFinite(timeMs)) return;
-    config.onFrame(timeMs / 1000, config.target);
+    config.onFrame(timeMs / 1000, config.target, sourceDataUrl);
   }
 
   config.applyInitial?.();
   // Keep the shared host hook in sync (same contract as the shader controller).
-  window.__badgeEffectApply = (t: number) => apply(t);
+  window.__badgeEffectApply = (t: number, sourceDataUrl?: string) =>
+    apply(t, sourceDataUrl);
 
   return {
     apply,

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Texture } from 'pixi.js';
 
 // Hoisted so the vi.mock factory can read it. A single fake PIXI.Application
 // instance is reused across tests; its `render` is swapped per-test to model
@@ -23,7 +24,7 @@ vi.mock('pixi.js', () => {
     constructor(public texture: unknown) {}
   }
   class Texture {
-    static from = (src: unknown) => ({ src });
+    static from = vi.fn((src: unknown) => ({ src, destroy: vi.fn() }));
   }
   class Filter {
     uniforms: Record<string, unknown> = {};
@@ -70,6 +71,8 @@ function makeTarget(): HTMLElement {
     nextSibling: null,
     offsetWidth: 100,
     offsetHeight: 40,
+    appendChild: vi.fn(),
+    children: [],
   } as unknown as HTMLElement;
 }
 
@@ -85,7 +88,24 @@ beforeEach(() => {
     __badgeEffectApply: null,
     __liveBadgeSource: null,
   });
-  vi.stubGlobal('document', { createElement: () => ({}) });
+  vi.stubGlobal('document', {
+    createElement: () => ({
+      getContext: () => ({ drawImage: vi.fn(), scale: vi.fn() }),
+      width: 0,
+      height: 0,
+    }),
+  });
+  vi.stubGlobal('Image', class {
+    naturalWidth = 2;
+    naturalHeight = 2;
+    onload: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    set src(_value: string) {
+      setTimeout(() => this.onload?.(), 0);
+    }
+  });
+  vi.stubGlobal('getComputedStyle', () => ({ position: 'relative' }));
+  (Texture.from as unknown as { mockClear: () => void }).mockClear();
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -107,6 +127,63 @@ describe('startShaderEffect', () => {
 
     handle.apply(500);
     expect(onFrame).toHaveBeenCalledWith(0.5, expect.objectContaining({ uAmp: 0.01 }));
+  });
+
+  it('swaps the texture when a later frame supplies a new PNG source', async () => {
+    const { startShaderEffect } = await import('./effect-controller.js');
+    const handle = startShaderEffect({
+      target: makeTarget(),
+      fragment: 'void main(){}',
+      uniforms: {},
+    });
+
+    handle.apply(0, 'data:image/png;base64,AA');
+    await handle.ready;
+    const firstTexture = (Texture.from as unknown as { mock: { calls: unknown[][] } }).mock
+      .calls.length;
+
+    handle.apply(100, 'data:image/png;base64,BB');
+    // Wait for the async source decode/swap to finish.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const secondTexture = (Texture.from as unknown as { mock: { calls: unknown[][] } }).mock
+      .calls.length;
+    expect(secondTexture).toBeGreaterThan(firstTexture);
+  });
+
+  it('waits for a host PNG source in generate mode before mounting', async () => {
+    const { startShaderEffect } = await import('./effect-controller.js');
+    const handle = startShaderEffect({
+      target: makeTarget(),
+      fragment: 'void main(){}',
+    });
+
+    handle.apply(0);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(Texture.from).not.toHaveBeenCalled();
+
+    handle.apply(100, 'data:image/png;base64,AA');
+    await handle.ready;
+    expect(Texture.from).toHaveBeenCalled();
+  });
+
+  it('ignores host PNG sources in live-preview mode', async () => {
+    const { startShaderEffect } = await import('./effect-controller.js');
+    const handle = startShaderEffect({
+      target: makeTarget(),
+      fragment: 'void main(){}',
+      livePreview: true,
+    });
+    await handle.ready;
+    const before = (Texture.from as unknown as { mock: { calls: unknown[][] } }).mock
+      .calls.length;
+
+    handle.apply(100, 'data:image/png;base64,BB');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const after = (Texture.from as unknown as { mock: { calls: unknown[][] } }).mock
+      .calls.length;
+    expect(after).toBe(before);
   });
 
   it('rejects ready and sets the failure flag when rendering throws', async () => {

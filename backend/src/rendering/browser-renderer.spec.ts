@@ -244,6 +244,36 @@ describe('BrowserRenderer.renderFrames', () => {
     expect(result).toEqual([PNG, PNG]);
   });
 
+  it('uses an authored frame source without capturing the DOM', async () => {
+    const { page, evaluate, locator, screenshot } = fakeFramePage(true);
+    const injected = {
+      newPage: jest.fn().mockResolvedValue(page),
+      close: jest.fn().mockResolvedValue(undefined),
+    } as unknown as BrowserLike;
+    const templates = { prepare: jest.fn().mockReturnValue(TEMP_HTML) } as unknown as TemplateService;
+    const authored = Buffer.from('authored-png');
+
+    const result = await new BrowserRenderer(templates, injected).renderFrames({
+      template: sourceDefinition,
+      values,
+      frames: [{ time: 41, slug: 'source-effect' }],
+      authoredFrame: () => authored,
+    });
+
+    expect(result).toEqual([PNG]);
+    expect(locator).toHaveBeenCalledTimes(1);
+    expect(screenshot).toHaveBeenCalledTimes(1);
+    const sourceCall = evaluate.mock.calls.find(
+      ([fn, arg]) =>
+        String(fn).includes('setBadgeTime') &&
+        !String(fn).includes('typeof') &&
+        (arg as { source?: string } | undefined)?.source !== undefined,
+    );
+    expect(sourceCall?.[1]).toMatchObject({
+      source: `data:image/png;base64,${authored.toString('base64')}`,
+    });
+  });
+
   it('awaits the setBadgeTime hook result before each screenshot', async () => {
     let resolveHook!: () => void;
     const hookPromise = new Promise<void>((resolve) => {
@@ -319,7 +349,7 @@ describe('BrowserRenderer.renderFrames', () => {
     expect(close).toHaveBeenCalledTimes(1);
   });
 
-  it('passes the DOM source only to the first frame with a sourceFromDom profile', async () => {
+  it('captures a fresh DOM source for every sourceFromDom frame', async () => {
     const { page, evaluate, screenshot, close } = fakeFramePage(true);
     const injected = {
       newPage: jest.fn().mockResolvedValue(page),
@@ -339,13 +369,16 @@ describe('BrowserRenderer.renderFrames', () => {
       ],
     });
 
-    expect(screenshot).toHaveBeenCalledTimes(3);
+    // Two DOM captures (one per animated frame) plus two badge screenshots.
+    expect(screenshot).toHaveBeenCalledTimes(4);
     expect(screenshot.mock.calls[0][0]).toEqual(SCREENSHOT_OPTIONS);
     const source = `data:image/png;base64,${PNG.toString('base64')}`;
     const calls = hookCalls(evaluate);
-    expect(calls).toHaveLength(2);
-    expect((calls[0][1] as { source?: string }).source).toBe(source);
-    expect((calls[1][1] as { source?: string }).source).toBeUndefined();
+    expect(calls).toHaveLength(4);
+    expect(calls[0][1]).toEqual({ t: 0, slug: 'source-effect' });
+    expect((calls[1][1] as { source?: string }).source).toBe(source);
+    expect(calls[2][1]).toEqual({ t: 500, slug: 'source-effect' });
+    expect((calls[3][1] as { source?: string }).source).toBe(source);
     expect(close).toHaveBeenCalledTimes(1);
   });
 

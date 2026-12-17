@@ -4,6 +4,7 @@ import {
   RESERVED_PARAMS,
   RESIZE_KERNELS,
   type AnimationProfile,
+  type AuthoredFrames,
   type ProfileConfig,
   type ResizeKernel,
   type SelectOption,
@@ -124,6 +125,48 @@ function parseCapability(
     throw fail(`animation "${slug}" ${field} must be a boolean`);
   }
   return raw;
+}
+
+function parseAuthoredFrames(
+  raw: unknown,
+  slug: string,
+): AuthoredFrames | undefined {
+  if (raw === undefined) return undefined;
+  if (typeof raw !== 'object' || raw === null) {
+    throw fail(`animation "${slug}" authoredFrames must be an object`);
+  }
+  const value = raw as Record<string, unknown>;
+  const { dir, filePattern, startIndex = 1, pad = 4 } = value;
+  if (
+    typeof dir !== 'string' ||
+    dir.length === 0 ||
+    dir.startsWith('/') ||
+    dir.startsWith('\\') ||
+    /^[A-Za-z]:/.test(dir) ||
+    dir.split(/[\\/]/).includes('..')
+  ) {
+    throw fail(`animation "${slug}" authoredFrames.dir must be a relative path`);
+  }
+  if (typeof filePattern !== 'string' || !filePattern.includes('{index}')) {
+    throw fail(
+      `animation "${slug}" authoredFrames.filePattern must contain {index}`,
+    );
+  }
+  if (
+    typeof startIndex !== 'number' ||
+    !Number.isInteger(startIndex) ||
+    startIndex < 0
+  ) {
+    throw fail(
+      `animation "${slug}" authoredFrames.startIndex must be a non-negative integer`,
+    );
+  }
+  if (typeof pad !== 'number' || !Number.isInteger(pad) || pad < 1 || pad > 12) {
+    throw fail(
+      `animation "${slug}" authoredFrames.pad must be an integer 1-12`,
+    );
+  }
+  return { dir, filePattern, startIndex, pad };
 }
 
 function parseVariable(value: unknown): TemplateVariable {
@@ -273,14 +316,22 @@ function parseAnimations(raw: unknown): AnimationProfile[] | undefined {
 
     const livePreview = parseCapability(rawProfile.livePreview, slug, 'livePreview');
     const sourceFromDom = parseCapability(rawProfile.sourceFromDom, slug, 'sourceFromDom');
+    const authoredFrames = parseAuthoredFrames(
+      rawProfile.authoredFrames,
+      slug,
+    );
     const capabilities = {
       ...(livePreview !== undefined ? { livePreview } : {}),
       ...(sourceFromDom !== undefined ? { sourceFromDom } : {}),
+      ...(authoredFrames !== undefined ? { authoredFrames } : {}),
     };
 
     if (slug === NO_ANIMATION) {
       if (rawProfile.fps !== undefined || rawProfile.durationMs !== undefined) {
         throw fail(`animation "${slug}" must not declare fps or durationMs`);
+      }
+      if (authoredFrames !== undefined) {
+        throw fail(`animation "${slug}" must not declare authoredFrames`);
       }
       const variables = parseProfileVariables(rawProfile.variables, slug);
       animations.push({ slug, ...(variables ? { variables } : {}), ...capabilities });

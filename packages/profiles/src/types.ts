@@ -18,6 +18,17 @@ export interface TemplateVariable {
   options?: SelectOption[];
 }
 
+export interface AuthoredFrames {
+  /** Directory with authored frame images, relative to the profile assets. */
+  dir: string;
+  /** File name pattern; `{index}` is replaced with the zero-padded frame number. */
+  filePattern: string;
+  /** First frame number; defaults to 1. */
+  startIndex?: number;
+  /** Minimum number width; defaults to 4. */
+  pad?: number;
+}
+
 export interface AnimationProfile {
   slug: string;
   /** Frames per second; absent only for the static `none` profile. */
@@ -30,6 +41,8 @@ export interface AnimationProfile {
   livePreview?: boolean;
   /** Host should capture the first frame from the rendered DOM for this animation. */
   sourceFromDom?: boolean;
+  /** Use authored frames instead of DOM-captured source frames. */
+  authoredFrames?: AuthoredFrames;
 }
 
 export const RESIZE_KERNELS = [

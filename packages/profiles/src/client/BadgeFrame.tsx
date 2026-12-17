@@ -24,16 +24,17 @@ export function BadgeFrame({
 
 export type BadgePartProps = {
   side: 'left' | 'right';
-  frameVar: string;
+  frameVar?: string;
   children: React.ReactNode;
+  style?: Record<string, any>;
 };
 
 /** One text half of a badge, bound to its CSS frame data variable. */
-export function BadgePart({ side, frameVar, children }: BadgePartProps): React.ReactElement {
+export function BadgePart({ side, children, style, frameVar}: BadgePartProps): React.ReactElement {
   return (
     <div
       className={`badge-${side}-part`}
-      style={{ '--frame-data': `var(${frameVar})` } as CSSProperties}
+      style={{ ...(frameVar ? { '--frame-data': `var(${frameVar})` } : {}), ...style} as CSSProperties}
     >
       {children}
     </div>

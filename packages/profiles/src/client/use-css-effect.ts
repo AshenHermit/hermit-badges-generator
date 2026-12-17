@@ -32,7 +32,8 @@ export function useCssEffect({ targetRef, applyInitial, onFrame }: CssEffectOpti
     const effect = startCssEffect({
       target,
       applyInitial: () => callbacksRef.current.applyInitial?.(),
-      onFrame: (timeSeconds, el) => callbacksRef.current.onFrame(timeSeconds, el),
+      onFrame: (timeSeconds, el, sourceDataUrl) =>
+        callbacksRef.current.onFrame(timeSeconds, el, sourceDataUrl),
     });
     registerFrameSource(effect);
 

@@ -126,6 +126,34 @@ describe('animated gif generation', () => {
     expect((await sharp(body).metadata()).pages).toBe(1);
   }, 30000);
 
+  it('advances the crab badge GIF frame for the idle animation', async () => {
+    const res = await get(
+      '/api/v1/generate?animation=idle&color=%237EC17E&format=gif&height=60&left=Hawoo&right=Wovd&template=crab-badge&textColor=%23a64604',
+    ).expect(200);
+    const body = res.body as Buffer;
+    const meta = await sharp(body).metadata();
+    expect(meta.pages).toBe(50);
+    const totalDelay = (meta.delay ?? []).reduce((sum, delay) => sum + delay, 0);
+    expect(totalDelay / 50).toBeGreaterThan(41);
+    expect(totalDelay / 50).toBeLessThan(42);
+
+    const pages = await sharp(body, { animated: true })
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    const perFrame = pages.info.size / (meta.pages ?? 1);
+    const { createHash } = await import('node:crypto');
+    const unique = new Set<string>();
+    for (let i = 0; i < (meta.pages ?? 1); i += 1) {
+      unique.add(
+        createHash('sha256')
+          .update(pages.data.subarray(i * perFrame, (i + 1) * perFrame))
+          .digest('hex'),
+      );
+    }
+
+    expect(unique.size).toBeGreaterThan(1);
+  }, 90000);
+
   it('validates animation but ignores it for the default png format', async () => {
     const res = await get('/api/v1/generate?template=mglaroute-badge&left=Hello&right=World&animation=hue').expect(200);
     const body = res.body as Buffer;

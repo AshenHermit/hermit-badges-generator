@@ -1,7 +1,14 @@
-import { Inject, Injectable } from '@nestjs/common';
+import {
+  HttpException,
+  Inject,
+  Injectable,
+  InternalServerErrorException,
+  Logger,
+} from '@nestjs/common';
 import { BADGE_CACHE, BadgeCache } from '../cache/badge-cache';
 import { CacheKeyFactory } from '../cache/cache-key.factory';
 import { isFreshTemplate, isWatchMode } from '../config/env';
+import { describeError } from '../rendering/describe-error';
 import { GifRenderer } from '../rendering/gif-renderer';
 import { ImageFormat, ImageTransformer } from '../rendering/image-transformer';
 import { RendererRegistry } from '../rendering/renderer.registry';
@@ -20,6 +27,7 @@ export interface GeneratedImage {
 export class GenerationService {
   private static readonly ENDPOINT = '/api/v1/generate';
 
+  private readonly logger = new Logger(GenerationService.name);
   private readonly fresh: boolean;
 
   constructor(
@@ -36,6 +44,18 @@ export class GenerationService {
 
   async generate(rawQuery: Record<string, unknown>): Promise<GeneratedImage> {
     const query = this.parse(rawQuery);
+    try {
+      return await this.generateParsed(query);
+    } catch (error) {
+      this.logger.error(
+        `badge build failed: template="${query.templateId}" format="${query.format}" animation="${query.animation}" height="${query.height}" cause='${describeError(error)}'`,
+      );
+      if (error instanceof HttpException) throw error;
+      throw new InternalServerErrorException('badge build failed');
+    }
+  }
+
+  private async generateParsed(query: GenerateParams): Promise<GeneratedImage> {
     const key = CacheKeyFactory.create(GenerationService.ENDPOINT, {
       template: query.templateId,
       format: query.format,

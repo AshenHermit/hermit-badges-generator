@@ -8,7 +8,11 @@ import {
   TemplateDefinition,
 } from '../templates/template-definition';
 import { ResolvedValues } from '../templates/template-params.service';
-import { BrowserRenderer, RenderFrame } from './browser-renderer';
+import {
+  AuthoredFrameResolver,
+  BrowserRenderer,
+  RenderFrame,
+} from './browser-renderer';
 import { FFMPEG_RUNNER, FfmpegRunner } from './ffmpeg-runner';
 import { ImageTransformer } from './image-transformer';
 
@@ -20,6 +24,28 @@ export interface GifRenderInput {
 }
 
 const GIF_FILTER = '[0:v]split[a][b];[a]palettegen[p];[b][p]paletteuse[v]';
+
+/** Build a frame reader from the animation's declared authored frame manifest. */
+function authoredFrameResolver(
+  template: TemplateDefinition,
+  profile: AnimationProfile,
+  fps: number,
+  frameCount: number,
+): AuthoredFrameResolver | undefined {
+  const sequence = profile.authoredFrames;
+  if (!sequence) return undefined;
+
+  const start = sequence.startIndex ?? 1;
+  const pad = sequence.pad ?? 4;
+  const dir = path.join(template.assetDir, sequence.dir);
+
+  return (time: number) => {
+    const index = Math.round(time / (1000 / fps)) % frameCount;
+    const number = String(start + index).padStart(pad, '0');
+    const name = sequence.filePattern.replaceAll('{index}', number);
+    return fs.readFileSync(path.join(dir, name));
+  };
+}
 
 function requireTiming(
   profile: AnimationProfile,
@@ -54,10 +80,15 @@ export class GifRenderer {
       ...(animated ? { slug: profile.slug } : {}),
     }));
 
+    const authoredFrame = animated
+      ? authoredFrameResolver(input.template, profile, fps, frameCount)
+      : undefined;
+
     const rendered = await this.browser.renderFrames({
       template: input.template,
       values: input.values,
       frames,
+      authoredFrame,
     });
 
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'badge-gif-'));

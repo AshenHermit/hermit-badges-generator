@@ -1,11 +1,18 @@
 import { defineProfile, scriptJson } from './define-profile.js';
 import { renderShell } from './client/render-shell.js';
+
 import { manifest as mglarouteBadgeManifest } from './mglaroute-badge/manifest.js';
 import mglarouteCss from './mglaroute-badge/badge.css';
 import mglarouteScript from './mglaroute-badge/client-script.ts';
+
 import { manifest as garrisonCatBadgeManifest } from './garrison-cat-badge/manifest.js';
 import garrisonCss from './garrison-cat-badge/badge.css';
 import garrisonScript from './garrison-cat-badge/client-script.ts';
+
+import { manifest as crabBadgeManifest } from './crab-badge/manifest.js';
+import crabBadgeCss from './crab-badge/badge.css';
+import crabBadgeScript from './crab-badge/client-script.ts';
+
 import type { Profile } from './types.js';
 
 // Kept mutable here so profile modules can register themselves in later tasks;
@@ -37,6 +44,18 @@ registry.push({
     }),
 });
 
+registry.push({
+  ...crabBadgeManifest,
+  render: (values) =>
+    renderShell({
+      title: 'Crab frame badge',
+      css: crabBadgeCss,
+      script: crabBadgeScript,
+      props: values,
+      bodyColor: values.textColor,
+    }),
+});
+
 export function getProfile(id: string): Profile | undefined {
   return profiles.find((profile) => profile.id === id);
 }
@@ -57,6 +76,7 @@ export {
 } from './types.js';
 export type {
   AnimationProfile,
+  AuthoredFrames,
   Profile,
   ProfileConfig,
   ResizeKernel,

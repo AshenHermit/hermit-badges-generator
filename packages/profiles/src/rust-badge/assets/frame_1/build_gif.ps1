@@ -1,2 +1,0 @@
-ffmpeg -framerate 24 -i "./tmp/frames/frame%04d.png" -vf "palettegen=reserve_transparent=1" "./tmp/palette.png"
-ffmpeg -framerate 24 -i "./tmp/frames/frame%04d.png" -i "./tmp/palette.png" -filter_complex "paletteuse=alpha_threshold=128:dither=none" frame.gif

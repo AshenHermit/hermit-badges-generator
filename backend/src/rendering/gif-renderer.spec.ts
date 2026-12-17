@@ -133,6 +133,81 @@ describe('GifRenderer', () => {
     expect(rm).toHaveBeenCalledWith(TEMP_DIR, { recursive: true, force: true });
   });
 
+  it('supplies each crab authored frame exactly once', async () => {
+    const { renderer, browser } = fakeRenderer();
+    stubFileSystem();
+    const read = jest.spyOn(fs, 'readFileSync').mockReturnValue(PNG);
+    const crabDefinition = new TemplateManifestService().get('crab-badge');
+    const crabValues = new TemplateParamsService().resolve(crabDefinition, {
+      left: 'Hello',
+      right: 'World',
+    });
+
+    const profile = crabDefinition.animations?.find(
+      (item) => item.slug === 'idle',
+    );
+    if (!profile) throw new Error('crab-badge is missing the idle animation');
+
+    await renderer.render({
+      template: crabDefinition,
+      values: crabValues,
+      profile,
+      height: HEIGHT,
+    });
+
+    const input = browser.renderFrames.mock.calls[0][0] as RenderFramesInput;
+    expect(input.frames).toHaveLength(50);
+    expect(input.authoredFrame).toEqual(expect.any(Function));
+    const authoredFrame = input.authoredFrame as (time: number) => Buffer;
+    for (const frame of input.frames) {
+      expect(authoredFrame(frame.time)).toBe(PNG);
+    }
+    expect(read.mock.calls.map(([file]) => path.basename(String(file)))).toEqual(
+      Array.from(
+        { length: 50 },
+        (_, index) => `frame${String(index + 1).padStart(4, '0')}.png`,
+      ),
+    );
+  });
+
+  it('reads authored frames from the profile manifest without template-specific knowledge', async () => {
+    const { renderer, browser } = fakeRenderer();
+    stubFileSystem();
+    const read = jest.spyOn(fs, 'readFileSync').mockReturnValue(PNG);
+    const profile: AnimationProfile = {
+      slug: 'hue',
+      fps: 24,
+      durationMs: 2083,
+      authoredFrames: {
+        dir: 'custom/frames',
+        filePattern: 'f-{index}.png',
+        startIndex: 0,
+        pad: 2,
+      },
+    };
+
+    await renderer.render({
+      template: definition,
+      values,
+      profile,
+      height: HEIGHT,
+    });
+
+    const input = browser.renderFrames.mock.calls[0][0] as RenderFramesInput;
+    expect(input.frames).toHaveLength(50);
+    expect(input.authoredFrame).toEqual(expect.any(Function));
+    const authoredFrame = input.authoredFrame as (time: number) => Buffer;
+    for (const frame of input.frames) {
+      authoredFrame(frame.time);
+    }
+    expect(read.mock.calls.map(([file]) => path.relative(definition.assetDir, String(file)))).toEqual(
+      Array.from(
+        { length: 50 },
+        (_, index) => path.join('custom', 'frames', `f-${String(index).padStart(2, '0')}.png`),
+      ),
+    );
+  });
+
   it('synthesizes a single hook-free frame for the none profile', async () => {
     const { renderer, browser, ffmpeg } = fakeRenderer();
     stubFileSystem();

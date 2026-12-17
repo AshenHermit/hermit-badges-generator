@@ -7,6 +7,7 @@ describe('profiles registry', () => {
     expect(profiles.map((profile) => profile.id)).toEqual([
       'mglaroute-badge',
       'garrison-cat-badge',
+      'crab-badge',
     ]);
   });
 

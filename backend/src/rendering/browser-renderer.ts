@@ -38,7 +38,14 @@ export interface RenderFrame {
   slug?: string;
 }
 
+/** Supplies an authored PNG for a frame, bypassing DOM source capture. */
+export type AuthoredFrameResolver = (
+  time: number,
+) => Promise<Buffer | undefined> | Buffer | undefined;
+
 export interface RenderFramesInput extends RenderInput {
+  /** Optional authored frame source (crab badge sprite frames). */
+  authoredFrame?: AuthoredFrameResolver;
   frames: RenderFrame[];
 }
 
@@ -144,25 +151,47 @@ export class BrowserRenderer implements Renderer, OnModuleDestroy {
           .filter((profile) => profile.sourceFromDom === true)
           .map((profile) => profile.slug),
       );
-      let domSource: string | undefined;
-      if (input.frames.some((frame) => frame.slug !== undefined && sourceSlugs.has(frame.slug))) {
-        // Rasterize the real DOM here instead of in the template: SVG
-        // foreignObject rendering changes the font metrics of the badge.
-        const sourcePng = await page.locator('.github-badge').screenshot({
-          path: undefined,
-          type: 'png',
-          omitBackground: true,
-        });
-        domSource = `data:image/png;base64,${sourcePng.toString('base64')}`;
-      }
-
       const screenshots: Buffer[] = [];
       for (const frame of input.frames) {
         const slug = frame.slug;
         if (slug !== undefined) {
-          const needsSource = sourceSlugs.has(slug);
-          const source = needsSource ? domSource : undefined;
-          if (needsSource) domSource = undefined;
+          const authored = await input.authoredFrame?.(frame.time);
+          const needsSource = sourceSlugs.has(slug) && authored === undefined;
+          // Let the profile apply its own animation frame before capturing the
+          // DOM texture for the shader.
+          if (needsSource) {
+            await page.evaluate(
+              ({
+                t,
+                slug: profile,
+              }: {
+                t: number;
+                slug: string;
+              }) => {
+                return (
+                  window as unknown as {
+                    setBadgeTime(
+                      t: number,
+                      slug: string,
+                    ): void | Promise<void>;
+                  }
+                ).setBadgeTime(t, profile);
+              },
+              { t: frame.time, slug },
+            );
+          }
+          const source =
+            authored ??
+            (needsSource
+              ? await page.locator('.github-badge').screenshot({
+                  path: undefined,
+                  type: 'png',
+                  omitBackground: true,
+                })
+              : undefined);
+          const sourceData = source
+            ? `data:image/png;base64,${source.toString('base64')}`
+            : undefined;
           await page.evaluate(
             ({
               t,
@@ -183,7 +212,7 @@ export class BrowserRenderer implements Renderer, OnModuleDestroy {
                 }
               ).setBadgeTime(t, profile, sourceData);
             },
-            { t: frame.time, slug, source },
+            { t: frame.time, slug, source: sourceData },
           );
         }
         await page.evaluate(

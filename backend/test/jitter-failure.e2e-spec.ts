@@ -136,9 +136,9 @@ describe('garrison jitter hook failure handling', () => {
         () =>
           (
             window as unknown as {
-              __jitterReady?: boolean;
+              __badgeEffectReady?: boolean;
             }
-          ).__jitterReady,
+          ).__badgeEffectReady,
       ),
     ).toBe(true);
     await twoFrames(page);
@@ -183,9 +183,9 @@ describe('garrison jitter hook failure handling', () => {
         () =>
           (
             window as unknown as {
-              __jitterFailed?: boolean;
+              __badgeEffectFailed?: boolean;
             }
-          ).__jitterFailed,
+          ).__badgeEffectFailed,
       ),
     ).toBe(true);
     await page.close();

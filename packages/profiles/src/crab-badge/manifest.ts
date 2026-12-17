@@ -31,16 +31,22 @@ export const manifest = defineProfile({
       name: 'textColor',
       type: 'color',
       required: false,
-      default: '#e8e6df',
+      default: '#a64604',
       description: 'Badge text color',
     },
   ],
   animations: [
     { slug: 'none' },
     {
-      slug: 'jitter',
-      fps: 8,
-      durationMs: 1000,
+      slug: 'idle',
+      fps: 24,
+      durationMs: Math.round((1 / 24) * 1000 * 50),
+      livePreview: true,
+      sourceFromDom: true,
+      authoredFrames: {
+        dir: 'frame_1/frames',
+        filePattern: 'frame{index}.png',
+      },
     },
   ],
 });

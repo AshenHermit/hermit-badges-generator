@@ -194,7 +194,7 @@ describe('live badge source canvas', () => {
     const result = await page.evaluate(() => {
       const w = window as any;
       return {
-        ready: w.__jitterReady,
+        ready: w.__badgeEffectReady,
         hasRender: typeof w.__liveBadgeRender === 'function',
       };
     });

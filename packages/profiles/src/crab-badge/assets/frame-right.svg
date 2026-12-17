@@ -1,0 +1,16 @@
+<svg
+    xmlns="http://www.w3.org/2000/svg"
+    xmlns:xlink="http://www.w3.org/1999/xlink"
+    width="196"
+    height="145"
+    viewBox="196 0 196 145"
+>
+    <image
+        x="0"
+        y="0"
+        width="392"
+        height="145"
+        xlink:href="./frame_1/frame.gif"
+        preserveAspectRatio="none"
+    />
+</svg>
