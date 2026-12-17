@@ -214,6 +214,35 @@ describe('defineProfile validation', () => {
     expect(defineProfile(config)).toEqual(config);
   });
 
+  it('rejects a non-string captureSelector', () => {
+    expect(() =>
+      defineProfile({
+        id: 'test',
+        variables: [...BASE_VARIABLES],
+        captureSelector: 42 as unknown as string,
+      }),
+    ).toThrow(/captureSelector: must be a non-empty string/);
+  });
+
+  it('rejects an empty captureSelector', () => {
+    expect(() =>
+      defineProfile({
+        id: 'test',
+        variables: [...BASE_VARIABLES],
+        captureSelector: '   ',
+      }),
+    ).toThrow(/captureSelector: must be a non-empty string/);
+  });
+
+  it('preserves a valid captureSelector', () => {
+    const config = defineProfile({
+      id: 'test',
+      variables: [...BASE_VARIABLES],
+      captureSelector: '.character',
+    });
+    expect(config.captureSelector).toBe('.character');
+  });
+
   it('accepts fps 60 and durationMs 10000 (exactly 600 frames)', () => {
     expect(() =>
       defineProfile({

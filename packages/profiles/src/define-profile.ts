@@ -375,6 +375,11 @@ function validateConfig(raw: unknown): void {
   }
 
   parseResizeKernel(config.resizeKernel);
+  if (config.captureSelector !== undefined) {
+    if (typeof config.captureSelector !== 'string' || config.captureSelector.trim().length === 0) {
+      throw fail('captureSelector: must be a non-empty string');
+    }
+  }
   const animations = parseAnimations(config.animations);
   for (const profile of animations ?? []) {
     for (const variable of profile.variables ?? []) {

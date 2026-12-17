@@ -64,6 +64,8 @@ export interface ProfileConfig {
   variables: TemplateVariable[];
   resizeKernel?: ResizeKernel;
   animations?: AnimationProfile[];
+  /** CSS selector whose ClientRect defines the screenshot capture area. */
+  captureSelector?: string;
 }
 
 /** A registered profile: validated metadata plus its HTML render helper. */
