@@ -16,13 +16,6 @@ export const BROWSER_TOKEN = 'PLAYWRIGHT_BROWSER';
 export interface PageLike {
   goto(url: string): Promise<unknown>;
   evaluate<T>(fn: (arg: T) => unknown, arg?: T): Promise<unknown>;
-  locator(selector: string): {
-    screenshot(options: {
-      path: undefined;
-      type: 'png';
-      omitBackground: boolean;
-    }): Promise<Buffer>;
-  };
   screenshot(options: {
     path: undefined;
     type: 'png';
@@ -56,6 +49,10 @@ export interface RenderFramesInput extends RenderInput {
 }
 
 const CLIENT_INIT_TIMEOUT_MS = 10_000;
+
+type CaptureRect = { x: number; y: number; width: number; height: number };
+
+const DEFAULT_CAPTURE_SELECTOR = '.github-badge';
 
 /**
  * Wait until the profile's browser client has applied its images/frames.
@@ -108,11 +105,7 @@ export class BrowserRenderer implements Renderer, OnModuleDestroy {
       // The profile client loads frame/ears images asynchronously (Jimp reads
       // them by URL). Screenshot before it finishes and only text is visible.
       await waitForBadgeClient(page);
-      return await page.locator('.github-badge').screenshot({
-        path: undefined,
-        type: 'png',
-        omitBackground: true,
-      });
+      return await this.captureBadge(page, input.template.captureSelector);
     } finally {
       await page.close().catch(() => undefined);
       if (tempPath !== undefined) {
@@ -189,11 +182,7 @@ export class BrowserRenderer implements Renderer, OnModuleDestroy {
           const source =
             authored ??
             (needsSource
-              ? await page.locator('.github-badge').screenshot({
-                  path: undefined,
-                  type: 'png',
-                  omitBackground: true,
-                })
+              ? await this.captureBadge(page, input.template.captureSelector)
               : undefined);
           const sourceData = source
             ? `data:image/png;base64,${source.toString('base64')}`
@@ -230,11 +219,7 @@ export class BrowserRenderer implements Renderer, OnModuleDestroy {
             }),
         );
         screenshots.push(
-          await page.locator('.github-badge').screenshot({
-            path: undefined,
-            type: 'png',
-            omitBackground: true,
-          }),
+          await this.captureBadge(page, input.template.captureSelector),
         );
       }
       return screenshots;
@@ -248,6 +233,45 @@ export class BrowserRenderer implements Renderer, OnModuleDestroy {
         }
       }
     }
+  }
+
+  private async measureRect(
+    page: PageLike,
+    selector: string,
+  ): Promise<CaptureRect | null> {
+    const rect = (await page.evaluate((sel: string) => {
+      const el = document.querySelector(sel);
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) return null;
+      return { x: r.x, y: r.y, width: r.width, height: r.height };
+    }, selector)) as CaptureRect | null;
+    return rect;
+  }
+
+  private async captureBadge(page: PageLike, selector?: string): Promise<Buffer> {
+    const rect =
+      (await this.measureRect(page, selector ?? DEFAULT_CAPTURE_SELECTOR)) ??
+      (await this.measureRect(page, DEFAULT_CAPTURE_SELECTOR));
+    if (!rect) {
+      throw new BadRequestException('capture: .github-badge element not found');
+    }
+    // Match Playwright locator screenshots: snap the ClientRect outward to whole
+    // pixels so existing profiles keep their exact capture dimensions.
+    const x = Math.floor(rect.x);
+    const y = Math.floor(rect.y);
+    const clip: CaptureRect = {
+      x,
+      y,
+      width: Math.ceil(rect.x + rect.width) - x,
+      height: Math.ceil(rect.y + rect.height) - y,
+    };
+    return page.screenshot({
+      path: undefined,
+      type: 'png',
+      omitBackground: true,
+      clip,
+    });
   }
 
   private async getBrowser(): Promise<BrowserLike> {

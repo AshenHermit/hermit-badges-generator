@@ -15,7 +15,15 @@ import { TemplateService } from './template.service';
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
 const TEMP_HTML = 'C:\\badges\\template-fake.html';
-const SCREENSHOT_OPTIONS = { path: undefined, type: 'png' as const, omitBackground: true };
+const RECT = { x: 0.28, y: 0.94, width: 562.89, height: 562.89 };
+// Capture clips are snapped outward to whole pixels like Playwright's locator screenshots.
+const CLIP = { x: 0, y: 0, width: 564, height: 564 };
+const SCREENSHOT_OPTIONS = {
+  path: undefined,
+  type: 'png' as const,
+  omitBackground: true,
+  clip: CLIP,
+};
 const definition: TemplateDefinition = new TemplateManifestService().get('mglaroute-badge');
 const sourceDefinition: TemplateDefinition = {
   ...definition,
@@ -33,7 +41,6 @@ function fakePage(): {
   page: PageLike;
   goto: jest.Mock;
   evaluate: jest.Mock;
-  locator: jest.Mock;
   screenshot: jest.Mock;
   close: jest.Mock;
 } {
@@ -42,16 +49,15 @@ function fakePage(): {
     const source = String(fn);
     if (source.includes('fonts.check')) return true;
     if (source.includes('__badgeInit')) return 'done';
+    if (source.includes('getBoundingClientRect')) return RECT;
     return undefined;
   });
   const screenshot = jest.fn().mockResolvedValue(PNG);
-  const locator = jest.fn().mockReturnValue({ screenshot });
   const close = jest.fn().mockResolvedValue(undefined);
   return {
-    page: { goto, evaluate, locator, close } as unknown as PageLike,
+    page: { goto, evaluate, screenshot, close } as unknown as PageLike,
     goto,
     evaluate,
-    locator,
     screenshot,
     close,
   };
@@ -63,7 +69,7 @@ describe('BrowserRenderer with an injected browser', () => {
   });
 
   it('launches Chromium from file://, screenshots .github-badge and returns its PNG', async () => {
-    const { page, goto, evaluate, locator, screenshot, close } = fakePage();
+    const { page, goto, evaluate, screenshot, close } = fakePage();
     const fakeBrowser = {
       newPage: jest.fn().mockResolvedValue(page),
       close: jest.fn().mockResolvedValue(undefined),
@@ -84,7 +90,12 @@ describe('BrowserRenderer with an injected browser', () => {
     expect(templates.prepare).toHaveBeenCalledWith(definition, values);
     expect(goto).toHaveBeenCalledWith(pathToFileURL(TEMP_HTML).href);
     expect(evaluate).toHaveBeenCalledWith(expect.any(Function));
-    expect(locator).toHaveBeenCalledWith('.github-badge');
+    expect(
+      evaluate.mock.calls.some(
+        ([fn, arg]) =>
+          String(fn).includes('getBoundingClientRect') && arg === '.github-badge',
+      ),
+    ).toBe(true);
     expect(screenshot).toHaveBeenCalledWith(SCREENSHOT_OPTIONS);
     expect(close).toHaveBeenCalledTimes(1);
     expect(result).toBe(PNG);
@@ -100,15 +111,15 @@ describe('BrowserRenderer with an injected browser', () => {
         initPolls += 1;
         return initPolls === 1 ? 'start' : 'done';
       }
+      if (source.includes('getBoundingClientRect')) return RECT;
       return undefined;
     });
     const screenshot = jest.fn().mockImplementation(async () => {
       if (initPolls < 2) throw new Error('screenshot before client init');
       return PNG;
     });
-    const locator = jest.fn().mockReturnValue({ screenshot });
     const close = jest.fn().mockResolvedValue(undefined);
-    const page = { goto, evaluate, locator, close } as unknown as PageLike;
+    const page = { goto, evaluate, screenshot, close } as unknown as PageLike;
     const injected = {
       newPage: jest.fn().mockResolvedValue(page),
       close: jest.fn().mockResolvedValue(undefined),
@@ -127,12 +138,12 @@ describe('BrowserRenderer with an injected browser', () => {
       const source = String(fn);
       if (source.includes('fonts.check')) return true;
       if (source.includes('__badgeInit')) return 'failed: module not found';
+      if (source.includes('getBoundingClientRect')) return RECT;
       return undefined;
     });
     const screenshot = jest.fn().mockResolvedValue(PNG);
-    const locator = jest.fn().mockReturnValue({ screenshot });
     const close = jest.fn().mockResolvedValue(undefined);
-    const page = { goto, evaluate, locator, close } as unknown as PageLike;
+    const page = { goto, evaluate, screenshot, close } as unknown as PageLike;
     const injected = {
       newPage: jest.fn().mockResolvedValue(page),
       close: jest.fn().mockResolvedValue(undefined),
@@ -159,6 +170,148 @@ describe('BrowserRenderer with an injected browser', () => {
     expect(launch).not.toHaveBeenCalled();
     expect(injected.newPage).toHaveBeenCalledTimes(1);
   });
+
+  it('measures .github-badge when the profile has no captureSelector', async () => {
+    const { page, evaluate, screenshot } = fakePage();
+    const injected = {
+      newPage: jest.fn().mockResolvedValue(page),
+      close: jest.fn().mockResolvedValue(undefined),
+    } as unknown as BrowserLike;
+    const templates = { prepare: jest.fn().mockReturnValue(TEMP_HTML) } as unknown as TemplateService;
+
+    await new BrowserRenderer(templates, injected).render({ template: definition, values });
+
+    expect(
+      evaluate.mock.calls.some(
+        ([fn, arg]) =>
+          String(fn).includes('getBoundingClientRect') && arg === '.github-badge',
+      ),
+    ).toBe(true);
+    expect(screenshot).toHaveBeenCalledWith(SCREENSHOT_OPTIONS);
+  });
+
+  it('measures the declared captureSelector element', async () => {
+    const captureDefinition: TemplateDefinition = {
+      ...definition,
+      captureSelector: '.character',
+    };
+    const { page, evaluate, screenshot } = fakePage();
+    const injected = {
+      newPage: jest.fn().mockResolvedValue(page),
+      close: jest.fn().mockResolvedValue(undefined),
+    } as unknown as BrowserLike;
+    const templates = { prepare: jest.fn().mockReturnValue(TEMP_HTML) } as unknown as TemplateService;
+
+    await new BrowserRenderer(templates, injected).render({
+      template: captureDefinition,
+      values,
+    });
+
+    expect(
+      evaluate.mock.calls.some(
+        ([fn, arg]) =>
+          String(fn).includes('getBoundingClientRect') && arg === '.character',
+      ),
+    ).toBe(true);
+    expect(screenshot).toHaveBeenCalledWith(SCREENSHOT_OPTIONS);
+  });
+
+  it('falls back to .github-badge when the selector yields no rect', async () => {
+    const { page, evaluate, screenshot } = fakePage();
+    evaluate.mockImplementation(async (fn: unknown, arg?: unknown) => {
+      const source = String(fn);
+      if (source.includes('fonts.check')) return true;
+      if (source.includes('__badgeInit')) return 'done';
+      if (source.includes('getBoundingClientRect') && arg === '.character') return null;
+      if (source.includes('getBoundingClientRect')) return RECT;
+      return undefined;
+    });
+    const injected = {
+      newPage: jest.fn().mockResolvedValue(page),
+      close: jest.fn().mockResolvedValue(undefined),
+    } as unknown as BrowserLike;
+    const templates = { prepare: jest.fn().mockReturnValue(TEMP_HTML) } as unknown as TemplateService;
+
+    await new BrowserRenderer(templates, injected).render({
+      template: { ...definition, captureSelector: '.character' },
+      values,
+    });
+
+    const rectCalls = evaluate.mock.calls.filter(([fn]) =>
+      String(fn).includes('getBoundingClientRect'),
+    );
+    expect(rectCalls).toHaveLength(2);
+    expect(rectCalls[1][1]).toBe('.github-badge');
+    expect(screenshot).toHaveBeenCalledWith(SCREENSHOT_OPTIONS);
+  });
+
+  it('falls back to .github-badge when the selector yields a degenerate rect', async () => {
+    const { page, evaluate, screenshot } = fakePage();
+    const globalScope = globalThis as unknown as { document?: unknown };
+    evaluate.mockImplementation(async (fn: unknown, arg?: unknown) => {
+      const source = String(fn);
+      if (source.includes('fonts.check')) return true;
+      if (source.includes('__badgeInit')) return 'done';
+      if (source.includes('getBoundingClientRect')) {
+        const previousDocument = globalScope.document;
+        globalScope.document = {
+          querySelector: (sel: string) =>
+            sel === '.character'
+              ? { getBoundingClientRect: () => ({ x: 0, y: 0, width: 0, height: 0 }) }
+              : { getBoundingClientRect: () => RECT },
+        };
+        try {
+          return (fn as (sel: string) => unknown)(arg as string);
+        } finally {
+          if (previousDocument === undefined) delete globalScope.document;
+          else globalScope.document = previousDocument;
+        }
+      }
+      return undefined;
+    });
+    const injected = {
+      newPage: jest.fn().mockResolvedValue(page),
+      close: jest.fn().mockResolvedValue(undefined),
+    } as unknown as BrowserLike;
+    const templates = { prepare: jest.fn().mockReturnValue(TEMP_HTML) } as unknown as TemplateService;
+
+    await new BrowserRenderer(templates, injected).render({
+      template: { ...definition, captureSelector: '.character' },
+      values,
+    });
+
+    const rectCalls = evaluate.mock.calls.filter(([fn]) =>
+      String(fn).includes('getBoundingClientRect'),
+    );
+    expect(rectCalls).toHaveLength(2);
+    expect(rectCalls[1][1]).toBe('.github-badge');
+    expect(screenshot).toHaveBeenCalledWith(SCREENSHOT_OPTIONS);
+  });
+
+  it('rejects with BadRequestException when no element rect can be measured', async () => {
+    const { page, evaluate, screenshot, close } = fakePage();
+    evaluate.mockImplementation(async (fn: unknown) => {
+      const source = String(fn);
+      if (source.includes('fonts.check')) return true;
+      if (source.includes('__badgeInit')) return 'done';
+      if (source.includes('getBoundingClientRect')) return null;
+      return undefined;
+    });
+    const injected = {
+      newPage: jest.fn().mockResolvedValue(page),
+      close: jest.fn().mockResolvedValue(undefined),
+    } as unknown as BrowserLike;
+    const templates = { prepare: jest.fn().mockReturnValue(TEMP_HTML) } as unknown as TemplateService;
+
+    await expect(
+      new BrowserRenderer(templates, injected).render({
+        template: { ...definition, captureSelector: '.character' },
+        values,
+      }),
+    ).rejects.toThrow('capture: .github-badge element not found');
+    expect(screenshot).not.toHaveBeenCalled();
+    expect(close).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('BrowserRenderer.renderFrames', () => {
@@ -170,7 +323,6 @@ describe('BrowserRenderer.renderFrames', () => {
     page: PageLike;
     goto: jest.Mock;
     evaluate: jest.Mock;
-    locator: jest.Mock;
     screenshot: jest.Mock;
     close: jest.Mock;
   } {
@@ -179,17 +331,16 @@ describe('BrowserRenderer.renderFrames', () => {
       const source = String(fn);
       if (source.includes('fonts.check')) return true;
       if (source.includes('__badgeInit')) return 'done';
+      if (source.includes('getBoundingClientRect')) return RECT;
       if (source.includes('typeof')) return hookAvailable;
       return undefined;
     });
     const screenshot = jest.fn().mockResolvedValue(PNG);
-    const locator = jest.fn().mockReturnValue({ screenshot });
     const close = jest.fn().mockResolvedValue(undefined);
     return {
-      page: { goto, evaluate, locator, close } as unknown as PageLike,
+      page: { goto, evaluate, screenshot, close } as unknown as PageLike,
       goto,
       evaluate,
-      locator,
       screenshot,
       close,
     };
@@ -238,6 +389,11 @@ describe('BrowserRenderer.renderFrames', () => {
         String(fn).includes('requestAnimationFrame'),
       ),
     ).toHaveLength(2);
+    expect(
+      evaluate.mock.calls.filter(([fn]) =>
+        String(fn).includes('getBoundingClientRect'),
+      ),
+    ).toHaveLength(2);
     expect(screenshot).toHaveBeenCalledTimes(2);
     expect(screenshot).toHaveBeenCalledWith(SCREENSHOT_OPTIONS);
     expect(close).toHaveBeenCalledTimes(1);
@@ -245,7 +401,7 @@ describe('BrowserRenderer.renderFrames', () => {
   });
 
   it('uses an authored frame source without capturing the DOM', async () => {
-    const { page, evaluate, locator, screenshot } = fakeFramePage(true);
+    const { page, evaluate, screenshot } = fakeFramePage(true);
     const injected = {
       newPage: jest.fn().mockResolvedValue(page),
       close: jest.fn().mockResolvedValue(undefined),
@@ -261,8 +417,12 @@ describe('BrowserRenderer.renderFrames', () => {
     });
 
     expect(result).toEqual([PNG]);
-    expect(locator).toHaveBeenCalledTimes(1);
     expect(screenshot).toHaveBeenCalledTimes(1);
+    expect(
+      evaluate.mock.calls.some(
+        ([fn]) => String(fn).includes('getBoundingClientRect'),
+      ),
+    ).toBe(true);
     const sourceCall = evaluate.mock.calls.find(
       ([fn, arg]) =>
         String(fn).includes('setBadgeTime') &&
@@ -291,6 +451,7 @@ describe('BrowserRenderer.renderFrames', () => {
       const source = String(fn);
       if (source.includes('fonts.check')) return true;
       if (source.includes('__badgeInit')) return 'done';
+      if (source.includes('getBoundingClientRect')) return RECT;
       if (source.includes('typeof')) return true;
       if (source.includes('setBadgeTime')) {
         return (fn as (arg: unknown) => unknown)({ t: 0, slug: 'hue' });
@@ -301,9 +462,8 @@ describe('BrowserRenderer.renderFrames', () => {
       if (!hookResolved) throw new Error('screenshot before hook resolved');
       return PNG;
     });
-    const locator = jest.fn().mockReturnValue({ screenshot });
     const close = jest.fn().mockResolvedValue(undefined);
-    const page = { goto, evaluate, locator, close } as unknown as PageLike;
+    const page = { goto, evaluate, screenshot, close } as unknown as PageLike;
     const injected = {
       newPage: jest.fn().mockResolvedValue(page),
       close: jest.fn().mockResolvedValue(undefined),
@@ -371,7 +531,13 @@ describe('BrowserRenderer.renderFrames', () => {
 
     // Two DOM captures (one per animated frame) plus two badge screenshots.
     expect(screenshot).toHaveBeenCalledTimes(4);
+    expect(screenshot).toHaveBeenCalledWith(SCREENSHOT_OPTIONS);
     expect(screenshot.mock.calls[0][0]).toEqual(SCREENSHOT_OPTIONS);
+    expect(
+      evaluate.mock.calls.filter(([fn]) =>
+        String(fn).includes('getBoundingClientRect'),
+      ),
+    ).toHaveLength(4);
     const source = `data:image/png;base64,${PNG.toString('base64')}`;
     const calls = hookCalls(evaluate);
     expect(calls).toHaveLength(4);
@@ -486,11 +652,14 @@ describe('BrowserRenderer with real Chromium', () => {
     });
     const page = await browser.newPage();
     const fontChecks: boolean[] = [];
-    const originalEvaluate = page.evaluate.bind(page) as (fn: unknown) => Promise<unknown>;
+    const originalEvaluate = page.evaluate.bind(page) as (
+      fn: unknown,
+      arg?: unknown,
+    ) => Promise<unknown>;
     jest
       .spyOn(page, 'evaluate')
-      .mockImplementation(((fn: unknown) => {
-        const result = originalEvaluate(fn);
+      .mockImplementation(((fn: unknown, arg?: unknown) => {
+        const result = originalEvaluate(fn, arg);
         if (String(fn).includes('fonts.check')) {
           return result.then((value) => {
             fontChecks.push(value as boolean);
