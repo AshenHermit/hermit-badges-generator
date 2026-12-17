@@ -23,6 +23,12 @@ export interface PageLike {
       omitBackground: boolean;
     }): Promise<Buffer>;
   };
+  screenshot(options: {
+    path: undefined;
+    type: 'png';
+    omitBackground: boolean;
+    clip: { x: number; y: number; width: number; height: number };
+  }): Promise<Buffer>;
   close(): Promise<void>;
 }
 
