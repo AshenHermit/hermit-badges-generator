@@ -151,28 +151,79 @@ export class BrowserRenderer implements Renderer, OnModuleDestroy {
           .map((profile) => profile.slug),
       );
       const screenshots: Buffer[] = [];
-      // Capture the badge DOM exactly once, before any frame mounts the shader
-      // overlay inside `.github-badge`. Re-capturing per frame would feed the
-      // previous shader output back as the next frame's texture (feedback blur).
-      let domSource: string | undefined;
-      let domSourceCaptured = false;
-      for (const frame of input.frames) {
+      const waitForPaint = () =>
+        page.evaluate(
+          () =>
+            new Promise<void>((resolve) => {
+              requestAnimationFrame(() =>
+                requestAnimationFrame(() => resolve()),
+              );
+            }),
+        );
+      const cssHookAvailable = await page.evaluate(
+        () =>
+          typeof (
+            window as unknown as { __badgeApplyCssFrame?: unknown }
+          ).__badgeApplyCssFrame === 'function',
+      );
+      const domSources: Array<string | undefined> = input.frames.map(
+        () => undefined,
+      );
+
+      if (cssHookAvailable === true) {
+        // Capture every DOM source before the first shader frame mounts. CSS
+        // sources are applied without the shader; otherwise the shader overlay
+        // (which hides the original badge) would become its own next texture.
+        for (const [index, frame] of input.frames.entries()) {
+          const slug = frame.slug;
+          if (slug === undefined || !sourceSlugs.has(slug)) continue;
+          const authored = await input.authoredFrame?.(frame.time);
+          if (authored !== undefined) continue;
+          await page.evaluate(
+            ({ t }: { t: number }) => {
+              (
+                window as unknown as {
+                  __badgeApplyCssFrame?: (t: number) => void;
+                }
+              ).__badgeApplyCssFrame?.(t);
+            },
+            { t: frame.time },
+          );
+          await waitForPaint();
+          const sourcePng = await this.captureBadge(
+            page,
+            input.template.captureSelector,
+          );
+          domSources[index] = `data:image/png;base64,${sourcePng.toString('base64')}`;
+        }
+      } else {
+        // Older templates expose no CSS-only hook: preserve the single static
+        // DOM source captured before the shader overlay appears.
+        let domSource: string | undefined;
+        for (const frame of input.frames) {
+          const slug = frame.slug;
+          if (slug === undefined || !sourceSlugs.has(slug)) continue;
+          const authored = await input.authoredFrame?.(frame.time);
+          if (authored !== undefined || domSource !== undefined) continue;
+          const sourcePng = await this.captureBadge(
+            page,
+            input.template.captureSelector,
+          );
+          domSource = `data:image/png;base64,${sourcePng.toString('base64')}`;
+        }
+        for (let index = 0; index < input.frames.length; index += 1) {
+          domSources[index] = domSource;
+        }
+      }
+
+      for (const [index, frame] of input.frames.entries()) {
         const slug = frame.slug;
         if (slug !== undefined) {
           const authored = await input.authoredFrame?.(frame.time);
-          const needsSource = sourceSlugs.has(slug) && authored === undefined;
-          if (needsSource && !domSourceCaptured) {
-            const sourcePng = await this.captureBadge(
-              page,
-              input.template.captureSelector,
-            );
-            domSource = `data:image/png;base64,${sourcePng.toString('base64')}`;
-            domSourceCaptured = true;
-          }
           const sourceData = authored
             ? `data:image/png;base64,${authored.toString('base64')}`
-            : needsSource
-              ? domSource
+            : sourceSlugs.has(slug)
+              ? domSources[index]
               : undefined;
           await page.evaluate(
             ({
@@ -197,14 +248,7 @@ export class BrowserRenderer implements Renderer, OnModuleDestroy {
             { t: frame.time, slug, source: sourceData },
           );
         }
-        await page.evaluate(
-          () =>
-            new Promise<void>((resolve) => {
-              requestAnimationFrame(() =>
-                requestAnimationFrame(() => resolve()),
-              );
-            }),
-        );
+        await waitForPaint();
         screenshots.push(
           await this.captureBadge(page, input.template.captureSelector),
         );

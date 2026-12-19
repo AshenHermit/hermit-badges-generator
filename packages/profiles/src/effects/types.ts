@@ -12,6 +12,8 @@ declare global {
     __badgeEffectFailed: boolean;
     /** Installed by the controller; applies one frame at a given time in ms. */
     __badgeEffectApply: ((t: number, sourceDataUrl?: string) => void) | null;
+    /** Applies only CSS/DOM sources; hosts use it before capturing a shader texture. */
+    __badgeApplyCssFrame?: ((t: number, sourceDataUrl?: string) => void) | null;
     /** Set by the host bootstrap when a live (in-browser) preview is active. */
     __badgeLivePreview: boolean;
     /** Offscreen canvas that mirrors the DOM target for shader sampling. */

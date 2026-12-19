@@ -47,16 +47,14 @@ export default function Badge(props: BadgeProps) {
   const wheelRef = React.useRef<HTMLImageElement>(null);
   const [shaderState, setShaderState] = React.useState(props.jitter == "no" ? true : false)
 
-  if (props.animation == "wheel-spin") {
-    useCssEffect({
-      targetRef: wheelRef,
-      applyInitial: () => { },
-      onFrame(timeSeconds, target) {
-        target.style = `transform: rotate(${(timeSeconds / 1) * 360}deg);`;
-      },
-      activeWhile: () => assets.status === 'ready'
-    }, [assets]);
-  }
+  useCssEffect({
+    targetRef: wheelRef,
+    applyInitial: () => { },
+    onFrame(timeSeconds, target) {
+      target.style = `transform: rotate(${(timeSeconds / 1) * 360}deg);`;
+    },
+    activeWhile: () => props.animation === 'wheel-spin' && assets.status === 'ready',
+  }, [props.animation, assets]);
 
   React.useEffect(() => {
     if (assets.status === 'ready' && shaderState) {
@@ -80,44 +78,24 @@ export default function Badge(props: BadgeProps) {
     </BadgeFrame>
   );
 
-  let element = (<></>);
-
-  if (props.jitter == "no") {
-    element = <><span className="font-probe">x</span>{badgeElement}</>
-  }
-  else if (props.jitter == "yes") {
-    element = <>
-      <span className="font-probe">x</span>
-        <PostProcessContainer
-              vertexShaderText={jitterVertex}
-              fragmentShaderText={jitterFragment}
-              uniforms={{ ...defaultUniforms }}
-              uniformGroupName={jitterUniformGroupName}
-              onStarted={() => { setShaderState(true) }}
-              onError={(error) => {
-                markBadgeFailed(error);
-              }}
-      >
-        {badgeElement}
-      </PostProcessContainer>
-    </>
-  }
-
-  return (
-    <>
-      <span className="font-probe">x</span>
-      <PostProcessContainer
-            vertexShaderText={jitterVertex}
-            fragmentShaderText={jitterFragment}
-            uniforms={{ ...defaultUniforms }}
-            uniformGroupName={jitterUniformGroupName}
-            onStarted={() => { setShaderState(true) }}
-            onError={(error) => {
-              markBadgeFailed(error);
-            }}
+  const postProcess = (children: React.ReactNode) => (
+    <PostProcessContainer
+      vertexShaderText={jitterVertex}
+      fragmentShaderText={jitterFragment}
+      uniforms={{ ...defaultUniforms }}
+      uniformGroupName={jitterUniformGroupName}
+      onStarted={() => { setShaderState(true); }}
+      onError={(error) => {
+        markBadgeFailed(error);
+      }}
     >
-      {badgeElement}
+      {children}
     </PostProcessContainer>
-    </>
   );
+
+  if (props.jitter === 'no') {
+    return <><span className="font-probe">x</span>{badgeElement}</>;
+  }
+
+  return <><span className="font-probe">x</span>{postProcess(badgeElement)}</>;
 }

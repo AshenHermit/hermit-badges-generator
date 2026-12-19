@@ -55,6 +55,8 @@ export type ShaderEffectConfig = {
 
 export type ShaderEffectHandle = {
   readonly ready: Promise<void>;
+  /** Frame pipeline order; shader must sample after CSS writes. */
+  frameOrder?: number;
   /** Render one frame at the given animation time (ms). */
   apply(timeMs: number, sourceDataUrl?: string): void;
   /** Tear down the app and detach the host hook. */
@@ -395,6 +397,7 @@ export function startShaderEffect(config: ShaderEffectConfig): ShaderEffectHandl
 
   return {
     ready,
+    frameOrder: 1,
     apply,
     destroy() {
       disposed = true;

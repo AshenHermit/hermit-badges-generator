@@ -8,9 +8,11 @@
  */
 
 import './types.js';
+import { applyCssFrame } from './registry.js';
 
 /** Install the generic badge-time host hook. */
 export function installSetBadgeTime(): void {
+  window.__badgeApplyCssFrame = applyCssFrame;
   window.setBadgeTime = async function setBadgeTime(
     t: number,
     _slug: string,

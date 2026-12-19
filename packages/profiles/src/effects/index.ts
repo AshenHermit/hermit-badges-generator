@@ -22,6 +22,7 @@ export {
   registerFrameSource,
   unregisterFrameSource,
   type FrameSource,
+  type FrameSourceRegistration,
 } from './registry.js';
 export { installSetBadgeTime } from './set-badge-time.js';
 export {

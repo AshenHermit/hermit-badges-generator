@@ -15,6 +15,7 @@ export function prepareEffectPage(): void {
   window.__badgeEffectReady = false;
   window.__badgeEffectFailed = false;
   window.__badgeEffectApply = null;
+  window.__badgeApplyCssFrame = null;
   // Set by the host bootstrap before the client module runs; never clobber it or
   // the effect loses the live/offscreen distinction mid-init.
   window.__badgeLivePreview = wasLivePreview;

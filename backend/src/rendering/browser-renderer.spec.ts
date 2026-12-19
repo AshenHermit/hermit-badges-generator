@@ -338,7 +338,9 @@ describe('BrowserRenderer.renderFrames', () => {
       if (source.includes('__badgeInit')) return 'done';
       if (source.includes('getBoundingClientRect')) return RECT;
     if (source.includes('window.innerWidth')) return { width: 1280, height: 720 };
-      if (source.includes('typeof')) return hookAvailable;
+      if (source.includes('typeof')) {
+        return source.includes('__badgeApplyCssFrame') ? false : hookAvailable;
+      }
       return undefined;
     });
     const screenshot = jest.fn().mockResolvedValue(PNG);
@@ -553,6 +555,68 @@ describe('BrowserRenderer.renderFrames', () => {
     expect((calls[0][1] as { source?: string }).source).toBe(source);
     expect((calls[1][1] as { source?: string }).source).toBe(source);
     expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('captures a fresh DOM source for each CSS-animated source frame', async () => {
+    const cssTimes: number[] = [];
+    const capturePngs = [
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 1]),
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 2]),
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 3]),
+    ];
+    let screenshots = 0;
+    const evaluate = jest.fn().mockImplementation(async (fn: unknown, arg?: unknown) => {
+      const source = String(fn);
+      if (source.includes('fonts.check')) return true;
+      if (source.includes('__badgeInit')) return 'done';
+      if (source.includes('getBoundingClientRect')) return RECT;
+      if (source.includes('window.innerWidth')) return { width: 1280, height: 720 };
+      if (source.includes('typeof')) return true;
+      if (source.includes('__badgeApplyCssFrame')) {
+        return (fn as (value: unknown) => unknown)(arg);
+      }
+      return undefined;
+    });
+    const screenshot = jest.fn().mockImplementation(async () => {
+      const png = screenshots < capturePngs.length ? capturePngs[screenshots] : PNG;
+      screenshots += 1;
+      return png;
+    });
+    const close = jest.fn().mockResolvedValue(undefined);
+    const page = {
+      goto: jest.fn().mockResolvedValue(undefined),
+      evaluate,
+      screenshot,
+      close,
+    } as unknown as PageLike;
+    const injected = {
+      newPage: jest.fn().mockResolvedValue(page),
+      close: jest.fn().mockResolvedValue(undefined),
+    } as unknown as BrowserLike;
+    const templates = { prepare: jest.fn().mockReturnValue(TEMP_HTML) } as unknown as TemplateService;
+    (globalThis as unknown as { window: unknown }).window = {
+      __badgeApplyCssFrame: (t: number) => cssTimes.push(t),
+    };
+
+    await new BrowserRenderer(templates, injected).renderFrames({
+      template: sourceDefinition,
+      values,
+      frames: [
+        { time: 0, slug: 'source-effect' },
+        { time: 500, slug: 'source-effect' },
+        { time: 1000, slug: 'source-effect' },
+      ],
+    });
+
+    delete (globalThis as unknown as { window?: unknown }).window;
+    expect(cssTimes).toEqual([0, 500, 1000]);
+    expect(screenshot).toHaveBeenCalledTimes(6);
+    const calls = hookCalls(evaluate);
+    expect(calls).toHaveLength(3);
+    expect(calls.map(([, arg]) => (arg as { t: number }).t)).toEqual([0, 500, 1000]);
+    expect(calls.map(([, arg]) => (arg as { source?: string }).source)).toEqual(
+      capturePngs.map((png) => `data:image/png;base64,${png.toString('base64')}`),
+    );
   });
 
   it('does not capture a DOM source for an unflagged animation', async () => {

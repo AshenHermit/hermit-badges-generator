@@ -20,6 +20,7 @@
 
 import * as React from 'react';
 import { startShaderEffect, type ShaderEffectHandle } from './effect-controller.js';
+import { registerFrameSource, type FrameSourceRegistration } from './registry.js';
 import type { ShaderUniformValue } from './shader-primitives.js';
 
 export type PostProcessContainerProps = {
@@ -56,6 +57,7 @@ export function PostProcessContainer({
 }: PostProcessContainerProps): React.ReactElement {
   const containerRef = React.useRef<HTMLDivElement | null>(null);
   const effectRef = React.useRef<ShaderEffectHandle | null>(null);
+  const registrationRef = React.useRef<FrameSourceRegistration | null>(null);
   const uniformsRef = React.useRef<Record<string, ShaderUniformValue>>({});
   const callbacksRef = React.useRef({ onStarted, onReady, onError });
   callbacksRef.current = { onStarted, onReady, onError };
@@ -101,7 +103,11 @@ export function PostProcessContainer({
       },
     );
 
+    registrationRef.current = registerFrameSource(handle);
+
     return () => {
+      registrationRef.current?.();
+      registrationRef.current = null;
       handle.destroy();
       effectRef.current = null;
     };

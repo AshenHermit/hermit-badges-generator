@@ -32,6 +32,8 @@ export type CssEffectConfig = {
 };
 
 export type CssEffectHandle = {
+  /** Frame pipeline order; CSS writes must run before shader sampling. */
+  frameOrder?: number;
   /** Render one frame at the given animation time (ms) and optional source. */
   apply(timeMs: number, sourceDataUrl?: string): void;
   /** Restore nothing but drop the callback; styles are left as-is. */
@@ -49,14 +51,15 @@ export function startCssEffect(config: CssEffectConfig): CssEffectHandle {
 
   config.applyInitial?.();
   // Keep the shared host hook in sync (same contract as the shader controller).
-  window.__badgeEffectApply = (t: number, sourceDataUrl?: string) =>
-    apply(t, sourceDataUrl);
+  const ownedApply = (t: number, sourceDataUrl?: string) => apply(t, sourceDataUrl);
+  window.__badgeEffectApply = ownedApply;
 
   return {
+    frameOrder: 0,
     apply,
     destroy() {
       disposed = true;
-      if (window.__badgeEffectApply) window.__badgeEffectApply = null;
+      if (window.__badgeEffectApply === ownedApply) window.__badgeEffectApply = null;
     },
   };
 }
