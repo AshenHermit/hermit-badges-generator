@@ -17,6 +17,7 @@
     },
     "dev": {
       "executor": "nx:run-commands",
+      "dependsOn": ["build"],
       "options": {
         "command": "node scripts/build.mjs --watch-only",
         "cwd": "packages/profiles"

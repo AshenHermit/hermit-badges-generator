@@ -13,6 +13,8 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build as esbuildBuild, context } from 'esbuild';
 import { bundleClientScript, resolveClientScriptEntry } from './client-script-plugin.mjs';
+import { compileProfileCss } from './tailwind-css.mjs';
+import { watchAssetDirs } from './asset-watcher.mjs';
 
 const require = createRequire(import.meta.url);
 const scriptsDir = dirname(fileURLToPath(import.meta.url));
@@ -95,6 +97,21 @@ const clientScriptPlugin = {
   },
 };
 
+/**
+ * Compile each profile's `badge.css` through Tailwind v4 during the bundle so
+ * utility classes in TSX actually exist in the inlined badge HTML. The scanner
+ * reruns on every rebuild, so new classes are picked up in watch mode too.
+ */
+const profileCssPlugin = {
+  name: 'profiles-tailwind-css',
+  setup(bld) {
+    bld.onLoad({ filter: /\.css$/ }, async (args) => {
+      const { css, watchFiles } = await compileProfileCss(args.path);
+      return { contents: css, loader: 'text', watchFiles };
+    });
+  },
+};
+
 const ctx = await context({
   absWorkingDir: packageRoot,
   entryPoints: ['src/index.ts'],
@@ -111,6 +128,7 @@ const ctx = await context({
   write: false,
   plugins: [
     clientScriptPlugin,
+    profileCssPlugin,
     {
       name: 'profiles-publish',
       setup(bld) {
@@ -164,8 +182,15 @@ if (watchOnly) {
 
 if (watch) {
   await ctx.watch();
-  // esbuild's watcher holds the event loop open; handle a clean shutdown.
+  // New asset/font files do not appear in esbuild's module graph, so watch the
+  // source tree explicitly and rerun the copy on those changes.
+  const assetWatcher = watchAssetDirs(srcDir, () => {
+    copyProfileAssets();
+    copyFonts();
+  });
+  // Both watchers hold the event loop open; handle a clean shutdown.
   process.once('SIGINT', async () => {
+    assetWatcher.close();
     await ctx.dispose();
     process.exit(0);
   });

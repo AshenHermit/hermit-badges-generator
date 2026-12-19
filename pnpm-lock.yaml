@@ -191,6 +191,12 @@ importers:
         specifier: 19.2.0
         version: 19.2.0(react@19.2.0)
     devDependencies:
+      '@tailwindcss/node':
+        specifier: ^4.1.17
+        version: 4.3.5
+      '@tailwindcss/oxide':
+        specifier: ^4.1.17
+        version: 4.3.5
       '@types/node':
         specifier: ^22
         version: 22.20.7
@@ -203,6 +209,9 @@ importers:
       esbuild:
         specifier: ^0.27.0
         version: 0.27.7
+      tailwindcss:
+        specifier: ^4.1.17
+        version: 4.3.5
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
