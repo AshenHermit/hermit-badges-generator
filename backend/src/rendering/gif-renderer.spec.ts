@@ -87,7 +87,9 @@ describe('GifRenderer', () => {
 
     expect(mkdtemp).toHaveBeenCalledWith(path.join(os.tmpdir(), 'badge-gif-'));
     expect(browser.renderFrames).toHaveBeenCalledTimes(1);
-    const { frames } = browser.renderFrames.mock.calls[0][0] as RenderFramesInput;
+    const input = browser.renderFrames.mock.calls[0][0] as RenderFramesInput;
+    expect(input.options).toEqual({ animation: 'hue' });
+    const { frames } = input;
     expect(frames).toHaveLength(48);
     expect(frames[0]).toEqual({ time: 0, slug: 'hue' });
     expect(frames[47]).toEqual({ time: 1958, slug: 'hue' });

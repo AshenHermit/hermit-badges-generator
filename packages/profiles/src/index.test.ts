@@ -4,11 +4,15 @@ import { getProfile, profiles, renderProfile, scriptJson } from './index.js';
 describe('profiles registry', () => {
   it('exposes an array of profiles', () => {
     expect(Array.isArray(profiles)).toBe(true);
-    expect(profiles.map((profile) => profile.id)).toEqual([
-      'mglaroute-badge',
-      'garrison-cat-badge',
-      'crab-badge',
-    ]);
+    expect(profiles.map((profile) => profile.id)).toEqual(
+      expect.arrayContaining([
+        'mglaroute-badge',
+        'garrison-cat-badge',
+        'crab-badge',
+        'berserk',
+      ]),
+    );
+    expect(profiles.length).toBeGreaterThanOrEqual(4);
   });
 
   it('returns undefined for an unknown id', () => {

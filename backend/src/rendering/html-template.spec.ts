@@ -36,6 +36,20 @@ describe('TemplateService HTML rendering', () => {
     expect(html).not.toMatch(/template-[0-9a-f-]+\.html/);
   });
 
+  it('forwards render options as inert client props', () => {
+    const html = service().renderHtml(definition, values(), {
+      format: 'webp',
+      height: '48',
+      animation: 'hue',
+    });
+
+    expect(readBadgeProps(html)).toMatchObject({
+      format: 'webp',
+      height: '48',
+      animation: 'hue',
+    });
+  });
+
   it('escapes user text before injecting it into the HTML', () => {
     const html = service().renderHtml(
       definition,

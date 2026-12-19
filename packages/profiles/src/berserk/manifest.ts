@@ -14,28 +14,11 @@ export const manifest = defineProfile({
       description: 'Main text',
     },
     {
-      name: 'color',
-      type: 'color',
-      required: false,
-      default: '#7EC17E',
-      description: 'Frame outline color',
-    },
-    {
       name: 'textColor',
       type: 'color',
       required: false,
-      default: '#e8e6df',
+      default: '#151515',
       description: 'Badge text color',
-    },
-  ],
-  animations: [
-    { slug: 'none' },
-    {
-      slug: 'jitter',
-      fps: 8,
-      durationMs: 1000,
-      livePreview: true,
-      sourceFromDom: true,
     },
   ],
 });

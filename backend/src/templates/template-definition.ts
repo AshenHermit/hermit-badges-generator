@@ -11,6 +11,7 @@ export type {
   AuthoredFrames,
   Profile,
   ProfileConfig,
+  RenderOptions,
   ResizeKernel,
   SelectOption,
   TemplateVariable,

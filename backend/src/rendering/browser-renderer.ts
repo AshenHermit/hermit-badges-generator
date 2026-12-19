@@ -93,7 +93,7 @@ export class BrowserRenderer implements Renderer, OnModuleDestroy {
     const page = await browser.newPage();
     let tempPath: string | undefined;
     try {
-      tempPath = this.templates.prepare(input.template, input.values);
+      tempPath = this.templates.prepare(input.template, input.values, input.options);
       await page.goto(pathToFileURL(tempPath).href);
       await page.evaluate(() => document.fonts.ready);
       const fontLoaded = await page.evaluate(() =>
@@ -123,7 +123,7 @@ export class BrowserRenderer implements Renderer, OnModuleDestroy {
     const page = await browser.newPage();
     let tempPath: string | undefined;
     try {
-      tempPath = this.templates.prepare(input.template, input.values);
+      tempPath = this.templates.prepare(input.template, input.values, input.options);
       await page.goto(pathToFileURL(tempPath).href);
       await page.evaluate(() => document.fonts.ready);
       const fontLoaded = await page.evaluate(() =>
@@ -151,42 +151,29 @@ export class BrowserRenderer implements Renderer, OnModuleDestroy {
           .map((profile) => profile.slug),
       );
       const screenshots: Buffer[] = [];
+      // Capture the badge DOM exactly once, before any frame mounts the shader
+      // overlay inside `.github-badge`. Re-capturing per frame would feed the
+      // previous shader output back as the next frame's texture (feedback blur).
+      let domSource: string | undefined;
+      let domSourceCaptured = false;
       for (const frame of input.frames) {
         const slug = frame.slug;
         if (slug !== undefined) {
           const authored = await input.authoredFrame?.(frame.time);
           const needsSource = sourceSlugs.has(slug) && authored === undefined;
-          // Let the profile apply its own animation frame before capturing the
-          // DOM texture for the shader.
-          if (needsSource) {
-            await page.evaluate(
-              ({
-                t,
-                slug: profile,
-              }: {
-                t: number;
-                slug: string;
-              }) => {
-                return (
-                  window as unknown as {
-                    setBadgeTime(
-                      t: number,
-                      slug: string,
-                    ): void | Promise<void>;
-                  }
-                ).setBadgeTime(t, profile);
-              },
-              { t: frame.time, slug },
+          if (needsSource && !domSourceCaptured) {
+            const sourcePng = await this.captureBadge(
+              page,
+              input.template.captureSelector,
             );
+            domSource = `data:image/png;base64,${sourcePng.toString('base64')}`;
+            domSourceCaptured = true;
           }
-          const source =
-            authored ??
-            (needsSource
-              ? await this.captureBadge(page, input.template.captureSelector)
-              : undefined);
-          const sourceData = source
-            ? `data:image/png;base64,${source.toString('base64')}`
-            : undefined;
+          const sourceData = authored
+            ? `data:image/png;base64,${authored.toString('base64')}`
+            : needsSource
+              ? domSource
+              : undefined;
           await page.evaluate(
             ({
               t,
@@ -242,29 +229,68 @@ export class BrowserRenderer implements Renderer, OnModuleDestroy {
     const rect = (await page.evaluate((sel: string) => {
       const el = document.querySelector(sel);
       if (!el) return null;
-      const r = el.getBoundingClientRect();
+      let r = el.getBoundingClientRect();
       if (r.width <= 0 || r.height <= 0) return null;
+      // Some profiles position artwork partly offscreen. Shift the document so
+      // the element's pixels stay identical but its clip lies inside viewport.
+      const dx = Math.max(0, Math.ceil(-r.x));
+      const dy = Math.max(0, Math.ceil(-r.y));
+      if (dx > 0 || dy > 0) {
+        const body = document.body;
+        const style = window.getComputedStyle(body);
+        body.style.marginLeft = `${(parseFloat(style.marginLeft) || 0) + dx}px`;
+        body.style.marginTop = `${(parseFloat(style.marginTop) || 0) + dy}px`;
+        r = el.getBoundingClientRect();
+      }
       return { x: r.x, y: r.y, width: r.width, height: r.height };
     }, selector)) as CaptureRect | null;
     return rect;
   }
 
   private async captureBadge(page: PageLike, selector?: string): Promise<Buffer> {
-    const rect =
+    let rect =
       (await this.measureRect(page, selector ?? DEFAULT_CAPTURE_SELECTOR)) ??
       (await this.measureRect(page, DEFAULT_CAPTURE_SELECTOR));
     if (!rect) {
       throw new BadRequestException('capture: .github-badge element not found');
     }
-    // Match Playwright locator screenshots: snap the ClientRect outward to whole
-    // pixels so existing profiles keep their exact capture dimensions.
-    const x = Math.floor(rect.x);
-    const y = Math.floor(rect.y);
+
+    // Playwright rejects clips partly or fully outside the viewport. Clamp the
+    // measured rect to the page before snapping it outward to whole pixels;
+    // a fully offscreen element falls back to the badge container.
+    const viewport = (await page.evaluate(() => ({
+      width: window.innerWidth,
+      height: window.innerHeight,
+    }))) as { width: number; height: number };
+    const left = Math.max(0, Math.floor(rect.x));
+    const top = Math.max(0, Math.floor(rect.y));
+    const right = Math.min(viewport.width, Math.ceil(rect.x + rect.width));
+    const bottom = Math.min(viewport.height, Math.ceil(rect.y + rect.height));
+    if (right <= left || bottom <= top) {
+      const fallback =
+        (await this.measureRect(page, DEFAULT_CAPTURE_SELECTOR)) ?? undefined;
+      if (!fallback) {
+        throw new BadRequestException('capture: .github-badge element not found');
+      }
+      const fx = Math.max(0, Math.floor(fallback.x));
+      const fy = Math.max(0, Math.floor(fallback.y));
+      const fr = Math.min(viewport.width, Math.ceil(fallback.x + fallback.width));
+      const fb = Math.min(viewport.height, Math.ceil(fallback.y + fallback.height));
+      if (fr <= fx || fb <= fy) {
+        throw new BadRequestException('capture: .github-badge element is offscreen');
+      }
+      return page.screenshot({
+        path: undefined,
+        type: 'png',
+        omitBackground: true,
+        clip: { x: fx, y: fy, width: fr - fx, height: fb - fy },
+      });
+    }
     const clip: CaptureRect = {
-      x,
-      y,
-      width: Math.ceil(rect.x + rect.width) - x,
-      height: Math.ceil(rect.y + rect.height) - y,
+      x: left,
+      y: top,
+      width: right - left,
+      height: bottom - top,
     };
     return page.screenshot({
       path: undefined,

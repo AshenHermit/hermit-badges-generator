@@ -32,6 +32,24 @@ describe('mglaroute-badge client shell', () => {
     expect(html).not.toContain('{{');
   });
 
+  it('passes format, height and animation into the props payload', () => {
+    const html = renderProfile('mglaroute-badge', values, {
+      format: 'gif',
+      height: '90',
+      animation: 'hue',
+    });
+    const raw = /<script id="badge-props" type="application\/json">([\s\S]*?)<\/script>/.exec(html)?.[1];
+    if (raw === undefined) throw new Error('badge props script not found');
+    const props = JSON.parse(JSON.parse(raw)) as Record<string, string>;
+
+    expect(props).toMatchObject({
+      format: 'gif',
+      height: '90',
+      animation: 'hue',
+      left: 'Hello',
+    });
+  });
+
   it('bundles the React client with the badge runtime globals', () => {
     expect(clientScript).toContain('createRoot');
     expect(clientScript).toContain('setBadgeTime');

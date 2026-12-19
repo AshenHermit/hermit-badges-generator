@@ -18,16 +18,20 @@ export type CssEffectOptions = {
   targetRef: React.RefObject<HTMLElement | null>;
   applyInitial?: CssEffectConfig['applyInitial'];
   onFrame: CssEffectConfig['onFrame'];
+  activeWhile?: () => boolean;
 };
 
 /** Start, register and tear down a CSS effect for a mounted badge target. */
-export function useCssEffect({ targetRef, applyInitial, onFrame }: CssEffectOptions): void {
+export function useCssEffect({ targetRef, applyInitial, onFrame, activeWhile}: CssEffectOptions, deps?: Array<any>): void {
   const callbacksRef = React.useRef({ applyInitial, onFrame });
   callbacksRef.current = { applyInitial, onFrame };
 
   React.useEffect(() => {
     const target = targetRef.current;
     if (!target) return undefined;
+    if (activeWhile) {
+      if (!activeWhile()) return;
+    }
 
     const effect = startCssEffect({
       target,
@@ -41,5 +45,5 @@ export function useCssEffect({ targetRef, applyInitial, onFrame }: CssEffectOpti
       unregisterFrameSource(effect);
       effect.destroy();
     };
-  }, [targetRef]);
+  }, [targetRef, ...(deps ?? [])]);
 }

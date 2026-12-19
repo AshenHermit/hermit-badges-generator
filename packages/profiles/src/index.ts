@@ -9,49 +9,103 @@ import { manifest as garrisonCatBadgeManifest } from './garrison-cat-badge/manif
 import garrisonCss from './garrison-cat-badge/badge.css';
 import garrisonScript from './garrison-cat-badge/client-script.ts';
 
+import { manifest as washingMachineBadgeManifest } from './washing-machine-badge/manifest.js';
+import washingMachineCss from './washing-machine-badge/badge.css';
+import washingMachineScript from './washing-machine-badge/client-script.ts';
+
 import { manifest as crabBadgeManifest } from './crab-badge/manifest.js';
 import crabBadgeCss from './crab-badge/badge.css';
 import crabBadgeScript from './crab-badge/client-script.ts';
 
-import type { Profile } from './types.js';
+import { manifest as berserkBadgeManifest } from './berserk/manifest.js';
+import berserkBadgeCss from './berserk/badge.css';
+import berserkBadgeScript from './berserk/client-script.ts';
+
+import {
+  RESERVED_PARAMS,
+  type Profile,
+  type RenderOptions,
+} from './types.js';
+
+/** Keys from RenderOptions forwarded to the client props payload. */
+const PROP_OPTION_KEYS = RESERVED_PARAMS.filter(
+  (key): key is 'format' | 'height' | 'animation' => key !== 'template',
+);
 
 // Kept mutable here so profile modules can register themselves in later tasks;
 // external consumers see only the readonly view.
 const registry: Profile[] = [];
 export const profiles: readonly Profile[] = registry;
 
+function shellProps(
+  values: Record<string, string>,
+  options: RenderOptions | undefined,
+): Record<string, string> {
+  if (!options) return values;
+  const props: Record<string, string> = { ...values };
+  for (const key of PROP_OPTION_KEYS) {
+    const value = options[key];
+    if (value !== undefined) props[key] = value;
+  }
+  return props;
+}
+
 registry.push({
   ...mglarouteBadgeManifest,
-  render: (values) =>
+  render: (values, options) =>
     renderShell({
-      title: 'MGLARoute frame badge',
+      title: 'MGLARoute Frame Badge',
       css: mglarouteCss,
       script: mglarouteScript,
-      props: values,
+      props: shellProps(values, options),
       bodyColor: values.textColor,
     }),
 });
 
 registry.push({
   ...garrisonCatBadgeManifest,
-  render: (values) =>
+  render: (values, options) =>
     renderShell({
-      title: 'Hermit frame badge',
+      title: 'Hermit Badges Badge',
       css: garrisonCss,
       script: garrisonScript,
-      props: values,
+      props: shellProps(values, options),
+      bodyColor: values.textColor,
+    }),
+});
+
+registry.push({
+  ...washingMachineBadgeManifest,
+  render: (values, options) =>
+    renderShell({
+      title: 'Washing Machine Badge',
+      css: washingMachineCss,
+      script: washingMachineScript,
+      props: shellProps(values, options),
       bodyColor: values.textColor,
     }),
 });
 
 registry.push({
   ...crabBadgeManifest,
-  render: (values) =>
+  render: (values, options) =>
     renderShell({
-      title: 'Crab frame badge',
+      title: 'Crab Frame Badge',
       css: crabBadgeCss,
       script: crabBadgeScript,
-      props: values,
+      props: shellProps(values, options),
+      bodyColor: values.textColor,
+    }),
+});
+
+registry.push({
+  ...berserkBadgeManifest,
+  render: (values, options) =>
+    renderShell({
+      title: 'Berserk Frame Badge',
+      css: berserkBadgeCss,
+      script: berserkBadgeScript,
+      props: shellProps(values, options),
       bodyColor: values.textColor,
     }),
 });
@@ -60,10 +114,14 @@ export function getProfile(id: string): Profile | undefined {
   return profiles.find((profile) => profile.id === id);
 }
 
-export function renderProfile(id: string, values: Record<string, string>): string {
+export function renderProfile(
+  id: string,
+  values: Record<string, string>,
+  options?: RenderOptions,
+): string {
   const profile = getProfile(id);
   if (!profile) throw new Error(`Unknown profile "${id}"`);
-  return profile.render(values);
+  return profile.render(values, options);
 }
 
 export { defineProfile, scriptJson };
@@ -79,6 +137,7 @@ export type {
   AuthoredFrames,
   Profile,
   ProfileConfig,
+  RenderOptions,
   ResizeKernel,
   SelectOption,
   TemplateVariable,

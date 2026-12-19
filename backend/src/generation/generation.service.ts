@@ -56,11 +56,14 @@ export class GenerationService {
   }
 
   private async generateParsed(query: GenerateParams): Promise<GeneratedImage> {
-    const key = CacheKeyFactory.create(GenerationService.ENDPOINT, {
-      template: query.templateId,
+    const renderOptions = {
       format: query.format,
       height: String(query.height),
       animation: query.animation,
+    };
+    const key = CacheKeyFactory.create(GenerationService.ENDPOINT, {
+      template: query.templateId,
+      ...renderOptions,
       ...query.variables,
     });
 
@@ -79,6 +82,7 @@ export class GenerationService {
       const image = await this.gifRenderer.render({
         template: definition,
         values: query.variables,
+        options: renderOptions,
         profile,
         height: query.height,
       });
@@ -91,6 +95,7 @@ export class GenerationService {
     const png = await this.rendererRegistry.get('png').render({
       template: definition,
       values: query.variables,
+      options: renderOptions,
     });
     const image = await this.imageTransformer.transform(
       png,
@@ -107,7 +112,11 @@ export class GenerationService {
   generateHtml(rawQuery: Record<string, unknown>): string {
     const query = this.parse(rawQuery);
     const html = this.templates.withBase(
-      this.templates.renderHtml(query.definition, query.variables),
+      this.templates.renderHtml(query.definition, query.variables, {
+        format: query.format,
+        height: String(query.height),
+        animation: query.animation,
+      }),
       query.definition.id,
     );
     const profile = query.definition.animations?.find(

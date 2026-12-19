@@ -48,7 +48,11 @@ type AnimationVariables<C extends ProfileConfig> = C extends {
 export type Values<C extends ProfileConfig> = UnionToIntersection<
   | BaseValues<C['variables'][number]>
   | AnimationVariableValues<AnimationVariables<C>>
->;
+> & {
+  format?: string;
+  height?: string;
+  animation?: string;
+};
 
 const TYPES: TemplateVariableType[] = ['string', 'color', 'integer', 'select'];
 const VARIABLE_NAME_PATTERN = /^[a-z][A-Za-z0-9]*$/;

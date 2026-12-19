@@ -101,7 +101,7 @@ export const jitterUniformGroupName = 'jitterUniforms';
 export const defaultUniforms = {
   uTime: 0,
   uAmplitude: 3.0,
-  uNoiseScale: 8.0,
+  uNoiseScale: 4.0,
   uNoiseSpeed: 5.0,
 
 } as const;

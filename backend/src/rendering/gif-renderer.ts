@@ -5,6 +5,7 @@ import * as path from 'node:path';
 import {
   AnimationProfile,
   NO_ANIMATION,
+  RenderOptions,
   TemplateDefinition,
 } from '../templates/template-definition';
 import { ResolvedValues } from '../templates/template-params.service';
@@ -19,6 +20,7 @@ import { ImageTransformer } from './image-transformer';
 export interface GifRenderInput {
   template: TemplateDefinition;
   values: ResolvedValues;
+  options?: RenderOptions;
   profile: AnimationProfile;
   height: number;
 }
@@ -87,6 +89,7 @@ export class GifRenderer {
     const rendered = await this.browser.renderFrames({
       template: input.template,
       values: input.values,
+      options: { ...input.options, animation: profile.slug },
       frames,
       authoredFrame,
     });

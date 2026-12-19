@@ -56,6 +56,20 @@ describe('TemplateService', () => {
     expect(html).toContain('<body style="color: rgb(255, 255, 255)">');
   });
 
+  it('forwards render options as inert client props', () => {
+    const html = new TemplateService().renderHtml(definition, values(), {
+      format: 'gif',
+      height: '80',
+      animation: 'idle',
+    });
+
+    expect(readBadgeProps(html)).toMatchObject({
+      format: 'gif',
+      height: '80',
+      animation: 'idle',
+    });
+  });
+
   it('renders the base shell without token placeholders', () => {
     const html = new TemplateService().renderHtml(definition, values());
 

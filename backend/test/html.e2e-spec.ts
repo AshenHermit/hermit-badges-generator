@@ -37,6 +37,18 @@ describe('HTML badge endpoint', () => {
     expect(res.text).not.toContain('{{LEFT}}');
   });
 
+  it('forwards format, height and animation as inert client props', async () => {
+    const res = await get(
+      '/api/v1/generate/html?template=mglaroute-badge&left=A&right=B&format=gif&height=90&animation=hue',
+    ).expect(200);
+
+    expect(readBadgeProps(res.text)).toMatchObject({
+      format: 'gif',
+      height: '90',
+      animation: 'hue',
+    });
+  });
+
   it('escapes user text in the HTML response', async () => {
     const res = await get(
       '/api/v1/generate/html?template=garrison-cat-badge&left=%3Cscript%3E&right=World',

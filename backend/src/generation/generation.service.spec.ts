@@ -38,12 +38,44 @@ describe('GenerationService', () => {
     return { template: 'mglaroute-badge', left: 'Hello', right: 'World', ...stringified };
   }
 
-  function expectedValues(overrides: Record<string, string> = {}) {
-    return new TemplateParamsService().resolve(definition, {
-      left: 'Hello',
-      right: 'World',
-      ...overrides,
-    });
+  function expectedValues(
+    overrides: Record<string, string> = {},
+    props: Record<string, string> = {},
+  ) {
+    const { format: _format, height: _height, animation: _animation, ...vars } =
+      overrides;
+    void _format;
+    void _height;
+    void _animation;
+    const animationVars = definition.animations?.[1]?.variables ?? [];
+    const needsAnimationVars = Object.keys(vars).some((key) =>
+      animationVars.some((variable) => variable.name === key),
+    );
+    const effective = needsAnimationVars
+      ? {
+          ...definition,
+          variables: [...definition.variables, ...animationVars],
+        }
+      : definition;
+    return {
+      ...new TemplateParamsService().resolve(effective, {
+        left: 'Hello',
+        right: 'World',
+        ...vars,
+      }),
+      format: 'png',
+      height: '60',
+      animation: 'none',
+      ...props,
+    };
+  }
+
+  function expectedOptions(overrides: Partial<{
+    format: string;
+    height: string;
+    animation: string;
+  }> = {}) {
+    return { format: 'png', height: '60', animation: 'none', ...overrides };
   }
 
   function fakeBrowser(): BrowserLike {
@@ -52,7 +84,7 @@ describe('GenerationService', () => {
       evaluate: jest.fn().mockImplementation((fn: unknown) =>
         Promise.resolve(String(fn).includes('__badgeInit') ? 'done' : true),
       ),
-      locator: jest.fn().mockReturnValue({ screenshot: jest.fn().mockResolvedValue(PNG) }),
+      screenshot: jest.fn().mockResolvedValue(PNG),
       close: jest.fn().mockResolvedValue(undefined),
     } as unknown as PageLike;
     return {
@@ -124,6 +156,7 @@ describe('GenerationService', () => {
     expect(render).toHaveBeenCalledWith({
       template: definition,
       values: expectedValues(),
+      options: expectedOptions(),
     });
     expect(transformer.transform).toHaveBeenCalledWith(PNG, 'png', 60, undefined);
     expect(prepare).toHaveBeenCalledTimes(1);
@@ -239,11 +272,17 @@ describe('GenerationService', () => {
     expect(badgeCache.get).not.toHaveBeenCalled();
     expect(badgeCache.set).not.toHaveBeenCalled();
     expect(prepare).toHaveBeenCalledTimes(2);
-    expect(prepare).toHaveBeenNthCalledWith(1, definition, expectedValues());
+    expect(prepare).toHaveBeenNthCalledWith(
+      1,
+      definition,
+      expectedValues(),
+      expectedOptions(),
+    );
     expect(prepare).toHaveBeenNthCalledWith(
       2,
       definition,
       expectedValues({ right: 'There' }),
+      expectedOptions(),
     );
   });
 
@@ -282,7 +321,11 @@ describe('GenerationService', () => {
         ...definition,
         variables: [...definition.variables, ...definition.animations![1].variables!],
       },
-      values: { ...expectedValues(), hueShift: '0' },
+      values: expectedValues(
+        { hueShift: '0' },
+        { format: 'gif', animation: 'hue' },
+      ),
+      options: expectedOptions({ format: 'gif', animation: 'hue' }),
       profile: {
         slug: 'hue',
         fps: 24,
@@ -302,7 +345,11 @@ describe('GenerationService', () => {
         ...definition,
         variables: [...definition.variables, ...definition.animations![1].variables!],
       },
-      values: { ...expectedValues(), hueShift: '90' },
+      values: expectedValues(
+        { hueShift: '90' },
+        { animation: 'hue' },
+      ),
+      options: expectedOptions({ animation: 'hue' }),
     });
   });
 
@@ -327,7 +374,10 @@ describe('GenerationService', () => {
     await service.generate(queryWith({ format: 'gif' }));
 
     expect(gifRenderer.render).toHaveBeenCalledWith(
-      expect.objectContaining({ profile: { slug: 'none' } }),
+      expect.objectContaining({
+        profile: { slug: 'none' },
+        options: expectedOptions({ format: 'gif' }),
+      }),
     );
   });
 
@@ -338,6 +388,17 @@ describe('GenerationService', () => {
       '/api/v1/generate',
       expect.objectContaining({ animation: 'hue', format: 'png' }),
     );
+    expect(render).toHaveBeenCalledWith({
+      template: {
+        ...definition,
+        variables: [...definition.variables, ...definition.animations![1].variables!],
+      },
+      values: expectedValues(
+        { hueShift: '0' },
+        { animation: 'hue' },
+      ),
+      options: expectedOptions({ animation: 'hue' }),
+    });
     expect(rendererRegistry.get).toHaveBeenCalledWith('png');
     expect(transformer.transform).toHaveBeenCalledWith(PNG, 'png', 60, undefined);
     expect(gifRenderer.render).not.toHaveBeenCalled();

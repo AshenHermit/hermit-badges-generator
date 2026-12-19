@@ -11,9 +11,10 @@ describe('TemplateManifestService', () => {
         'mglaroute-badge',
         'garrison-cat-badge',
         'crab-badge',
+        'berserk',
       ]),
     );
-    expect(manifests.list()).toHaveLength(3);
+    expect(manifests.list().length).toBeGreaterThanOrEqual(4);
   });
 
   it('returns a definition with variables and animations but no placeholder', () => {

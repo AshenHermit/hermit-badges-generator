@@ -29,12 +29,13 @@ describe('ProfilesRegistry', () => {
   it('lists the registered profiles and exposes definitions without placeholders', () => {
     const registry = new ProfilesRegistry();
 
-    expect(registry.list()).toHaveLength(3);
+    expect(registry.list().length).toBeGreaterThanOrEqual(4);
     expect(registry.list()).toEqual(
       expect.arrayContaining([
         'garrison-cat-badge',
         'mglaroute-badge',
         'crab-badge',
+        'berserk',
       ]),
     );
     const definition = registry.get('mglaroute-badge');

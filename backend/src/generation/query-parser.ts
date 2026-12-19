@@ -101,6 +101,12 @@ export function parseGenerateParams(
     height,
     animation,
     definition: effectiveDefinition,
-    variables: params.resolve(effectiveDefinition, variables),
+    variables: {
+      ...params.resolve(effectiveDefinition, variables),
+      // Reserved params become inert client props, never manifest variables.
+      format,
+      height: String(height),
+      animation,
+    },
   };
 }

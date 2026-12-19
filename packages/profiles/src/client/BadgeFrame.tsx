@@ -7,6 +7,7 @@ export type BadgeFrameProps = {
   children: React.ReactNode;
   ref?: React.Ref<HTMLDivElement>;
   className?: string;
+  style?: Record<string, any>;
 };
 
 /** Root element every badge renders; CSS keys off `.github-badge`. */
@@ -14,26 +15,30 @@ export function BadgeFrame({
   children,
   ref,
   className,
+  style,
 }: BadgeFrameProps): React.ReactElement {
+  if (!className) className = "";
   return (
-    <div ref={ref} className={className ? `github-badge ${className}` : 'github-badge'}>
+    <div ref={ref} className={`github-badge ${className}`} style={style}>
       {children}
     </div>
   );
 }
 
 export type BadgePartProps = {
-  side: 'left' | 'right';
+  side: 'left' | 'right' | "main";
   frameVar?: string;
   children: React.ReactNode;
   style?: Record<string, any>;
+  className?: string;
 };
 
 /** One text half of a badge, bound to its CSS frame data variable. */
-export function BadgePart({ side, children, style, frameVar}: BadgePartProps): React.ReactElement {
+export function BadgePart({ side, children, style, frameVar, className}: BadgePartProps): React.ReactElement {
+  if (!className) className = "";
   return (
     <div
-      className={`badge-${side}-part`}
+      className={`badge-${side}-part ${className}`}
       style={{ ...(frameVar ? { '--frame-data': `var(${frameVar})` } : {}), ...style} as CSSProperties}
     >
       {children}

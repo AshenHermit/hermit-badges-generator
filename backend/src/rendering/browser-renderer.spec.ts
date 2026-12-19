@@ -50,6 +50,7 @@ function fakePage(): {
     if (source.includes('fonts.check')) return true;
     if (source.includes('__badgeInit')) return 'done';
     if (source.includes('getBoundingClientRect')) return RECT;
+    if (source.includes('window.innerWidth')) return { width: 1280, height: 720 };
     return undefined;
   });
   const screenshot = jest.fn().mockResolvedValue(PNG);
@@ -87,7 +88,7 @@ describe('BrowserRenderer with an injected browser', () => {
       args: ['--allow-file-access-from-files'],
       headless: true,
     });
-    expect(templates.prepare).toHaveBeenCalledWith(definition, values);
+    expect(templates.prepare).toHaveBeenCalledWith(definition, values, undefined);
     expect(goto).toHaveBeenCalledWith(pathToFileURL(TEMP_HTML).href);
     expect(evaluate).toHaveBeenCalledWith(expect.any(Function));
     expect(
@@ -112,6 +113,7 @@ describe('BrowserRenderer with an injected browser', () => {
         return initPolls === 1 ? 'start' : 'done';
       }
       if (source.includes('getBoundingClientRect')) return RECT;
+    if (source.includes('window.innerWidth')) return { width: 1280, height: 720 };
       return undefined;
     });
     const screenshot = jest.fn().mockImplementation(async () => {
@@ -139,6 +141,7 @@ describe('BrowserRenderer with an injected browser', () => {
       if (source.includes('fonts.check')) return true;
       if (source.includes('__badgeInit')) return 'failed: module not found';
       if (source.includes('getBoundingClientRect')) return RECT;
+    if (source.includes('window.innerWidth')) return { width: 1280, height: 720 };
       return undefined;
     });
     const screenshot = jest.fn().mockResolvedValue(PNG);
@@ -224,6 +227,7 @@ describe('BrowserRenderer with an injected browser', () => {
       if (source.includes('__badgeInit')) return 'done';
       if (source.includes('getBoundingClientRect') && arg === '.character') return null;
       if (source.includes('getBoundingClientRect')) return RECT;
+    if (source.includes('window.innerWidth')) return { width: 1280, height: 720 };
       return undefined;
     });
     const injected = {
@@ -252,6 +256,7 @@ describe('BrowserRenderer with an injected browser', () => {
       const source = String(fn);
       if (source.includes('fonts.check')) return true;
       if (source.includes('__badgeInit')) return 'done';
+      if (source.includes('window.innerWidth')) return { width: 1280, height: 720 };
       if (source.includes('getBoundingClientRect')) {
         const previousDocument = globalScope.document;
         globalScope.document = {
@@ -332,6 +337,7 @@ describe('BrowserRenderer.renderFrames', () => {
       if (source.includes('fonts.check')) return true;
       if (source.includes('__badgeInit')) return 'done';
       if (source.includes('getBoundingClientRect')) return RECT;
+    if (source.includes('window.innerWidth')) return { width: 1280, height: 720 };
       if (source.includes('typeof')) return hookAvailable;
       return undefined;
     });
@@ -368,14 +374,16 @@ describe('BrowserRenderer.renderFrames', () => {
       { time: 42, slug: 'hue' },
     ];
 
+    const options = { format: 'gif', height: '60', animation: 'hue' };
     const result = await renderer.renderFrames({
       template: definition,
       values,
+      options,
       frames,
     });
 
     expect(templates.prepare).toHaveBeenCalledTimes(1);
-    expect(templates.prepare).toHaveBeenCalledWith(definition, values);
+    expect(templates.prepare).toHaveBeenCalledWith(definition, values, options);
     expect(goto).toHaveBeenCalledTimes(1);
     expect(goto).toHaveBeenCalledWith(pathToFileURL(TEMP_HTML).href);
     expect(
@@ -452,6 +460,7 @@ describe('BrowserRenderer.renderFrames', () => {
       if (source.includes('fonts.check')) return true;
       if (source.includes('__badgeInit')) return 'done';
       if (source.includes('getBoundingClientRect')) return RECT;
+    if (source.includes('window.innerWidth')) return { width: 1280, height: 720 };
       if (source.includes('typeof')) return true;
       if (source.includes('setBadgeTime')) {
         return (fn as (arg: unknown) => unknown)({ t: 0, slug: 'hue' });
@@ -509,7 +518,7 @@ describe('BrowserRenderer.renderFrames', () => {
     expect(close).toHaveBeenCalledTimes(1);
   });
 
-  it('captures a fresh DOM source for every sourceFromDom frame', async () => {
+  it('captures one DOM source before any shader frame renders', async () => {
     const { page, evaluate, screenshot, close } = fakeFramePage(true);
     const injected = {
       newPage: jest.fn().mockResolvedValue(page),
@@ -529,22 +538,20 @@ describe('BrowserRenderer.renderFrames', () => {
       ],
     });
 
-    // Two DOM captures (one per animated frame) plus two badge screenshots.
-    expect(screenshot).toHaveBeenCalledTimes(4);
+    // One DOM capture (before the first shader frame) plus two badge screenshots.
+    expect(screenshot).toHaveBeenCalledTimes(3);
     expect(screenshot).toHaveBeenCalledWith(SCREENSHOT_OPTIONS);
     expect(screenshot.mock.calls[0][0]).toEqual(SCREENSHOT_OPTIONS);
     expect(
       evaluate.mock.calls.filter(([fn]) =>
         String(fn).includes('getBoundingClientRect'),
       ),
-    ).toHaveLength(4);
+    ).toHaveLength(3);
     const source = `data:image/png;base64,${PNG.toString('base64')}`;
     const calls = hookCalls(evaluate);
-    expect(calls).toHaveLength(4);
-    expect(calls[0][1]).toEqual({ t: 0, slug: 'source-effect' });
+    expect(calls).toHaveLength(2);
+    expect((calls[0][1] as { source?: string }).source).toBe(source);
     expect((calls[1][1] as { source?: string }).source).toBe(source);
-    expect(calls[2][1]).toEqual({ t: 500, slug: 'source-effect' });
-    expect((calls[3][1] as { source?: string }).source).toBe(source);
     expect(close).toHaveBeenCalledTimes(1);
   });
 

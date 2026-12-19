@@ -12,7 +12,7 @@ import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build as esbuildBuild, context } from 'esbuild';
-import { bundleClientScript, resolveClientScriptEntry } from './client-script-plugin.mjs';
+import { bundleClientScriptWithDeps, resolveClientScriptEntry } from './client-script-plugin.mjs';
 import { compileProfileCss } from './tailwind-css.mjs';
 import { watchAssetDirs } from './asset-watcher.mjs';
 
@@ -20,6 +20,7 @@ const require = createRequire(import.meta.url);
 const scriptsDir = dirname(fileURLToPath(import.meta.url));
 const packageRoot = resolve(scriptsDir, '..');
 const srcDir = resolve(packageRoot, 'src');
+const fontDir = resolve(srcDir, 'fonts');
 const backendAssetsDir = resolve(packageRoot, '../../backend/assets/templates');
 const backendFontsDir = resolve(packageRoot, '../../backend/assets/fonts');
 const browserLibsOut = resolve(packageRoot, '../../backend/assets/js/browser-libs.mjs');
@@ -91,8 +92,10 @@ const clientScriptPlugin = {
       return { path: resolveClientScriptEntry(args.resolveDir, args.path), namespace: 'client-script' };
     });
     bld.onLoad({ filter: /.*/, namespace: 'client-script' }, async (args) => {
-      const js = await bundleClientScript(args.path, packageRoot);
-      return { contents: `export default ${JSON.stringify(js)};`, loader: 'ts' };
+      const { js, watchFiles } = await bundleClientScriptWithDeps(args.path, packageRoot);
+      // Nested esbuild inputs are invisible to the outer watcher; register them
+      // explicitly so editing client.tsx/Badge.tsx triggers a rebuild in watch mode.
+      return { contents: `export default ${JSON.stringify(js)};`, loader: 'ts', watchFiles };
     });
   },
 };
@@ -188,13 +191,16 @@ if (watch) {
     copyProfileAssets();
     copyFonts();
   });
+  const fontsWatcher = watchAssetDirs(fontDir, () => {
+    copyFonts();
+  });
   // Both watchers hold the event loop open; handle a clean shutdown.
   process.once('SIGINT', async () => {
     assetWatcher.close();
+    fontsWatcher.close();
     await ctx.dispose();
     process.exit(0);
   });
 } else {
   await ctx.dispose();
 }
-

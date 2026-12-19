@@ -17,6 +17,16 @@ export function resolveClientScriptEntry(resolveDir, importPath) {
  * React is bundled (no alias/shim); `browser-libs.mjs` stays an external chunk.
  */
 export async function bundleClientScript(entryPath, absWorkingDir) {
+  return (await bundleClientScriptWithDeps(entryPath, absWorkingDir)).js;
+}
+
+/**
+ * Like `bundleClientScript`, but also returns every source file that went into
+ * the browser bundle. The outer profiles watcher must be told about these
+ * files (`watchFiles`) or edits to `client.tsx` / `Badge.tsx` never trigger a
+ * rebuild: they are only reachable through this nested esbuild pass.
+ */
+export async function bundleClientScriptWithDeps(entryPath, absWorkingDir) {
   const bundled = await esbuildBuild({
     absWorkingDir,
     entryPoints: [entryPath],
@@ -26,6 +36,7 @@ export async function bundleClientScript(entryPath, absWorkingDir) {
     target: 'es2022',
     write: false,
     sourcemap: false,
+    metafile: true,
     external: ['../../js/browser-libs.mjs'],
     define: { 'process.env.NODE_ENV': '"production"' },
   });
@@ -40,5 +51,12 @@ export async function bundleClientScript(entryPath, absWorkingDir) {
   if (!js.trim()) {
     throw new Error(`client-script bundle for ${entryPath} is empty`);
   }
-  return js;
+  const watchFiles = [
+    ...new Set(
+      Object.keys(bundled.metafile?.inputs ?? {}).map((input) =>
+        resolve(absWorkingDir, input),
+      ),
+    ),
+  ];
+  return { js, watchFiles };
 }

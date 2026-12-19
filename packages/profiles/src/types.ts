@@ -68,7 +68,14 @@ export interface ProfileConfig {
   captureSelector?: string;
 }
 
+/** Reserved query params forwarded to the badge client as inert props. */
+export interface RenderOptions {
+  format?: string;
+  height?: string;
+  animation?: string;
+}
+
 /** A registered profile: validated metadata plus its HTML render helper. */
 export interface Profile extends ProfileConfig {
-  render(values: Record<string, string>): string;
+  render(values: Record<string, string>, options?: RenderOptions): string;
 }

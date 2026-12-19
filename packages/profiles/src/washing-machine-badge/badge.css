@@ -1,0 +1,72 @@
+@font-face {
+  font-family: "CustomFont";
+  src: url("../../fonts/AcPlus_IBM_BIOS.ttf") format("truetype");
+}
+
+.font-probe {
+  font-family: "CustomFont";
+  font-size: 1px;
+  position: absolute;
+  left: -9999px;
+  opacity: 0;
+}
+
+body {
+  margin: 0;
+  line-height: 1.625;
+  font-size: 42px;
+}
+
+.github-badge {
+    font-family: "CustomFont", sans-serif;
+    --panel-face: #808080;
+    position: relative;
+
+  display: flex;
+  width: fit-content;
+  box-sizing: border-box;
+
+  min-width: 600px;
+  min-height: 194px;
+  display: grid;
+}
+
+span{
+    white-space: nowrap;
+}
+
+.badge-main-part {
+    border-image: var(--frame-data) 117 57 76 515 fill / 117px 57px 76px 515px;
+    padding: 73px 40px 21px 236px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.wheel-container{
+    position: absolute;
+    left: 0;
+    top: 0;
+    height: 100%;
+    aspect-ratio: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.wheel-container .wheel {
+
+}
+
+.indicator-part {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    display: grid;
+    mix-blend-mode: overlay;
+}
+.indicator-part span{
+    visibility: hidden;
+}

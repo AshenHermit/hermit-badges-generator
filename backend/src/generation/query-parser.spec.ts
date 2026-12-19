@@ -26,12 +26,15 @@ describe('parseGenerateParams', () => {
 
     expect(result.templateId).toBe('mglaroute-badge');
     expect(result.animation).toBe('none');
-    expect(result.variables).toEqual(
-      params.resolve(manifests.get('mglaroute-badge'), {
+    expect(result.variables).toEqual({
+      ...params.resolve(manifests.get('mglaroute-badge'), {
         left: 'Hello',
         right: 'World',
       }),
-    );
+      format: 'png',
+      height: '60',
+      animation: 'none',
+    });
   });
 
   it('resolves animation-scoped variables for every format', () => {
@@ -65,12 +68,30 @@ describe('parseGenerateParams', () => {
   });
 
   it('ignores the reserved cache-buster parameter', () => {
-    expect(parse({ ...badge, _: '1' }).variables).toEqual(
-      params.resolve(manifests.get('mglaroute-badge'), {
+    expect(parse({ ...badge, _: '1' }).variables).toEqual({
+      ...params.resolve(manifests.get('mglaroute-badge'), {
         left: 'Hello',
         right: 'World',
       }),
-    );
+      format: 'png',
+      height: '60',
+      animation: 'none',
+    });
+  });
+
+  it('forwards format, height and animation as inert client props', () => {
+    expect(parse({ ...badge, format: 'webp', height: '120', animation: 'hue' })).toMatchObject({
+      variables: { format: 'webp', height: '120', animation: 'hue' },
+      definition: {
+        variables: expect.arrayContaining([
+          expect.objectContaining({ name: 'hueShift' }),
+        ]),
+      },
+    });
+    expect(
+      parse({ ...badge, format: 'webp', height: '120', animation: 'hue' })
+        .definition.variables.map((variable) => variable.name),
+    ).not.toContain('format');
   });
 
   it('defaults to the first profile and rejects none when none is not declared', () => {
@@ -174,9 +195,13 @@ describe('parseGenerateParams', () => {
     );
   });
 
-  it('never puts animation into the template variables', () => {
-    const result = parse({ ...badge, animation: 'hue' });
+  it('keeps animation as a client prop while preserving animation-scoped variables', () => {
+    const result = parse({ ...badge, animation: 'hue', hueShift: '90' });
 
-    expect(result.variables).not.toHaveProperty('animation');
+    expect(result.variables.animation).toBe('hue');
+    expect(result.variables.hueShift).toBe('90');
+    expect(result.definition.variables.map((variable) => variable.name)).not.toContain(
+      'animation',
+    );
   });
 });
