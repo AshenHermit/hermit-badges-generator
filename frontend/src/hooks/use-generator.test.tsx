@@ -46,11 +46,41 @@ describe("useGenerator", () => {
     expect(result.current.height).toBe(60);
     expect(result.current.dirty).toBe(false);
     expect(result.current.search).toContain("height=60");
+    expect(new URLSearchParams(result.current.search).has("_processor")).toBe(false);
     expect(result.current.previewUrl).toBe(result.current.linkUrl);
     expect(result.current.iframeUrl).toContain("/api/v1/generate/html?");
     expect(result.current.iframeUrl).toBe(
       buildAbsoluteHtmlUrl(result.current.search),
     );
+  });
+
+  it("puts the encoded processor config in applied URLs without baking expression results", () => {
+    const { result } = renderHook(() => useGenerator(template));
+    const initialUrl = result.current.previewUrl;
+
+    act(() =>
+      result.current.setProcessorConfig({
+        datasources: [],
+        code: "let indicatorColor = 'rgb(166, 255, 125)';",
+        expressionMode: { borderColor: true },
+        expressions: { borderColor: "indicatorColor" },
+      }),
+    );
+
+    expect(result.current.dirty).toBe(true);
+    expect(result.current.previewUrl).toBe(initialUrl);
+
+    act(() => result.current.apply());
+
+    const params = new URLSearchParams(result.current.search);
+    expect(params.get("_processor")).toBeTruthy();
+    expect(result.current.previewUrl).toBe(result.current.linkUrl);
+    expect(result.current.iframeUrl).toBe(
+      buildAbsoluteHtmlUrl(result.current.search),
+    );
+    expect(result.current.search).not.toContain("indicatorColor");
+    expect(result.current.search).not.toContain("rgb(166");
+    expect(result.current.values.borderColor).toBe("#0b0b0b");
   });
 
   it("marks parameter edits dirty but keeps the applied URL until apply", () => {

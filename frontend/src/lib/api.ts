@@ -82,12 +82,14 @@ export function buildGenerateSearch({
   height,
   values,
   animation,
+  processor,
 }: {
   template: string;
   format: BadgeFormat;
   height: number;
   values: ParameterValues;
   animation?: string;
+  processor?: string;
 }): string {
   const all: ParameterValues = {
     template,
@@ -96,6 +98,7 @@ export function buildGenerateSearch({
     ...values,
   };
   if (animation) all.animation = animation;
+  if (processor) all._processor = processor;
 
   const params = new URLSearchParams();
   for (const key of Object.keys(all).sort()) {

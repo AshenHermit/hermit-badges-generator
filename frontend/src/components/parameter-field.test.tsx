@@ -15,6 +15,49 @@ beforeAll(() => {
 });
 
 describe("ParameterField", () => {
+  it("switches to a whole-expression textarea and reports edits", () => {
+    const onExpressionModeChange = vi.fn();
+    const onExpressionChange = vi.fn();
+
+    render(
+      <ParameterField
+        parameter={{ name: "indicatorColor", type: "color", required: false }}
+        value="#000000"
+        onChange={vi.fn()}
+        expressionMode={true}
+        onExpressionModeChange={onExpressionModeChange}
+        expression="indicatorColor"
+        onExpressionChange={onExpressionChange}
+        error="bad expression"
+      />,
+    );
+
+    const textarea = screen.getByPlaceholderText("e.g. indicatorColor");
+    expect(textarea).toHaveValue("indicatorColor");
+    expect(screen.getByText("bad expression")).toBeInTheDocument();
+
+    fireEvent.change(textarea, { target: { value: "animation" } });
+    expect(onExpressionChange).toHaveBeenCalledWith("animation");
+
+    fireEvent.click(screen.getByRole("switch", { name: /indicatorColor/ }));
+    expect(onExpressionModeChange).toHaveBeenCalledWith(false);
+  });
+
+  it("renders the typed control when expression mode is off", () => {
+    render(
+      <ParameterField
+        parameter={{ name: "left", type: "string", required: true }}
+        value="Hi"
+        onChange={vi.fn()}
+        expressionMode={false}
+        onExpressionModeChange={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByPlaceholderText("left")).toHaveValue("Hi");
+    expect(screen.queryByPlaceholderText("e.g. indicatorColor")).toBeNull();
+  });
+
   it("renders select options and reports the chosen value", async () => {
     const onChange = vi.fn();
 

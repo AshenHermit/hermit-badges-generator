@@ -15,8 +15,15 @@ import {
   TabsTrigger,
 } from "@animate-ui/react/primitives/tabs";
 import { Check, Copy } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 
 import type { GeneratorApi } from "@/hooks/use-generator";
+import { evaluateParameters, fetchDatasource } from "@/lib/params-evaluator";
+import { EMPTY_PROCESSOR_CONFIG } from "@/lib/processor-config";
+import type {
+  DatasourceMap,
+  ProcessorConfig,
+} from "@/types/params-processor";
 import type { BadgeFormat, TemplateMetadata } from "@/types/template";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,8 +35,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import { GlassPanel } from "@/components/glass-panel";
 import { ParameterField } from "@/components/parameter-field";
+import { ParamsProcessorPanel } from "@/components/params-processor-panel";
 
 export interface GeneratorPanelProps {
   template: TemplateMetadata | null;
@@ -43,6 +53,73 @@ export function GeneratorPanel({ template, generator }: GeneratorPanelProps) {
   const profile = template?.animations?.find(
     (item) => item.slug === generator.animation,
   );
+
+  const [config, setConfig] = useState<ProcessorConfig>(EMPTY_PROCESSOR_CONFIG);
+  const [datasources, setDatasources] = useState<DatasourceMap>({});
+  const [datasourceErrors, setDatasourceErrors] = useState<Record<string, string>>({});
+  const [datasourcesLoading, setDatasourcesLoading] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let cancelled = false;
+    const entries = config.datasources.filter((ds) => ds.name && ds.url);
+
+    async function load() {
+      if (!cancelled) setDatasourcesLoading(true);
+      const next: DatasourceMap = {};
+      const errors: Record<string, string> = {};
+      await Promise.all(
+        entries.map(async (ds) => {
+          const result = await fetchDatasource(ds, controller.signal);
+          if (cancelled) return;
+          if ("root" in result) next[ds.name] = result;
+          else errors[ds.name] = result.error;
+        }),
+      );
+      if (!cancelled) {
+        setDatasources(next);
+        setDatasourceErrors(errors);
+        setDatasourcesLoading(false);
+      }
+    }
+    void load();
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [config.datasources]);
+
+  const evaluation = useMemo(
+    () =>
+      evaluateParameters(
+        config,
+        { ...generator.values, animation: generator.animation },
+        datasources,
+      ),
+    [config, generator.values, generator.animation, datasources],
+  );
+
+  useEffect(() => {
+    generator.setProcessorConfig(config);
+  }, [config, generator.setProcessorConfig]);
+
+  const allErrors = { ...datasourceErrors, ...evaluation.errors };
+
+  const fieldProps = (name: string) => ({
+    expressionMode: !!config.expressionMode[name],
+    onExpressionModeChange: (enabled: boolean) =>
+      setConfig((current) => ({
+        ...current,
+        expressionMode: { ...current.expressionMode, [name]: enabled },
+      })),
+    expression: config.expressions[name] ?? "",
+    onExpressionChange: (expression: string) =>
+      setConfig((current) => ({
+        ...current,
+        expressions: { ...current.expressions, [name]: expression },
+      })),
+    error: allErrors[name],
+  });
 
   return (
     <GlassPanel className="min-w-0 px-2.5 sm:px-3.5 py-5 sm:py-7 h-full w-full gap-4 grid grid-rows-[auto_1fr]">
@@ -149,6 +226,17 @@ export function GeneratorPanel({ template, generator }: GeneratorPanelProps) {
       <div className="overflow-auto absolute w-full h-full flex-1 px-2.5 sm:px-3.5 rounded-xl border border-white/10 bg-black/20 p-4">
 
 
+      {template ? (
+        <div className="mt-6">
+          <ParamsProcessorPanel
+            config={config}
+            onConfigChange={setConfig}
+            errors={allErrors}
+            loading={datasourcesLoading}
+          />
+        </div>
+      ) : null}
+
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="format">format</Label>
@@ -183,22 +271,72 @@ export function GeneratorPanel({ template, generator }: GeneratorPanelProps) {
 
       {template?.animations?.length ? (
         <div className="mt-4 space-y-2">
-          <Label htmlFor="animation">animation</Label>
-          <Select
-            value={generator.animation || template.animations[0].slug}
-            onValueChange={generator.setAnimation}
-          >
-            <SelectTrigger id="animation" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {template.animations.map((profile) => (
-                <SelectItem key={profile.slug} value={profile.slug}>
-                  {profile.slug}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <div className="flex items-center justify-between gap-3">
+            <Label htmlFor="animation">animation</Label>
+            <div className="flex items-center gap-2">
+              <Label
+                htmlFor="expression-animation"
+                className="text-xs text-muted-foreground"
+              >
+                expression
+              </Label>
+              <Switch
+                id="expression-animation"
+                checked={!!config.expressionMode.animation}
+                onCheckedChange={(enabled) =>
+                  setConfig((current) => ({
+                    ...current,
+                    expressionMode: {
+                      ...current.expressionMode,
+                      animation: enabled,
+                    },
+                  }))
+                }
+                aria-label="expression for animation"
+              />
+            </div>
+          </div>
+          {config.expressionMode.animation ? (
+            <>
+              <Textarea
+                id="animation-expression"
+                value={config.expressions.animation ?? ""}
+                placeholder="e.g. profile"
+                aria-label="animation expression"
+                aria-invalid={allErrors.animation ? true : undefined}
+                onChange={(event) =>
+                  setConfig((current) => ({
+                    ...current,
+                    expressions: {
+                      ...current.expressions,
+                      animation: event.target.value,
+                    },
+                  }))
+                }
+              />
+              {allErrors.animation ? (
+                <p className="text-xs text-destructive" role="alert">
+                  {allErrors.animation}
+                </p>
+              ) : null}
+            </>
+          ) : (
+            <Select
+              value={generator.animation || template.animations[0].slug}
+              onValueChange={generator.setAnimation}
+            >
+              <SelectTrigger id="animation" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {template.animations.map((profile) => (
+                  <SelectItem key={profile.slug} value={profile.slug}>
+                    {profile.slug}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
         </div>
       ) : null}
 
@@ -210,6 +348,7 @@ export function GeneratorPanel({ template, generator }: GeneratorPanelProps) {
               parameter={parameter}
               value={generator.values[parameter.name] ?? ""}
               onChange={(value) => generator.setParam(parameter.name, value)}
+              {...fieldProps(parameter.name)}
             />
           ))}
         </div>
@@ -227,6 +366,7 @@ export function GeneratorPanel({ template, generator }: GeneratorPanelProps) {
                 parameter={parameter}
                 value={generator.values[parameter.name] ?? ""}
                 onChange={(value) => generator.setParam(parameter.name, value)}
+                {...fieldProps(parameter.name)}
               />
             ))}
           </div>

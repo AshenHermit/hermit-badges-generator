@@ -37,7 +37,7 @@ export class GenerationController {
     description: 'Animation profile slug (see GET /api/v1/templates/:id)',
     schema: { type: 'string' },
   })
-  html(@RawQuery() query: Record<string, unknown>): string {
+  async html(@RawQuery() query: Record<string, unknown>): Promise<string> {
     return this.generationService.generateHtml(query);
   }
 

@@ -1,6 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import {
+  useMemo,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
 import {
   buildAbsoluteGenerateUrl,
   buildAbsoluteHtmlUrl,
@@ -9,6 +14,12 @@ import {
   defaultAnimationValues,
   defaultValues,
 } from "@/lib/api";
+import {
+  EMPTY_PROCESSOR_CONFIG,
+  encodeProcessorConfig,
+  hasProcessorConfig,
+} from "@/lib/processor-config";
+import type { ProcessorConfig } from "@/types/params-processor";
 import type {
   BadgeFormat,
   ParameterValues,
@@ -25,7 +36,9 @@ export interface GeneratorApi {
   format: BadgeFormat;
   height: number;
   animation: string;
+  processorConfig: ProcessorConfig;
   setParam: (name: string, value: string) => void;
+  setProcessorConfig: Dispatch<SetStateAction<ProcessorConfig>>;
   setFormat: (format: BadgeFormat) => void;
   setHeight: (height: number) => void;
   setAnimation: (slug: string) => void;
@@ -51,6 +64,9 @@ export function useGenerator(template: TemplateMetadata | null): GeneratorApi {
   const [height, setHeight] = useState(DEFAULT_HEIGHT);
   const [animation, setAnimationState] = useState(() =>
     template ? defaultAnimation(template) : "",
+  );
+  const [processorConfig, setProcessorConfig] = useState<ProcessorConfig>(
+    EMPTY_PROCESSOR_CONFIG,
   );
   const [appliedDraft, setAppliedDraft] = useState(() =>
     template
@@ -81,9 +97,12 @@ export function useGenerator(template: TemplateMetadata | null): GeneratorApi {
             height,
             values,
             animation,
+            processor: hasProcessorConfig(processorConfig)
+              ? encodeProcessorConfig(processorConfig)
+              : undefined,
           })
         : "",
-    [template, format, height, values, animation],
+    [template, format, height, values, animation, processorConfig],
   );
   const dirty = draftSearch !== appliedDraft;
   const url = appliedSearch ? buildAbsoluteGenerateUrl(appliedSearch) : "";
@@ -93,9 +112,11 @@ export function useGenerator(template: TemplateMetadata | null): GeneratorApi {
     format,
     height,
     animation,
+    processorConfig,
     setParam(name, value) {
       setValues((current) => ({ ...current, [name]: value }));
     },
+    setProcessorConfig,
     setFormat,
     setHeight,
     setAnimation(nextSlug) {

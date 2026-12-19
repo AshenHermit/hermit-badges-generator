@@ -8,6 +8,11 @@ import { TemplateService } from '../rendering/template.service';
 import { TemplateManifestService } from '../templates/template-manifest.service';
 import { TemplateParamsService } from '../templates/template-params.service';
 import { GenerationService } from './generation.service';
+import { fetchDatasources } from './datasource-fetcher';
+import { encodeProcessorConfig } from './processor-config';
+
+jest.mock('./datasource-fetcher');
+const mockedFetchDatasources = fetchDatasources as jest.MockedFunction<typeof fetchDatasources>;
 
 describe('GenerationService', () => {
   const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -124,6 +129,12 @@ describe('GenerationService', () => {
     };
     gifRenderer = { render: jest.fn() };
     service = makeService();
+    mockedFetchDatasources.mockReset();
+    mockedFetchDatasources.mockResolvedValue({
+      sources: {},
+      fingerprint: 'none',
+      failed: false,
+    });
     createKeySpy = jest.spyOn(CacheKeyFactory, 'create').mockReturnValue('cache-key');
   });
 
@@ -414,5 +425,68 @@ describe('GenerationService', () => {
     expect(badgeCache.get).not.toHaveBeenCalled();
     expect(badgeCache.set).not.toHaveBeenCalled();
     expect(prepare).toHaveBeenCalledTimes(1);
+  });
+
+  it('resolves expressions including animation at generation time', async () => {
+    const processor = encodeProcessorConfig({
+      version: 1,
+      datasources: [],
+      code: 'let name = "Expressed"; let slug = "hue";',
+      expressionMode: { left: true, animation: true },
+      expressions: { left: 'name', animation: 'slug' },
+    });
+
+    await service.generate(queryWith({ _processor: processor }));
+
+    expect(render).toHaveBeenCalledWith(
+      expect.objectContaining({
+        values: expect.objectContaining({ left: 'Expressed' }),
+        options: expectedOptions({ animation: 'hue' }),
+      }),
+    );
+  });
+
+  it('includes datasource fingerprint in the cache key', async () => {
+    mockedFetchDatasources.mockResolvedValueOnce({
+      sources: {},
+      fingerprint: 'changed-fingerprint',
+      failed: false,
+    });
+    const processor = encodeProcessorConfig({
+      version: 1,
+      datasources: [],
+      code: '',
+      expressionMode: {},
+      expressions: {},
+    });
+
+    await service.generate(queryWith({ _processor: processor }));
+
+    expect(CacheKeyFactory.create).toHaveBeenCalledWith(
+      '/api/v1/generate',
+      expect.objectContaining({ _ds: 'changed-fingerprint' }),
+    );
+  });
+
+  it('uses a minute-bucket fallback key when datasources fail', async () => {
+    mockedFetchDatasources.mockResolvedValueOnce({
+      sources: {},
+      fingerprint: 'ignored',
+      failed: true,
+    });
+    const processor = encodeProcessorConfig({
+      version: 1,
+      datasources: [],
+      code: '',
+      expressionMode: {},
+      expressions: {},
+    });
+
+    await service.generate(queryWith({ _processor: processor }));
+
+    expect(CacheKeyFactory.create).toHaveBeenCalledWith(
+      '/api/v1/generate',
+      expect.objectContaining({ _ds: expect.stringMatching(/^fallback:\d+$/) }),
+    );
   });
 });

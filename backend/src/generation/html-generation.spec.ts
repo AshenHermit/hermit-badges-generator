@@ -54,8 +54,8 @@ describe('GenerationService.generateHtml', () => {
     }
   });
 
-  it('returns substituted HTML with the asset base tag', () => {
-    const html = service.generateHtml(query);
+  it('returns substituted HTML with the asset base tag', async () => {
+    const html = await service.generateHtml(query);
 
     expect(html).toContain('Hello');
     expect(html).toContain('World');
@@ -64,8 +64,8 @@ describe('GenerationService.generateHtml', () => {
     );
   });
 
-  it('substitutes animation variables and drives the animation in the preview', () => {
-    const html = service.generateHtml({
+  it('substitutes animation variables and drives the animation in the preview', async () => {
+    const html = await service.generateHtml({
       template: 'mglaroute-badge',
       left: 'Hello',
       right: 'World',
@@ -84,8 +84,8 @@ describe('GenerationService.generateHtml', () => {
     expect(html).toContain('data-badge-animation="hue"');
   });
 
-  it('does not drive a preview without an animated profile', () => {
-    const html = service.generateHtml({
+  it('does not drive a preview without an animated profile', async () => {
+    const html = await service.generateHtml({
       template: 'mglaroute-badge',
       left: 'Hello',
       right: 'World',
@@ -95,8 +95,8 @@ describe('GenerationService.generateHtml', () => {
     expect(html).not.toContain('data-badge-animation=');
   });
 
-  it('does not render, transform, or cache the HTML', () => {
-    service.generateHtml(query);
+  it('does not render, transform, or cache the HTML', async () => {
+    await service.generateHtml(query);
 
     expect(rendererRegistry.get).not.toHaveBeenCalled();
     expect(badgeCache.get).not.toHaveBeenCalled();
@@ -105,20 +105,22 @@ describe('GenerationService.generateHtml', () => {
     expect(gifRenderer.render).not.toHaveBeenCalled();
   });
 
-  it('rejects invalid queries', () => {
-    expect(() =>
+  it('rejects invalid queries', async () => {
+    await expect(
       service.generateHtml({ ...query, template: 'nope' }),
-    ).toThrow();
-    expect(() => service.generateHtml({ ...query, color: 'red' })).toThrow();
-    expect(() =>
+    ).rejects.toThrow();
+    await expect(
+      service.generateHtml({ ...query, color: 'red' }),
+    ).rejects.toThrow();
+    await expect(
       service.generateHtml({ ...query, mystery: 'x' }),
-    ).toThrow();
+    ).rejects.toThrow();
   });
 
-  it('injects the live-preview bootstrap for a flagged animation in WATCH mode', () => {
+  it('injects the live-preview bootstrap for a flagged animation in WATCH mode', async () => {
     process.env.WATCH = 'true';
 
-    const html = service.generateHtml({
+    const html = await service.generateHtml({
       template: 'garrison-cat-badge',
       left: 'Hello',
       right: 'World',
@@ -130,8 +132,8 @@ describe('GenerationService.generateHtml', () => {
     );
   });
 
-  it('does not inject the live-preview bootstrap outside WATCH mode', () => {
-    const html = service.generateHtml({
+  it('does not inject the live-preview bootstrap outside WATCH mode', async () => {
+    const html = await service.generateHtml({
       template: 'garrison-cat-badge',
       left: 'Hello',
       right: 'World',
@@ -141,10 +143,10 @@ describe('GenerationService.generateHtml', () => {
     expect(html).not.toContain('data-badge-live-preview');
   });
 
-  it('does not inject the live-preview bootstrap for an unflagged animation in WATCH mode', () => {
+  it('does not inject the live-preview bootstrap for an unflagged animation in WATCH mode', async () => {
     process.env.WATCH = 'true';
 
-    const html = service.generateHtml({
+    const html = await service.generateHtml({
       template: 'mglaroute-badge',
       left: 'Hello',
       right: 'World',

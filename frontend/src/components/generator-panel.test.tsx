@@ -60,6 +60,13 @@ function stubGenerator(overrides: Partial<GeneratorApi> = {}): GeneratorApi {
     height: 60,
     animation: "",
     setParam: vi.fn(),
+    processorConfig: {
+      datasources: [],
+      code: "",
+      expressionMode: {},
+      expressions: {},
+    },
+    setProcessorConfig: vi.fn(),
     setFormat: vi.fn(),
     setHeight: vi.fn(),
     setAnimation: vi.fn(),
@@ -244,6 +251,54 @@ describe("GeneratorPanel", () => {
     await waitFor(() =>
       expect(writeText).toHaveBeenCalledWith((link as HTMLInputElement).value),
     );
+  });
+
+  test("expression fields put processor config into the applied URL", () => {
+    render(<Harness />);
+
+    fireEvent.click(screen.getByRole("switch", { name: "expression for left" }));
+    fireEvent.change(screen.getByPlaceholderText("e.g. indicatorColor"), {
+      target: { value: "'Resolved'" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+
+    const link = screen.getByLabelText("Generated link") as HTMLInputElement;
+    expect(new URLSearchParams(link.value.split("?")[1]).get("_processor")).toBeTruthy();
+    expect(link.value).not.toContain("left=Resolved");
+  });
+
+  test("animation supports an expression field", () => {
+    render(<Harness current={animatedTemplate} />);
+
+    fireEvent.click(screen.getByRole("switch", { name: "expression for animation" }));
+    fireEvent.change(screen.getByLabelText("animation expression"), {
+      target: { value: "'hue'" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+
+    const link = screen.getByLabelText("Generated link") as HTMLInputElement;
+    expect(new URLSearchParams(link.value.split("?")[1]).get("_processor")).toBeTruthy();
+  });
+
+  test("editor expression errors do not alter literal parameter values", () => {
+    render(<Harness />);
+    const initialLeft = new URLSearchParams(
+      (screen.getByLabelText("Generated link") as HTMLInputElement).value.split("?")[1],
+    ).get("left");
+
+    fireEvent.click(screen.getByRole("switch", { name: "expression for left" }));
+    fireEvent.change(screen.getByPlaceholderText("e.g. indicatorColor"), {
+      target: { value: "unknownVariable" },
+    });
+
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    const params = new URLSearchParams(
+      (screen.getByLabelText("Generated link") as HTMLInputElement).value.split("?")[1],
+    );
+    expect(params.get("left")).toBe(initialLeft);
+    expect(params.get("_processor")).toBeTruthy();
   });
 });
 

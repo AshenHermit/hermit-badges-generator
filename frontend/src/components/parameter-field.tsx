@@ -10,24 +10,70 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import type { TemplateParameter } from "@/types/template";
 
 export interface ParameterFieldProps {
   parameter: TemplateParameter;
   value: string;
   onChange: (value: string) => void;
+  expressionMode?: boolean;
+  onExpressionModeChange?: (enabled: boolean) => void;
+  expression?: string;
+  onExpressionChange?: (expression: string) => void;
+  error?: string;
 }
 
-export function ParameterField({ parameter, value, onChange }: ParameterFieldProps) {
+export function ParameterField({
+  parameter,
+  value,
+  onChange,
+  expressionMode = false,
+  onExpressionModeChange,
+  expression = "",
+  onExpressionChange,
+  error,
+}: ParameterFieldProps) {
   const labelId = `label-${parameter.name}`;
   const inputId = `param-${parameter.name}`;
+  const switchId = `expression-${parameter.name}`;
 
   return (
     <div className="space-y-2">
-      <Label id={labelId} htmlFor={parameter.type === "color" ? undefined : inputId}>
-        {parameter.name}
-      </Label>
-      {parameter.type === "select" ? (
+      <div className="flex items-center justify-between gap-3">
+        <Label id={labelId} htmlFor={expressionMode ? undefined : parameter.type === "color" ? undefined : inputId}>
+          {parameter.name}
+        </Label>
+        {onExpressionModeChange ? (
+          <div className="flex items-center gap-2">
+            <Label htmlFor={switchId} className="text-xs text-muted-foreground">
+              expression
+            </Label>
+            <Switch
+              id={switchId}
+              checked={expressionMode}
+              onCheckedChange={onExpressionModeChange}
+              aria-label={`expression for ${parameter.name}`}
+            />
+          </div>
+        ) : null}
+      </div>
+      {expressionMode ? (
+        <>
+          <Textarea
+            id={inputId}
+            value={expression}
+            placeholder="e.g. indicatorColor"
+            aria-labelledby={labelId}
+            aria-invalid={error ? true : undefined}
+            onChange={(event) => onExpressionChange?.(event.target.value)}
+          />
+          {error ? (
+            <p className="text-xs text-destructive" role="alert">{error}</p>
+          ) : null}
+        </>
+      ) : parameter.type === "select" ? (
         <Select value={value} onValueChange={onChange}>
           <SelectTrigger id={inputId} className="w-full">
             <SelectValue />

@@ -16,7 +16,14 @@ import { TemplateService } from '../rendering/template.service';
 import { NO_ANIMATION } from '../templates/template-definition';
 import { TemplateManifestService } from '../templates/template-manifest.service';
 import { TemplateParamsService } from '../templates/template-params.service';
-import { GenerateParams, parseGenerateParams } from './query-parser';
+import { fetchDatasources } from './datasource-fetcher';
+import { evaluateProcessor } from './processor-evaluator';
+import { decodeProcessorConfig } from './processor-config';
+import {
+  GenerateParams,
+  ParseOverrides,
+  parseGenerateParams,
+} from './query-parser';
 
 export interface GeneratedImage {
   image: Buffer;
@@ -42,8 +49,51 @@ export class GenerationService {
     this.fresh = isFreshTemplate();
   }
 
+  private literalValues(rawQuery: Record<string, unknown>): Record<string, string> {
+    const values: Record<string, string> = {};
+    for (const [key, value] of Object.entries(rawQuery)) {
+      if (
+        key === 'template' ||
+        key === 'format' ||
+        key === 'height' ||
+        key === 'animation' ||
+        key === '_' ||
+        key === '_processor'
+      ) {
+        continue;
+      }
+      if (typeof value === 'string') values[key] = value;
+    }
+    return values;
+  }
+
+  private async resolveProcessor(rawQuery: Record<string, unknown>): Promise<{
+    overrides: ParseOverrides;
+    fingerprint?: string;
+  }> {
+    const config = decodeProcessorConfig(rawQuery._processor);
+    const fetched = await fetchDatasources(config);
+    const evaluated = await evaluateProcessor(
+      config,
+      this.literalValues(rawQuery),
+      fetched.sources,
+    );
+    return {
+      overrides: {
+        animation: config?.expressionMode.animation
+          ? evaluated.values.animation
+          : undefined,
+        variables: evaluated.values,
+      },
+      fingerprint: fetched.failed
+        ? `fallback:${Math.floor(Date.now() / 60000)}`
+        : fetched.fingerprint,
+    };
+  }
+
   async generate(rawQuery: Record<string, unknown>): Promise<GeneratedImage> {
-    const query = this.parse(rawQuery);
+    const { overrides, fingerprint } = await this.resolveProcessor(rawQuery);
+    const query = this.parse(rawQuery, overrides, fingerprint);
     try {
       return await this.generateParsed(query);
     } catch (error) {
@@ -65,6 +115,7 @@ export class GenerationService {
       template: query.templateId,
       ...renderOptions,
       ...query.variables,
+      _ds: query.fingerprint ?? 'none',
     });
 
     if (!this.fresh) {
@@ -109,8 +160,9 @@ export class GenerationService {
     return { image, format: query.format };
   }
 
-  generateHtml(rawQuery: Record<string, unknown>): string {
-    const query = this.parse(rawQuery);
+  async generateHtml(rawQuery: Record<string, unknown>): Promise<string> {
+    const { overrides } = await this.resolveProcessor(rawQuery);
+    const query = this.parse(rawQuery, overrides);
     const html = this.templates.withBase(
       this.templates.renderHtml(query.definition, query.variables, {
         format: query.format,
@@ -138,7 +190,12 @@ export class GenerationService {
     return html.replace(/<\/body>/i, `${script}</body>`);
   }
 
-  parse(rawQuery: Record<string, unknown>): GenerateParams {
-    return parseGenerateParams(rawQuery, this.manifests, this.params);
+  parse(
+    rawQuery: Record<string, unknown>,
+    overrides: ParseOverrides = {},
+    fingerprint?: string,
+  ): GenerateParams {
+    const parsed = parseGenerateParams(rawQuery, this.manifests, this.params, overrides);
+    return { ...parsed, fingerprint };
   }
 }

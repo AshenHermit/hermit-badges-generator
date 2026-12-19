@@ -21,6 +21,13 @@ export interface GenerateParams {
   /** Definition with the selected profile's variables merged in. */
   definition: TemplateDefinition;
   variables: ResolvedValues;
+  /** Datasource fingerprint used to vary the cache key. */
+  fingerprint?: string;
+}
+
+export interface ParseOverrides {
+  animation?: string;
+  variables?: Record<string, string>;
 }
 
 function stringParam(raw: Record<string, unknown>, key: string): string | undefined {
@@ -36,6 +43,7 @@ export function parseGenerateParams(
   query: Record<string, unknown>,
   manifests: TemplateManifestService,
   params: TemplateParamsService,
+  overrides: ParseOverrides = {},
 ): GenerateParams {
   const templateId = stringParam(query, 'template');
   if (templateId === undefined) {
@@ -60,7 +68,7 @@ export function parseGenerateParams(
   }
 
   const definition = manifests.get(templateId);
-  const requestedAnimation = stringParam(query, 'animation');
+  const requestedAnimation = overrides.animation ?? stringParam(query, 'animation');
   if (
     requestedAnimation !== undefined &&
     !(definition.animations ?? []).some(
@@ -89,10 +97,16 @@ export function parseGenerateParams(
       key !== 'format' &&
       key !== 'height' &&
       key !== 'animation' &&
-      key !== '_'
+      key !== '_' &&
+      key !== '_processor'
     ) {
       variables[key] = value;
     }
+  }
+
+  const resolvedVariables = { ...variables, ...overrides.variables };
+  for (const reserved of ['template', 'format', 'height', 'animation', '_', '_processor']) {
+    delete resolvedVariables[reserved];
   }
 
   return {
@@ -102,7 +116,7 @@ export function parseGenerateParams(
     animation,
     definition: effectiveDefinition,
     variables: {
-      ...params.resolve(effectiveDefinition, variables),
+      ...params.resolve(effectiveDefinition, resolvedVariables),
       // Reserved params become inert client props, never manifest variables.
       format,
       height: String(height),
