@@ -70,6 +70,7 @@ function stubGenerator(overrides: Partial<GeneratorApi> = {}): GeneratorApi {
     setFormat: vi.fn(),
     setHeight: vi.fn(),
     setAnimation: vi.fn(),
+    loadParsed: vi.fn(),
     dirty: false,
     watch: false,
     apply: vi.fn(),
@@ -250,6 +251,35 @@ describe("GeneratorPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Copy" }));
     await waitFor(() =>
       expect(writeText).toHaveBeenCalledWith((link as HTMLInputElement).value),
+    );
+  });
+
+  test("Copy editor link copies the wrapped editor URL", async () => {
+    render(<Harness />);
+    const link = screen.getByLabelText("Generated link");
+    fireEvent.click(screen.getByRole("button", { name: "Copy editor link" }));
+    await waitFor(() =>
+      expect(writeText).toHaveBeenCalledWith(
+        `${window.location.origin}${window.location.pathname}?url=${encodeURIComponent(
+          (link as HTMLInputElement).value,
+        )}`,
+      ),
+    );
+  });
+
+  test("parse errors are shown as a banner", () => {
+    render(
+      <GeneratorPanel
+        template={template}
+        generator={stubGenerator()}
+        parseErrors={["height: must be an integer", "bogus: unknown parameter"]}
+      />,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "height: must be an integer",
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "bogus: unknown parameter",
     );
   });
 

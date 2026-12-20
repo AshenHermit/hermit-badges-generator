@@ -1,27 +1,59 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 
 import { GeneratorPanel } from "@/components/generator-panel";
 import { TemplateList } from "@/components/template-list";
-import { useGenerator } from "@/hooks/use-generator";
+import {
+  useGenerator,
+  type GeneratorInitialState,
+} from "@/hooks/use-generator";
 import { getTemplate, listTemplates } from "@/lib/api";
+import {
+  parseGenerateUrl,
+  validateParsedLink,
+  type ParsedBadgeLink,
+} from "@/lib/url-parser";
 import type { TemplateMetadata } from "@/types/template";
 
 function SelectedGenerator({
   template,
+  initialState,
+  parseErrors,
 }: {
   template: TemplateMetadata | null;
+  initialState?: GeneratorInitialState;
+  parseErrors?: string[];
 }) {
-  const generator = useGenerator(template);
-  return <GeneratorPanel template={template} generator={generator} />;
+  const generator = useGenerator(template, initialState);
+  return (
+    <GeneratorPanel
+      template={template}
+      generator={generator}
+      parseErrors={parseErrors}
+    />
+  );
 }
 
-export default function Home() {
+interface PendingApply {
+  templateId: string;
+  state: GeneratorInitialState;
+  errors: string[];
+}
+
+function HomeContent() {
+  const searchParams = useSearchParams();
+  const urlParam = searchParams?.get("url") ?? null;
+
   const [templates, setTemplates] = useState<TemplateMetadata[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [applyNonce, setApplyNonce] = useState(0);
+  const [pending, setPending] = useState<PendingApply | null>(null);
+  const [parseErrors, setParseErrors] = useState<string[]>([]);
+  const urlAppliedRef = useRef(false);
 
   const load = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
@@ -31,17 +63,13 @@ export default function Home() {
       const result = await Promise.all(
         ids.map((id) => getTemplate(id, signal)),
       );
+      if (signal?.aborted) return;
       setTemplates(result);
-      setSelectedId((current) =>
-        result.some((item) => item.id === current)
-          ? current
-          : (result[0]?.id ?? null),
-      );
-    } catch (cause) {
-      if ((cause as Error).name === "AbortError") return;
-      setError((cause as Error).message || "Failed to load templates");
+    } catch (err) {
+      if (signal?.aborted) return;
+      setError(err instanceof Error ? err.message : "Failed to load templates");
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, []);
 
@@ -51,7 +79,76 @@ export default function Home() {
     return () => controller.abort();
   }, [load]);
 
+  useEffect(() => {
+    if (urlAppliedRef.current || loading || templates.length === 0 || !urlParam) {
+      return;
+    }
+    urlAppliedRef.current = true;
+    const parsed = parseGenerateUrl(urlParam);
+    const template = templates.find((item) => item.id === parsed.template);
+    if (!template) {
+      setParseErrors([
+        ...parsed.errors,
+        parsed.template
+          ? `Template not found: ${parsed.template}`
+          : "Template not found",
+      ]);
+      return;
+    }
+    const validated = validateParsedLink(parsed, template);
+    setSelectedId(template.id);
+    setPending({
+      templateId: template.id,
+      state: {
+        values: validated.values,
+        format: parsed.format,
+        height: parsed.height,
+        animation: validated.animation,
+        processorConfig: validated.processorConfig,
+      },
+      errors: validated.errors,
+    });
+    setParseErrors(validated.errors);
+    setApplyNonce((value) => value + 1);
+  }, [loading, templates, urlParam]);
+
+  const handleSelect = useCallback((id: string) => {
+    setSelectedId(id);
+    setPending(null);
+    setParseErrors([]);
+  }, []);
+
+  const handleOpenParsed = useCallback(
+    (parsed: ParsedBadgeLink): string | null => {
+      const template = templates.find((item) => item.id === parsed.template);
+      if (!template) {
+        return `Template not found: ${parsed.template || "(empty)"}`;
+      }
+      const validated = validateParsedLink(parsed, template);
+      setSelectedId(template.id);
+      setPending({
+        templateId: template.id,
+        state: {
+          values: validated.values,
+          format: parsed.format,
+          height: parsed.height,
+          animation: validated.animation,
+          processorConfig: validated.processorConfig,
+        },
+        errors: validated.errors,
+      });
+      setParseErrors(validated.errors);
+      setApplyNonce((value) => value + 1);
+      return null;
+    },
+    [templates],
+  );
+
   const selected = templates.find((item) => item.id === selectedId) ?? null;
+  const activePending =
+    pending && selected && pending.templateId === selected.id
+      ? pending
+      : null;
 
   return (
     <main className="relative z-10 mx-auto  min-h-screen max-h-screen w-full max-w-6xl  px-4 py-10 grid grid-cols-1 items-start gap-6 sm:grid-cols-[22rem_1fr]">
@@ -68,15 +165,29 @@ export default function Home() {
           <TemplateList
             templates={templates}
             selectedId={selectedId}
-            onSelect={setSelectedId}
+            onSelect={handleSelect}
             loading={loading}
             error={error}
             onRetry={() => void load()}
+            onOpenParsed={handleOpenParsed}
             className="absolute w-full h-full"
           />
         </div>
       </div>
-      <SelectedGenerator key={selected?.id ?? "none"} template={selected} />
+      <SelectedGenerator
+        key={`${selected?.id ?? "none"}:${applyNonce}`}
+        template={selected}
+        initialState={activePending?.state}
+        parseErrors={parseErrors}
+      />
     </main>
+  );
+}
+
+export default function Home() {
+  return (
+    <Suspense fallback={null}>
+      <HomeContent />
+    </Suspense>
   );
 }

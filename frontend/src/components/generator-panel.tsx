@@ -40,16 +40,22 @@ import { Textarea } from "@/components/ui/textarea";
 import { GlassPanel } from "@/components/glass-panel";
 import { ParameterField } from "@/components/parameter-field";
 import { ParamsProcessorPanel } from "@/components/params-processor-panel";
+import { buildEditorLink, isEditorLinkTooLong } from "@/lib/url-parser";
 
 export interface GeneratorPanelProps {
   template: TemplateMetadata | null;
   generator: GeneratorApi;
+  parseErrors?: string[];
 }
 
 const TAB_TRIGGER_CLASS =
   "data-[state=active]:text-foreground text-muted-foreground inline-flex h-[calc(100%-1px)] w-full flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium whitespace-nowrap transition-colors duration-500 ease-in-out focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] focus-visible:outline-ring focus-visible:outline-1 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
 
-export function GeneratorPanel({ template, generator }: GeneratorPanelProps) {
+export function GeneratorPanel({
+  template,
+  generator,
+  parseErrors = [],
+}: GeneratorPanelProps) {
   const profile = template?.animations?.find(
     (item) => item.slug === generator.animation,
   );
@@ -128,8 +134,23 @@ export function GeneratorPanel({ template, generator }: GeneratorPanelProps) {
           {template?.id ?? "No template selected"}
         </h1>
 
+      {parseErrors.length > 0 && (
+        <div
+          role="alert"
+          className="mt-3 rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs text-red-200"
+        >
+          <p className="font-medium">Some URL fields could not be applied:</p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-4">
+            {parseErrors.map((error) => (
+              <li key={error}>{error}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       <Tabs defaultValue="render" className="mt-6 flex w-full flex-col gap-2">
-        <TabsHighlight className="absolute z-0 inset-0 rounded-md border border-transparent bg-background shadow-sm dark:border-input dark:bg-input/30">
+        <div className="flex items-center justify-between gap-2">
+        <TabsHighlight className="relative z-0 rounded-md border border-transparent bg-background shadow-sm dark:border-input dark:bg-input/30">
           <TabsList className="bg-muted text-muted-foreground inline-flex h-9 w-fit items-center justify-center rounded-lg p-[3px]">
             <TabsHighlightItem value="render" className="flex-1">
               <TabsTrigger value="render" className={TAB_TRIGGER_CLASS}>
@@ -143,6 +164,34 @@ export function GeneratorPanel({ template, generator }: GeneratorPanelProps) {
             </TabsHighlightItem>
           </TabsList>
         </TabsHighlight>
+        {(() => {
+          const editorLink = generator.linkUrl
+            ? buildEditorLink(generator.linkUrl)
+            : "";
+          const tooLong = editorLink !== "" && isEditorLinkTooLong(editorLink);
+          return (
+            <CopyButton
+              type="button"
+              content={editorLink}
+              disabled={!editorLink || tooLong}
+              aria-label="Copy editor link"
+              title={
+                tooLong
+                  ? "Editor link is too long"
+                  : editorLink
+                    ? "Copy editor link"
+                    : "No template selected"
+              }
+              className={buttonVariants({ variant: "outline", size: "icon" })}
+            >
+              <CopyButtonIcon
+                icon={<Copy className="size-4" />}
+                copiedIcon={<Check className="size-4" />}
+              />
+            </CopyButton>
+          );
+        })()}
+        </div>
 
         <div className="flex min-h-48 w-full items-center justify-center rounded-xl border border-white/10 bg-black/20 p-4">
           <TabsContents className="w-full">

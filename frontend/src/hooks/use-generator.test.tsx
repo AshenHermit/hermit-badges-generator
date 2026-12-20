@@ -230,4 +230,65 @@ describe("useGenerator in watch mode", () => {
 
     expect(result.current.previewUrl).toBe(initialUrl);
   });
+
+  it("applies loadParsed in one batch and resets dirty", () => {
+    const { result } = renderHook(() => useGenerator(animatedTemplate));
+
+    act(() =>
+      result.current.loadParsed({
+        values: { left: "Parsed", right: "Badge", hueShift: "90" },
+        format: "gif",
+        height: 80,
+        animation: "hue",
+        processorConfig: {
+          datasources: [
+            { id: "ds1", name: "deploy", url: "https://img.shields.io/x.svg" },
+          ],
+          code: "let x = 1;",
+          expressionMode: { left: true },
+          expressions: { left: "'x'" },
+        },
+      }),
+    );
+
+    expect(result.current.values).toMatchObject({
+      left: "Parsed",
+      right: "Badge",
+      hueShift: "90",
+    });
+    expect(result.current.format).toBe("gif");
+    expect(result.current.height).toBe(80);
+    expect(result.current.animation).toBe("hue");
+    expect(result.current.processorConfig.datasources).toHaveLength(1);
+    expect(result.current.dirty).toBe(false);
+    const search = new URLSearchParams(result.current.search);
+    expect(search.get("format")).toBe("gif");
+    expect(search.get("height")).toBe("80");
+    expect(search.get("animation")).toBe("hue");
+    expect(search.get("left")).toBe("Parsed");
+    expect(search.get("_processor")).toBeTruthy();
+  });
+
+  it("supports initialState for ?url startup", () => {
+    const { result } = renderHook(() =>
+      useGenerator(template, {
+        values: { left: "Start", right: "State" },
+        format: "webp",
+        height: 120,
+        animation: "",
+        processorConfig: {
+          datasources: [],
+          code: "",
+          expressionMode: {},
+          expressions: {},
+        },
+      }),
+    );
+
+    expect(result.current.values).toMatchObject({ left: "Start", right: "State" });
+    expect(result.current.format).toBe("webp");
+    expect(result.current.height).toBe(120);
+    expect(result.current.dirty).toBe(false);
+    expect(result.current.search).toContain("format=webp");
+  });
 });

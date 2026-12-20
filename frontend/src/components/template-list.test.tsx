@@ -72,9 +72,11 @@ test("selects a template and exposes the selected state", () => {
     />,
   );
 
-  const buttons = screen.getAllByRole("button");
-  expect(buttons[0]).toHaveAttribute("aria-pressed", "true");
-  fireEvent.click(buttons[1]);
+  expect(screen.getByRole("button", { name: "Use hermit-frame" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Use simple-badge" }));
   expect(onSelect).toHaveBeenCalledWith("simple-badge");
 });
 
@@ -110,6 +112,22 @@ test("shows the error message and retries", () => {
   expect(screen.getByText("API is down")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: /retry/i }));
   expect(onRetry).toHaveBeenCalledTimes(1);
+});
+
+test("has a Parse URL button that opens the dialog", () => {
+  render(
+    <TemplateList
+      templates={templates}
+      selectedId={null}
+      onSelect={noop}
+      loading={false}
+      error={null}
+      onRetry={noop}
+    />,
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Parse URL" }));
+  expect(screen.getByRole("dialog", { name: "Parse URL" })).toBeInTheDocument();
 });
 
 test("renders an empty state when there are no templates", () => {

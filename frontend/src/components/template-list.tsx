@@ -6,6 +6,8 @@ import { GlassPanel } from "@/components/glass-panel";
 import { Button } from "@/components/ui/button";
 import { buildThumbnailUrl } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { ParseUrlDialog } from "@/components/parse-url-dialog";
+import type { ParsedBadgeLink } from "@/lib/url-parser";
 import type { TemplateMetadata } from "@/types/template";
 import React from "react";
 
@@ -16,6 +18,7 @@ export interface TemplateListProps {
   loading: boolean;
   error: string | null;
   onRetry: () => void;
+  onOpenParsed?: (parsed: ParsedBadgeLink) => string | null;
   className?: string;
 }
 
@@ -26,8 +29,10 @@ export function TemplateList({
   loading,
   error,
   onRetry,
+  onOpenParsed,
   className,
 }: TemplateListProps) {
+  const [parseOpen, setParseOpen] = React.useState(false);
   const panelRef = React.useRef<HTMLDivElement>(null);
   const animateCB = React.useCallback((time: number) => {
     if (panelRef.current) {
@@ -70,10 +75,28 @@ export function TemplateList({
       )}
       ref={panelRef}
     >
-      <header>
-        <h2 className="text-base font-semibold">Templates</h2>
-        <p className="text-xs text-neutral-400">Join in!</p>
+      <header className="flex items-start justify-between gap-2">
+        <div>
+          <h2 className="text-base font-semibold">Templates</h2>
+          <p className="text-xs text-neutral-400">Join in!</p>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-label="Parse URL"
+          onClick={() => setParseOpen(true)}
+        >
+          Parse URL
+        </Button>
       </header>
+
+      <ParseUrlDialog
+        open={parseOpen}
+        onClose={() => setParseOpen(false)}
+        onOpenTemplate={onOpenParsed ?? (() => "Template opening is unavailable")}
+        templates={templates.map((template) => template.id)}
+      />
 
       {loading ? (
         <p role="status" className="text-sm text-neutral-400">

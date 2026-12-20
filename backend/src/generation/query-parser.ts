@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { DEFAULT_FORMAT, DEFAULT_HEIGHT, MAX_HEIGHT } from '@badges/badge-url';
 import { ImageFormat } from '../rendering/image-transformer';
 import { TemplateDefinition } from '../templates/template-definition';
 import { TemplateManifestService } from '../templates/template-manifest.service';
@@ -8,9 +9,7 @@ import {
 } from '../templates/template-params.service';
 import { defaultAnimationSlug, invalid } from '../templates/template-definition';
 
-export const DEFAULT_FORMAT: ImageFormat = 'png';
-export const DEFAULT_HEIGHT = 60;
-const MAX_HEIGHT = 1000;
+export { DEFAULT_FORMAT, DEFAULT_HEIGHT } from '@badges/badge-url';
 
 export interface GenerateParams {
   templateId: string;
