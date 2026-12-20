@@ -237,6 +237,44 @@ describe('GenerationService', () => {
     );
   });
 
+  it('includes the manifest version in the cache key', async () => {
+    await service.generate(queryWith());
+
+    expect(createKeySpy).toHaveBeenCalledWith(
+      '/api/v1/generate',
+      expect.objectContaining({ _v: definition.version }),
+    );
+  });
+
+  it('changes the cache key when the manifest version changes', async () => {
+    createKeySpy.mockRestore();
+    const getSpy = jest.spyOn(manifests, 'get');
+    await service.generate(queryWith());
+    getSpy.mockReturnValue({ ...definition, version: '1.0.1' });
+    await service.generate(queryWith());
+
+    const firstKey = (badgeCache.get as jest.Mock).mock.calls[0][0];
+    const secondKey = (badgeCache.get as jest.Mock).mock.calls[1][0];
+    expect(firstKey).not.toBe(secondKey);
+    expect(badgeCache.set).toHaveBeenCalledTimes(2);
+    getSpy.mockRestore();
+    createKeySpy = jest.spyOn(CacheKeyFactory, 'create').mockReturnValue('cache-key');
+  });
+
+  it('rejects a user-supplied version query parameter instead of using it for the cache key', async () => {
+    await expect(service.generate(queryWith({ version: '9.9.9' }))).rejects.toThrow(
+      /unknown query parameter/,
+    );
+    expect(createKeySpy).not.toHaveBeenCalled();
+  });
+
+  it('rejects a user-supplied _v query parameter instead of using it for the cache key', async () => {
+    await expect(service.generate(queryWith({ _v: '9.9.9' }))).rejects.toThrow(
+      /unknown query parameter/,
+    );
+    expect(createKeySpy).not.toHaveBeenCalled();
+  });
+
   it('passes distinct format and height values to the cache key factory', async () => {
     await service.generate(queryWith());
     await service.generate(queryWith({ format: 'webp', height: 80 }));

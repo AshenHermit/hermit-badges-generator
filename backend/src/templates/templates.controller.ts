@@ -56,6 +56,7 @@ export class TemplatesController {
     const definition = this.manifests.get(id);
     return {
       id: definition.id,
+      version: definition.version,
       ...(definition.animations
         ? { animations: definition.animations.map(toAnimation) }
         : {}),

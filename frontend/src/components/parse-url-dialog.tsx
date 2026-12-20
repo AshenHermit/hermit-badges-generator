@@ -157,6 +157,7 @@ export function ParseUrlDialog({
                 setRaw(event.target.value);
                 setOpenError(null);
               }}
+              className="max-h-0"
               placeholder="http://localhost:3000/api/v1/generate?template=..."
               rows={3}
             />

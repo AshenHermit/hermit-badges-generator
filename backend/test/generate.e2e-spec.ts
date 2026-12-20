@@ -249,6 +249,7 @@ describe('template parameters endpoint', () => {
       .expect(200);
 
     expect(res.body.id).toBe('mglaroute-badge');
+    expect(res.body.version).toBe('1.0.0');
     expect(res.body.animations).toEqual([
       { slug: 'none' },
       {

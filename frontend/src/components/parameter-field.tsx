@@ -1,6 +1,7 @@
 "use client";
 
 import { ColorPicker } from "@/components/reui/color-picker";
+import { CodeEditor } from "@/components/code-editor";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -11,7 +12,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
 import type { TemplateParameter } from "@/types/template";
 
 export interface ParameterFieldProps {
@@ -22,6 +22,7 @@ export interface ParameterFieldProps {
   onExpressionModeChange?: (enabled: boolean) => void;
   expression?: string;
   onExpressionChange?: (expression: string) => void;
+  expressionNames?: string[];
   error?: string;
 }
 
@@ -33,6 +34,7 @@ export function ParameterField({
   onExpressionModeChange,
   expression = "",
   onExpressionChange,
+  expressionNames = ["datasources"],
   error,
 }: ParameterFieldProps) {
   const labelId = `label-${parameter.name}`;
@@ -61,13 +63,13 @@ export function ParameterField({
       </div>
       {expressionMode ? (
         <>
-          <Textarea
-            id={inputId}
+          <CodeEditor
             value={expression}
+            onChange={(next) => onExpressionChange?.(next)}
+            names={expressionNames}
             placeholder="e.g. indicatorColor"
-            aria-labelledby={labelId}
-            aria-invalid={error ? true : undefined}
-            onChange={(event) => onExpressionChange?.(event.target.value)}
+            ariaLabelledBy={labelId}
+            invalid={Boolean(error)}
           />
           {error ? (
             <p className="text-xs text-destructive" role="alert">{error}</p>

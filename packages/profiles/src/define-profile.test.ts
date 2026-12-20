@@ -6,10 +6,54 @@ const INVALID = /Invalid profile manifest/;
 const BASE_VARIABLES = [{ name: 'left', type: 'string', required: true }] as const;
 
 describe('defineProfile validation', () => {
+  it.each(['', '1', '1.2', '1.2.3.4', '01.2.3', '1.02.3', '-1.0.0', 'v1.0.0'])(
+    'rejects an invalid version %j',
+    (version) => {
+      expect(() =>
+        defineProfile({
+          id: 'test',
+          version,
+          variables: [...BASE_VARIABLES],
+        }),
+      ).toThrow(/Invalid profile manifest: version:/);
+    },
+  );
+
+  it('rejects a non-string version', () => {
+    expect(() =>
+      defineProfile({
+        id: 'test',
+        version: 1 as never,
+        variables: [...BASE_VARIABLES],
+      }),
+    ).toThrow(/Invalid profile manifest: version:/);
+  });
+
+  it('rejects a missing version', () => {
+    expect(() =>
+      defineProfile({
+        id: 'test',
+        variables: [...BASE_VARIABLES],
+      } as never),
+    ).toThrow(/Invalid profile manifest: version:/);
+  });
+
+  it('accepts a semver version', () => {
+    expect(() =>
+      defineProfile({
+        id: 'test',
+        version: '1.2.3',
+        variables: [...BASE_VARIABLES],
+      }),
+    ).not.toThrow();
+  });
+
   it('rejects a reserved variable name', () => {
     expect(() =>
       defineProfile({
         id: 'test',
+
+        version: '1.0.0',
         variables: [{ name: 'template', type: 'string', required: true }],
       }),
     ).toThrow(INVALID);
@@ -19,6 +63,8 @@ describe('defineProfile validation', () => {
     expect(() =>
       defineProfile({
         id: 'test',
+
+        version: '1.0.0',
         variables: [
           { name: 'left', type: 'string', required: true },
           { name: 'left', type: 'string', required: true },
@@ -31,6 +77,8 @@ describe('defineProfile validation', () => {
     expect(() =>
       defineProfile({
         id: 'test',
+
+        version: '1.0.0',
         variables: [{ name: 'left', type: 'string', required: true, default: 'x' }],
       }),
     ).toThrow(INVALID);
@@ -40,6 +88,8 @@ describe('defineProfile validation', () => {
     expect(() =>
       defineProfile({
         id: 'test',
+
+        version: '1.0.0',
         variables: [{ name: 'left', type: 'string', required: false }],
       }),
     ).toThrow(INVALID);
@@ -49,6 +99,8 @@ describe('defineProfile validation', () => {
     expect(() =>
       defineProfile({
         id: 'test',
+
+        version: '1.0.0',
         variables: [
           {
             name: 'choice',
@@ -66,6 +118,8 @@ describe('defineProfile validation', () => {
     expect(() =>
       defineProfile({
         id: 'test',
+
+        version: '1.0.0',
         variables: [...BASE_VARIABLES],
         animations: [{ slug: 'hue', fps: 0, durationMs: 2000 }],
       }),
@@ -76,6 +130,8 @@ describe('defineProfile validation', () => {
     expect(() =>
       defineProfile({
         id: 'test',
+
+        version: '1.0.0',
         variables: [...BASE_VARIABLES],
         animations: [{ slug: 'hue', fps: 60, durationMs: 10001 }],
       }),
@@ -86,6 +142,8 @@ describe('defineProfile validation', () => {
     expect(() =>
       defineProfile({
         id: 'test',
+
+        version: '1.0.0',
         variables: [...BASE_VARIABLES],
         animations: [{ slug: 'Bad_Slug' }],
       }),
@@ -96,6 +154,8 @@ describe('defineProfile validation', () => {
     expect(() =>
       defineProfile({
         id: 'test',
+
+        version: '1.0.0',
         variables: [...BASE_VARIABLES],
         animations: [{ slug: 'none' }, { slug: 'none' }],
       }),
@@ -106,6 +166,8 @@ describe('defineProfile validation', () => {
     expect(() =>
       defineProfile({
         id: 'test',
+
+        version: '1.0.0',
         variables: [...BASE_VARIABLES],
         animations: [
           {
@@ -123,6 +185,8 @@ describe('defineProfile validation', () => {
     expect(() =>
       defineProfile({
         id: 'test',
+
+        version: '1.0.0',
         variables: [...BASE_VARIABLES],
         animations: [{ slug: 'hue', fps: 24, durationMs: 2000, livePreview: 'yes' as never }],
       }),
@@ -133,6 +197,8 @@ describe('defineProfile validation', () => {
     expect(() =>
       defineProfile({
         id: 'test',
+
+        version: '1.0.0',
         variables: [...BASE_VARIABLES],
         animations: [{ slug: 'hue', fps: 24, durationMs: 2000, sourceFromDom: 1 as never }],
       }),
@@ -143,6 +209,8 @@ describe('defineProfile validation', () => {
     expect(() =>
       defineProfile({
         id: 'test',
+
+        version: '1.0.0',
         variables: [...BASE_VARIABLES],
         animations: [
           {
@@ -163,6 +231,8 @@ describe('defineProfile validation', () => {
     expect(() =>
       defineProfile({
         id: 'test',
+
+        version: '1.0.0',
         variables: [...BASE_VARIABLES],
         animations: [
           {
@@ -182,6 +252,8 @@ describe('defineProfile validation', () => {
   it('preserves an authored frame manifest', () => {
     const config = defineProfile({
       id: 'test',
+
+      version: '1.0.0',
       variables: [...BASE_VARIABLES],
       animations: [
         {
@@ -205,6 +277,8 @@ describe('defineProfile validation', () => {
   it('preserves host capability flags on a valid animation', () => {
     const config = {
       id: 'test',
+
+      version: '1.0.0',
       variables: [...BASE_VARIABLES],
       animations: [
         { slug: 'hue', fps: 8, durationMs: 1000, livePreview: true, sourceFromDom: true },
@@ -218,6 +292,8 @@ describe('defineProfile validation', () => {
     expect(() =>
       defineProfile({
         id: 'test',
+
+        version: '1.0.0',
         variables: [...BASE_VARIABLES],
         captureSelector: 42 as unknown as string,
       }),
@@ -228,6 +304,8 @@ describe('defineProfile validation', () => {
     expect(() =>
       defineProfile({
         id: 'test',
+
+        version: '1.0.0',
         variables: [...BASE_VARIABLES],
         captureSelector: '   ',
       }),
@@ -237,6 +315,8 @@ describe('defineProfile validation', () => {
   it('preserves a valid captureSelector', () => {
     const config = defineProfile({
       id: 'test',
+
+      version: '1.0.0',
       variables: [...BASE_VARIABLES],
       captureSelector: '.character',
     });
@@ -247,6 +327,8 @@ describe('defineProfile validation', () => {
     expect(() =>
       defineProfile({
         id: 'test',
+
+        version: '1.0.0',
         variables: [...BASE_VARIABLES],
         animations: [{ slug: 'hue', fps: 60, durationMs: 10000 }],
       }),
@@ -257,6 +339,8 @@ describe('defineProfile validation', () => {
 // Compile-time assertions for Values<>: checked by `check-types`, not at runtime.
 const valuesManifest = defineProfile({
   id: 'values-check',
+
+  version: '1.0.0',
   variables: [
     { name: 'left', type: 'string', required: true },
     {

@@ -3,6 +3,7 @@ import { TemplateParamsService } from './template-params.service';
 
 const definition = (defaultValue?: string): TemplateDefinition => ({
   id: 'demo',
+  version: '1.0.0',
   assetDir: '',
   render: () => '',
   variables: [

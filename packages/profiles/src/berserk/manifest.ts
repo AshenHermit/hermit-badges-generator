@@ -2,6 +2,7 @@ import { defineProfile } from '../define-profile.js';
 
 export const manifest = defineProfile({
   id: 'berserk',
+  version: '1.0.0',
   resizeKernel: 'nearest',
   captureSelector: '.character',
   variables: [

@@ -1,9 +1,10 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { CodeEditor } from "@/components/code-editor";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { declareNames } from "@/lib/params-evaluator";
 import type { ProcessorConfig } from "@/types/params-processor";
 
 export interface ParamsProcessorPanelProps {
@@ -102,13 +103,16 @@ export function ParamsProcessorPanel({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="processor-code">Code</Label>
-        <Textarea
-          id="processor-code"
-          className="min-h-32 font-mono text-xs"
+        <Label id="processor-code-label">Code</Label>
+        <CodeEditor
           value={config.code}
+          onChange={(code) => patch({ code })}
+          names={["datasources", ...declareNames(config.code)]}
           placeholder="let deployState = datasources[…].root.getElementsByTagName('text')[1].textContent;"
-          onChange={(event) => patch({ code: event.target.value })}
+          ariaLabel="processor code"
+          ariaLabelledBy="processor-code-label"
+          invalid={Boolean(errors.__code__)}
+          minHeight="8rem"
         />
         {errors.__code__ ? (
           <p className="text-xs text-destructive" role="alert">{errors.__code__}</p>

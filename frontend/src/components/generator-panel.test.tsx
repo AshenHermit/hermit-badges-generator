@@ -13,6 +13,11 @@ if (!HTMLElement.prototype.scrollIntoView) {
   HTMLElement.prototype.scrollIntoView = () => {};
 }
 
+vi.mock("@/components/code-editor", async () => {
+  const { CodeEditorMock } = await import("@/components/code-editor.mock");
+  return { CodeEditor: CodeEditorMock };
+});
+
 vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
   return { ...actual, listTemplates: vi.fn(actual.listTemplates) };

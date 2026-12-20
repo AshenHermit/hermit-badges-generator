@@ -116,6 +116,7 @@ export class GenerationService {
       ...renderOptions,
       ...query.variables,
       _ds: query.fingerprint ?? 'none',
+      _v: query.definition.version,
     });
 
     if (!this.fresh) {

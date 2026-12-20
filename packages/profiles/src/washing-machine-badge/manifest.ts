@@ -2,6 +2,7 @@ import { defineProfile } from '../define-profile.js';
 
 export const manifest = defineProfile({
   id: 'washing-machine-badge',
+  version: '1.0.0',
   resizeKernel: 'lanczos3',
   variables: [
     {
@@ -48,6 +49,27 @@ export const manifest = defineProfile({
     { slug: 'none' },
     {
       slug: 'wheel-spin',
+      fps: 24,
+      durationMs: 1000,
+      livePreview: true,
+      sourceFromDom: true,
+    },
+    {
+      slug: 'wheel-spin-glitch',
+      fps: 24,
+      durationMs: 1000,
+      livePreview: true,
+      sourceFromDom: true,
+    },
+    {
+      slug: 'wheel-spin-fast',
+      fps: 24,
+      durationMs: 1000,
+      livePreview: true,
+      sourceFromDom: true,
+    },
+    {
+      slug: 'wheel-still',
       fps: 24,
       durationMs: 1000,
       livePreview: true,

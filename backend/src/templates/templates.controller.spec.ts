@@ -30,6 +30,15 @@ it('exposes select options in metadata', () => {
   });
 });
 
+it('exposes the template version in metadata', () => {
+  const controller = new TemplatesController(new TemplateManifestService());
+
+  expect(controller.getParameters('mglaroute-badge')).toHaveProperty(
+    'version',
+    '1.0.0',
+  );
+});
+
 it('exposes animation profiles in metadata', () => {
   const animations = [
     { slug: 'none' },

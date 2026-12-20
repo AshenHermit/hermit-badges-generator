@@ -1,0 +1,69 @@
+@font-face {
+    font-family: "CustomFont";
+    src: url("../../fonts/Qilka-Bold.otf") format("opentype");
+}
+
+.font-probe {
+    font-family: "CustomFont";
+    font-size: 1px;
+    position: absolute;
+    left: -9999px;
+    opacity: 0;
+}
+
+body {
+    margin: 0;
+    line-height: 1.625;
+    font-size: calc(60px / var(--tex-div));
+}
+
+.github-badge {
+    font-family: "CustomFont", sans-serif;
+    position: relative;
+
+    display: flex;
+    width: fit-content;
+    box-sizing: border-box;
+    overflow: hidden;
+}
+
+.badge-left-part {
+    border-image: var(--frame-data-left, url("./frame_1/frame_left.png")) 111 7
+        83 163 fill / 111px 7px 83px 163px;
+    padding: 62px 7px 47px 95px;
+    margin-left: -12px;
+    margin-top: -8px;
+    margin-bottom: -8px;
+}
+
+.badge-right-part {
+    padding: calc(43px / var(--tex-div)) calc(83px / var(--tex-div))
+        calc(46px / var(--tex-div)) calc(34px / var(--tex-div));
+    border-image: var(--frame-data-right, url("./frame_1/frame_right.png")) 111
+        163 83 7 fill / 111px 163px 83px 7px;
+    padding: 62px 95px 47px 7px;
+    margin-right: -12px;
+    margin-top: -8px;
+    margin-bottom: -8px;
+}
+
+.ears {
+    position: absolute;
+    z-index: -1;
+    height: calc(120px / var(--tex-div));
+    top: 0;
+}
+
+.ears-pos-left {
+    left: calc(31px / var(--tex-div));
+}
+
+.ears-pos-center {
+    left: 50%;
+    transform: translateX(-50%);
+}
+
+.ears-pos-right {
+    right: calc(31px / var(--tex-div));
+    transform: scaleX(-1);
+}

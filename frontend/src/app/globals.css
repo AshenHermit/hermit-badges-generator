@@ -79,6 +79,9 @@
   body {
     @apply bg-background text-foreground;
   }
+  button {
+      cursor: pointer;
+  }
 }
 
 @utility glass-panel {
@@ -110,4 +113,3 @@
     @apply backdrop-blur-lg bg-black/20;
   }
 }
-

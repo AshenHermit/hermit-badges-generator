@@ -121,7 +121,7 @@ Returns the sorted list of available template ids, e.g. `["garrison-cat-badge", 
 
 ### `GET /api/v1/templates/:id`
 
-Returns metadata for one template: `{ "id": "mglaroute-badge", "parameters": [{ "name": "left", "type": "string", "required": true, ... }], "animations": [{ "slug": "none" }, { "slug": "hue", "fps": 24, "durationMs": 2000 }] }`. Use this to discover which query parameters `/api/v1/generate` accepts, and which animation profiles a template declares. Unknown ids return `400`.
+Returns metadata for one template: `{ "id": "mglaroute-badge", "version": "1.0.0", "parameters": [{ "name": "left", "type": "string", "required": true, ... }], "animations": [{ "slug": "none" }, { "slug": "hue", "fps": 24, "durationMs": 2000 }] }`. Use this to discover which query parameters `/api/v1/generate` accepts, and which animation profiles a template declares. Unknown ids return `400`.
 
 ### Animation profiles
 
@@ -140,7 +140,7 @@ Templates may declare animation profiles in their `manifest.json`:
 - GIF encoding shells out to `ffmpeg` (`process.env.FFMPEG_PATH || 'ffmpeg'`) with a two-pass `palettegen`/`paletteuse` pipeline, so ffmpeg must be installed for GIF output (see [Configuration](#configuration)).
 
 > [!IMPORTANT]
-> Cached results skip rendering entirely. Set `WATCH=true` for badge-template development: it bypasses all caches and re-reads the template and manifest on every generation, replacing the need to set both `CACHE_DISABLED=true` and `FRESH_TEMPLATE=true`. Those flags still work individually (`FRESH_MANIFEST` is a deprecated alias of `FRESH_TEMPLATE`). All flags are read at startup and accept `1`, `true`, or `yes` (case-insensitive). With `pnpm dev`, profile packages rebuild on file change and the next request serves the new HTML; `WATCH` itself is still read at startup, but profile rebuilds no longer require a backend restart. In the frontend, set `NEXT_PUBLIC_WATCH=true` at build time so the Apply button always refreshes the badge even when no parameters changed.
+> Cached results skip rendering entirely. Every profile manifest declares a semver `version` (`major.minor.patch`); the backend includes it in the generation cache key, so bumping the version invalidates cached images for that badge without changing query parameters or disabling the cache. Set `WATCH=true` for badge-template development: it bypasses all caches and re-reads the template and manifest on every generation, replacing the need to set both `CACHE_DISABLED=true` and `FRESH_TEMPLATE=true`. Those flags still work individually (`FRESH_MANIFEST` is a deprecated alias of `FRESH_TEMPLATE`). All flags are read at startup and accept `1`, `true`, or `yes` (case-insensitive). With `pnpm dev`, profile packages rebuild on file change and the next request serves the new HTML; `WATCH` itself is still read at startup, but profile rebuilds no longer require a backend restart. In the frontend, set `NEXT_PUBLIC_WATCH=true` at build time so the Apply button always refreshes the badge even when no parameters changed.
 
 | Endpoint                | Purpose                               |
 | ----------------------- | ------------------------------------- |

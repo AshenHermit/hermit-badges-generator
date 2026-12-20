@@ -359,6 +359,15 @@ function parseAnimations(raw: unknown): AnimationProfile[] | undefined {
   return animations;
 }
 
+const SEMVER_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+
+function parseVersion(raw: unknown): string {
+  if (typeof raw !== 'string' || !SEMVER_PATTERN.test(raw)) {
+    throw fail('version: must be a semver string major.minor.patch');
+  }
+  return raw;
+}
+
 function validateConfig(raw: unknown): void {
   if (typeof raw !== 'object' || raw === null) {
     throw fail('root must be an object');
@@ -367,6 +376,7 @@ function validateConfig(raw: unknown): void {
   if (typeof config.id !== 'string' || config.id.length === 0) {
     throw fail('id must be a non-empty string');
   }
+  parseVersion(config.version);
   if (!Array.isArray(config.variables) || config.variables.length === 0) {
     throw fail('variables must be a non-empty array');
   }

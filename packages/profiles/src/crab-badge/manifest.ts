@@ -2,6 +2,7 @@ import { defineProfile } from '../define-profile.js';
 
 export const manifest = defineProfile({
   id: 'crab-badge',
+  version: '1.0.0',
   resizeKernel: 'nearest',
   variables: [
     {

@@ -2,6 +2,7 @@ import { defineProfile } from '../define-profile.js';
 
 export const manifest = defineProfile({
   id: 'mglaroute-badge',
+  version: '1.0.0',
   variables: [
     {
       name: 'left',

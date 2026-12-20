@@ -62,7 +62,7 @@ else if (deployState == "running" || deployState == "pending"){
 	indicatorColor = "#FFE457";
 }
 else if (deployState == "cancelled" || deployState == "skipped" || deployState == "unknown"){
-	animation = "wheel-stop";
+	animation = "wheel-still";
 	indicatorColor = "#555";
 }
 ```

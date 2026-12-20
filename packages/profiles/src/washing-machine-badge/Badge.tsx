@@ -56,6 +56,36 @@ export default function Badge(props: BadgeProps) {
     activeWhile: () => props.animation === 'wheel-spin' && assets.status === 'ready',
   }, [props.animation, assets]);
 
+  useCssEffect({
+    targetRef: wheelRef,
+    applyInitial: () => { },
+    onFrame(timeSeconds, target) {
+      let roundedTime = Math.round(timeSeconds * Math.PI * 2.0);
+      let randRange = () => (Math.random() * 2.0 - 1.0) * 8.0;
+      let translate = `translate(${randRange()}px, ${randRange()}px)`;
+      target.style = `transform: rotate(${(Math.sin(roundedTime)/4.0 + Math.sin(roundedTime + timeSeconds*Math.PI*1.0)/5.0) * 360}deg) ${translate};`;
+    },
+    activeWhile: () => props.animation === 'wheel-spin-glitch' && assets.status === 'ready',
+  }, [props.animation, assets]);
+
+  useCssEffect({
+    targetRef: wheelRef,
+    applyInitial: () => { },
+    onFrame(timeSeconds, target) {
+      target.style = `transform: rotate(${(-timeSeconds * 2.0) * 360}deg);`;
+    },
+    activeWhile: () => props.animation === 'wheel-spin-fast' && assets.status === 'ready',
+  }, [props.animation, assets]);
+
+  useCssEffect({
+    targetRef: wheelRef,
+    applyInitial: () => { },
+    onFrame(timeSeconds, target) {
+      target.style = `transform: rotate(${Math.cos(timeSeconds * Math.PI * 2.0) * 10}deg);`;
+    },
+    activeWhile: () => props.animation === 'wheel-still' && assets.status === 'ready',
+  }, [props.animation, assets]);
+
   React.useEffect(() => {
     if (assets.status === 'ready' && shaderState) {
       markBadgeDone();

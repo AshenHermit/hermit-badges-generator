@@ -8,12 +8,9 @@ import {
 import {
   Tabs,
   TabsContent,
-  TabsContents,
-  TabsHighlight,
-  TabsHighlightItem,
   TabsList,
   TabsTrigger,
-} from "@animate-ui/react/primitives/tabs";
+} from "./ui/tabs";
 import { Check, Copy } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
@@ -36,11 +33,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
+import { CodeEditor } from "@/components/code-editor";
 import { GlassPanel } from "@/components/glass-panel";
 import { ParameterField } from "@/components/parameter-field";
 import { ParamsProcessorPanel } from "@/components/params-processor-panel";
+import { declareNames } from "@/lib/params-evaluator";
 import { buildEditorLink, isEditorLinkTooLong } from "@/lib/url-parser";
+import { Link } from "@animate-ui/react/primitives/radix-ui/navigation-menu";
 
 export interface GeneratorPanelProps {
   template: TemplateMetadata | null;
@@ -60,7 +59,9 @@ export function GeneratorPanel({
     (item) => item.slug === generator.animation,
   );
 
-  const [config, setConfig] = useState<ProcessorConfig>(EMPTY_PROCESSOR_CONFIG);
+  const [config, setConfig] = useState<ProcessorConfig>(
+    () => generator.processorConfig,
+  );
   const [datasources, setDatasources] = useState<DatasourceMap>({});
   const [datasourceErrors, setDatasourceErrors] = useState<Record<string, string>>({});
   const [datasourcesLoading, setDatasourcesLoading] = useState(false);
@@ -111,6 +112,11 @@ export function GeneratorPanel({
 
   const allErrors = { ...datasourceErrors, ...evaluation.errors };
 
+  const expressionNames = useMemo(
+    () => ["datasources", ...declareNames(config.code)],
+    [config.code],
+  );
+
   const fieldProps = (name: string) => ({
     expressionMode: !!config.expressionMode[name],
     onExpressionModeChange: (enabled: boolean) =>
@@ -124,6 +130,7 @@ export function GeneratorPanel({
         ...current,
         expressions: { ...current.expressions, [name]: expression },
       })),
+    expressionNames,
     error: allErrors[name],
   });
 
@@ -150,20 +157,14 @@ export function GeneratorPanel({
 
       <Tabs defaultValue="render" className="mt-6 flex w-full flex-col gap-2">
         <div className="flex items-center justify-between gap-2">
-        <TabsHighlight className="relative z-0 rounded-md border border-transparent bg-background shadow-sm dark:border-input dark:bg-input/30">
           <TabsList className="bg-muted text-muted-foreground inline-flex h-9 w-fit items-center justify-center rounded-lg p-[3px]">
-            <TabsHighlightItem value="render" className="flex-1">
               <TabsTrigger value="render" className={TAB_TRIGGER_CLASS}>
                 Render
               </TabsTrigger>
-            </TabsHighlightItem>
-            <TabsHighlightItem value="iframe" className="flex-1">
               <TabsTrigger value="iframe" className={TAB_TRIGGER_CLASS}>
                 IFrame
               </TabsTrigger>
-            </TabsHighlightItem>
           </TabsList>
-        </TabsHighlight>
         {(() => {
           const editorLink = generator.linkUrl
             ? buildEditorLink(generator.linkUrl)
@@ -194,7 +195,6 @@ export function GeneratorPanel({
         </div>
 
         <div className="flex min-h-48 w-full items-center justify-center rounded-xl border border-white/10 bg-black/20 p-4">
-          <TabsContents className="w-full">
             <TabsContent
               value="render"
               className="outline-none flex min-h-48 w-full items-center justify-center"
@@ -228,200 +228,219 @@ export function GeneratorPanel({
                 </p>
               )}
             </TabsContent>
-          </TabsContents>
         </div>
       </Tabs>
       <div className="mt-5 flex gap-2">
         <Label htmlFor="generated-link" className="sr-only">
           Generated link
         </Label>
-        <Input
-          id="generated-link"
-          aria-label="Generated link"
-          readOnly
-          value={generator.linkUrl}
-          className="min-w-0 flex-1 font-mono text-xs"
-        />
-        <CopyButton
-          type="button"
-          content={generator.linkUrl}
-          aria-label="Copy"
-          className={buttonVariants()}
-        >
-          <CopyButtonIcon
-            icon={<Copy className="size-4" />}
-            copiedIcon={<Check className="size-4" />}
-          />
-        </CopyButton>
-        <Button
-          type="button"
-          onClick={generator.apply}
-          aria-label="Apply"
-          data-dirty={generator.dirty}
-          className={
-            generator.dirty || generator.watch
-              ? "ring-2 ring-fuchsia-400/70 shadow-[0_0_18px_rgba(232,121,249,0.65)]"
-              : "opacity-60"
-          }
-        >
-          <Check className="size-4" />
-          Apply
-        </Button>
+          {generator.previewUrl &&
+          <>
+            <Input
+              id="generated-link"
+              aria-label="Generated link"
+              readOnly
+              value={generator.linkUrl}
+              className="min-w-0 flex-1 font-mono text-xs"
+            />
+            <CopyButton
+              type="button"
+              content={generator.linkUrl}
+              aria-label="Copy"
+              className={buttonVariants()}
+            >
+              <CopyButtonIcon
+                icon={<Copy className="size-4" />}
+                copiedIcon={<Check className="size-4" />}
+              />
+            </CopyButton>
+            <Button
+              type="button"
+              onClick={generator.apply}
+              aria-label="Apply"
+              data-dirty={generator.dirty}
+              className={
+                generator.dirty || generator.watch
+                  ? "ring-2 ring-fuchsia-400/70 shadow-[0_0_18px_rgba(232,121,249,0.65)]"
+                  : "opacity-60"
+              }
+            >
+              <Check className="size-4" />
+              Apply
+            </Button>
+          </>
+        }
       </div>
       </div>
 
 
     <div className="flex-1 relative">
       <div className="overflow-auto absolute w-full h-full flex-1 px-2.5 sm:px-3.5 rounded-xl border border-white/10 bg-black/20 p-4">
-
-
-      {template ? (
-        <div className="mt-6">
-          <ParamsProcessorPanel
-            config={config}
-            onConfigChange={setConfig}
-            errors={allErrors}
-            loading={datasourcesLoading}
-          />
-        </div>
-      ) : null}
-
-      <div className="mt-6 grid gap-4 sm:grid-cols-2">
-        <div className="space-y-2">
-          <Label htmlFor="format">format</Label>
-          <Select
-            value={generator.format}
-            onValueChange={(value) => generator.setFormat(value as BadgeFormat)}
-          >
-            <SelectTrigger id="format" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="png">png</SelectItem>
-              <SelectItem value="webp">webp</SelectItem>
-              <SelectItem value="gif">gif</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="height">height</Label>
-          <Input
-            id="height"
-            type="number"
-            min={1}
-            max={1000}
-            value={generator.height}
-            onChange={(event) =>
-              generator.setHeight(Number(event.target.value))
-            }
-          />
-        </div>
-      </div>
-
-      {template?.animations?.length ? (
-        <div className="mt-4 space-y-2">
-          <div className="flex items-center justify-between gap-3">
-            <Label htmlFor="animation">animation</Label>
-            <div className="flex items-center gap-2">
-              <Label
-                htmlFor="expression-animation"
-                className="text-xs text-muted-foreground"
-              >
-                expression
-              </Label>
-              <Switch
-                id="expression-animation"
-                checked={!!config.expressionMode.animation}
-                onCheckedChange={(enabled) =>
-                  setConfig((current) => ({
-                    ...current,
-                    expressionMode: {
-                      ...current.expressionMode,
-                      animation: enabled,
-                    },
-                  }))
-                }
-                aria-label="expression for animation"
-              />
-            </div>
-          </div>
-          {config.expressionMode.animation ? (
+          {!generator.previewUrl ?
             <>
-              <Textarea
-                id="animation-expression"
-                value={config.expressions.animation ?? ""}
-                placeholder="e.g. profile"
-                aria-label="animation expression"
-                aria-invalid={allErrors.animation ? true : undefined}
-                onChange={(event) =>
-                  setConfig((current) => ({
-                    ...current,
-                    expressions: {
-                      ...current.expressions,
-                      animation: event.target.value,
-                    },
-                  }))
-                }
-              />
-              {allErrors.animation ? (
-                <p className="text-xs text-destructive" role="alert">
-                  {allErrors.animation}
-                </p>
-              ) : null}
+              <div className="w-full h-full flex items-center justify-center">
+                <a href="https://github.com/AshenHermit/hermit-badges-generator" target="_blank">
+                  <Button variant={"secondary"} className="h-fit gap-4 rounded-2xl">
+                    <img src="/stickers/github-drawing.png" width={64} height={64} />
+                    <div className="">
+                      AshenHermit/hermit-badges-generator
+                    </div>
+                  </Button>
+                </a>
+              </div>
             </>
-          ) : (
-            <Select
-              value={generator.animation || template.animations[0].slug}
-              onValueChange={generator.setAnimation}
-            >
-              <SelectTrigger id="animation" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {template.animations.map((profile) => (
-                  <SelectItem key={profile.slug} value={profile.slug}>
-                    {profile.slug}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
-        </div>
-      ) : null}
+            :
+            <>
+              <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="format">format</Label>
+                  <Select
+                    value={generator.format}
+                    onValueChange={(value) => generator.setFormat(value as BadgeFormat)}
+                  >
+                    <SelectTrigger id="format" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="png">png</SelectItem>
+                      <SelectItem value="webp">webp</SelectItem>
+                      <SelectItem value="gif">gif</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="height">height</Label>
+                  <Input
+                    id="height"
+                    type="number"
+                    min={1}
+                    max={1000}
+                    value={generator.height}
+                    onChange={(event) =>
+                      generator.setHeight(Number(event.target.value))
+                    }
+                  />
+                </div>
+              </div>
 
-      {template ? (
-        <div className="mt-6 grid gap-4 sm:grid-cols-2">
-          {template.parameters.map((parameter) => (
-            <ParameterField
-              key={parameter.name}
-              parameter={parameter}
-              value={generator.values[parameter.name] ?? ""}
-              onChange={(value) => generator.setParam(parameter.name, value)}
-              {...fieldProps(parameter.name)}
-            />
-          ))}
-        </div>
-      ) : null}
+              {template?.animations?.length ? (
+                <div className="mt-4 space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <Label htmlFor="animation">animation</Label>
+                    <div className="flex items-center gap-2">
+                      <Label
+                        htmlFor="expression-animation"
+                        className="text-xs text-muted-foreground"
+                      >
+                        expression
+                      </Label>
+                      <Switch
+                        id="expression-animation"
+                        checked={!!config.expressionMode.animation}
+                        onCheckedChange={(enabled) =>
+                          setConfig((current) => ({
+                            ...current,
+                            expressionMode: {
+                              ...current.expressionMode,
+                              animation: enabled,
+                            },
+                          }))
+                        }
+                        aria-label="expression for animation"
+                      />
+                    </div>
+                  </div>
+                  {config.expressionMode.animation ? (
+                    <>
+                      <CodeEditor
+                        value={config.expressions.animation ?? ""}
+                        onChange={(next) =>
+                          setConfig((current) => ({
+                            ...current,
+                            expressions: {
+                              ...current.expressions,
+                              animation: next,
+                            },
+                          }))
+                        }
+                        names={expressionNames}
+                        placeholder="e.g. profile"
+                        ariaLabel="animation expression"
+                        invalid={Boolean(allErrors.animation)}
+                      />
+                      {allErrors.animation ? (
+                        <p className="text-xs text-destructive" role="alert">
+                          {allErrors.animation}
+                        </p>
+                      ) : null}
+                    </>
+                  ) : (
+                    <Select
+                      value={generator.animation || template.animations[0].slug}
+                      onValueChange={generator.setAnimation}
+                    >
+                      <SelectTrigger id="animation" className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {template.animations.map((profile) => (
+                          <SelectItem key={profile.slug} value={profile.slug}>
+                            {profile.slug}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                </div>
+              ) : null}
 
-      {profile?.parameters?.length ? (
-        <section className="mt-6 border-t border-white/10 pt-5">
-          <h2 className="mb-4 text-sm font-medium">
-            Animation: {profile.slug}
-          </h2>
-          <div className="grid gap-4 sm:grid-cols-2">
-            {profile.parameters.map((parameter) => (
-              <ParameterField
-                key={parameter.name}
-                parameter={parameter}
-                value={generator.values[parameter.name] ?? ""}
-                onChange={(value) => generator.setParam(parameter.name, value)}
-                {...fieldProps(parameter.name)}
-              />
-            ))}
-          </div>
-        </section>
-        ) : null}
-    </div>
+              {template ? (
+                <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                  {template.parameters.map((parameter) => (
+                    <ParameterField
+                      key={parameter.name}
+                      parameter={parameter}
+                      value={generator.values[parameter.name] ?? ""}
+                      onChange={(value) => generator.setParam(parameter.name, value)}
+                      {...fieldProps(parameter.name)}
+                    />
+                  ))}
+                </div>
+              ) : null}
+
+              {profile?.parameters?.length ? (
+                <section className="mt-6 border-t border-white/10 pt-5">
+                  <h2 className="mb-4 text-sm font-medium">
+                    Animation: {profile.slug}
+                  </h2>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {profile.parameters.map((parameter) => (
+                      <ParameterField
+                        key={parameter.name}
+                        parameter={parameter}
+                        value={generator.values[parameter.name] ?? ""}
+                        onChange={(value) => generator.setParam(parameter.name, value)}
+                        {...fieldProps(parameter.name)}
+                      />
+                    ))}
+                  </div>
+                </section>
+                  ) : null}
+
+              {template ? (
+                <div className="mt-6">
+                  <ParamsProcessorPanel
+                    config={config}
+                    onConfigChange={setConfig}
+                    errors={allErrors}
+                    loading={datasourcesLoading}
+                  />
+                </div>
+              ) : null}
+
+        </>
+        }
+      </div>
       </div>
     </GlassPanel>
   );

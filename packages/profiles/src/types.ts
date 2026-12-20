@@ -61,6 +61,8 @@ export const ANIMATION_SLUG_PATTERN = /^[a-z0-9-]+$/;
 /** Manifest shape accepted by `defineProfile` (before `render` is attached). */
 export interface ProfileConfig {
   id: string;
+  /** Badge version (semver `major.minor.patch`); part of the generation cache key. */
+  version: string;
   variables: TemplateVariable[];
   resizeKernel?: ResizeKernel;
   animations?: AnimationProfile[];

@@ -3,6 +3,11 @@ import { describe, expect, it, vi } from "vitest";
 import { ParamsProcessorPanel } from "@/components/params-processor-panel";
 import type { ProcessorConfig } from "@/types/params-processor";
 
+vi.mock("@/components/code-editor", async () => {
+  const { CodeEditorMock } = await import("@/components/code-editor.mock");
+  return { CodeEditor: CodeEditorMock };
+});
+
 const emptyConfig: ProcessorConfig = {
   datasources: [],
   code: "",
@@ -43,13 +48,19 @@ describe("ParamsProcessorPanel", () => {
     expect(next.datasources[0].name).toBe("named_shields_io_source");
   });
 
-  it("edits the code textarea", () => {
+  it("edits the code editor and offers declared names as completions", () => {
     const onConfigChange = vi.fn();
     render(
-      <ParamsProcessorPanel config={emptyConfig} onConfigChange={onConfigChange} />,
+      <ParamsProcessorPanel
+        config={{ ...emptyConfig, code: "let deployState = 'ok';" }}
+        onConfigChange={onConfigChange}
+      />,
     );
 
     const code = screen.getByPlaceholderText(/let deployState/i);
+    expect(code).toHaveValue("let deployState = 'ok';");
+    expect(code).toHaveAttribute("data-names", "datasources,deployState");
+
     fireEvent.change(code, { target: { value: "let x = 1;" } });
 
     const next = onConfigChange.mock.calls[0][0] as ProcessorConfig;

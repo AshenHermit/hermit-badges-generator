@@ -20,6 +20,7 @@ export interface AnimationProfile {
 
 export interface TemplateMetadata {
   id: string;
+  version?: string;
   parameters: TemplateParameter[];
   animations?: AnimationProfile[];
 }

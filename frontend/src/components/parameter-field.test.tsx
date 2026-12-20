@@ -2,6 +2,11 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { ParameterField } from "@/components/parameter-field";
 
+vi.mock("@/components/code-editor", async () => {
+  const { CodeEditorMock } = await import("@/components/code-editor.mock");
+  return { CodeEditor: CodeEditorMock };
+});
+
 beforeAll(() => {
   Element.prototype.scrollIntoView = vi.fn();
   Element.prototype.hasPointerCapture = vi.fn(() => false);
@@ -15,7 +20,7 @@ beforeAll(() => {
 });
 
 describe("ParameterField", () => {
-  it("switches to a whole-expression textarea and reports edits", () => {
+  it("switches to a whole-expression editor and reports edits", () => {
     const onExpressionModeChange = vi.fn();
     const onExpressionChange = vi.fn();
 
@@ -28,12 +33,15 @@ describe("ParameterField", () => {
         onExpressionModeChange={onExpressionModeChange}
         expression="indicatorColor"
         onExpressionChange={onExpressionChange}
+        expressionNames={["datasources", "indicatorColor"]}
         error="bad expression"
       />,
     );
 
     const textarea = screen.getByPlaceholderText("e.g. indicatorColor");
     expect(textarea).toHaveValue("indicatorColor");
+    expect(textarea).toHaveAttribute("data-names", "datasources,indicatorColor");
+    expect(textarea).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByText("bad expression")).toBeInTheDocument();
 
     fireEvent.change(textarea, { target: { value: "animation" } });
