@@ -1,4 +1,10 @@
-export type TemplateVariableType = 'string' | 'color' | 'integer' | 'select';
+export type TemplateVariableType =
+  | 'string'
+  | 'color'
+  | 'integer'
+  | 'float'
+  | 'boolean'
+  | 'select';
 
 export interface SelectOption {
   value: string;
@@ -15,6 +21,8 @@ export interface TemplateVariable {
   pattern?: string;
   min?: number;
   max?: number;
+  step?: number;
+  ui?: 'input' | 'slider';
   options?: SelectOption[];
 }
 

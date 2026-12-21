@@ -54,7 +54,14 @@ export type Values<C extends ProfileConfig> = UnionToIntersection<
   animation?: string;
 };
 
-const TYPES: TemplateVariableType[] = ['string', 'color', 'integer', 'select'];
+const TYPES: TemplateVariableType[] = [
+  'string',
+  'color',
+  'integer',
+  'float',
+  'boolean',
+  'select',
+];
 const VARIABLE_NAME_PATTERN = /^[a-z][A-Za-z0-9]*$/;
 const RGB_PATTERN = /^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/;
 
@@ -241,6 +248,58 @@ function parseVariable(value: unknown): TemplateVariable {
     }
     if (variable.min !== undefined && variable.max !== undefined && variable.min > variable.max) {
       throw fail(`variable "${name}" has min greater than max`);
+    }
+  }
+  if (variable.type === 'float') {
+    for (const key of ['min', 'max', 'step'] as const) {
+      if (raw[key] !== undefined) {
+        if (
+          typeof raw[key] !== 'number' ||
+          !Number.isFinite(raw[key])
+        ) {
+          throw fail(`variable "${name}" has an invalid ${key}`);
+        }
+        variable[key] = raw[key] as number;
+      }
+    }
+    if (variable.step !== undefined && variable.step <= 0) {
+      throw fail(`variable "${name}" has a non-positive step`);
+    }
+    if (variable.min !== undefined && variable.max !== undefined && variable.min > variable.max) {
+      throw fail(`variable "${name}" has min greater than max`);
+    }
+    if (raw.ui !== undefined) {
+      if (raw.ui !== 'input' && raw.ui !== 'slider') {
+        throw fail(`variable "${name}" has an invalid ui`);
+      }
+      variable.ui = raw.ui;
+    }
+    if (defaultValue !== undefined) {
+      if (typeof defaultValue !== 'number' || !Number.isFinite(defaultValue)) {
+        throw fail(`variable "${name}" has an invalid default`);
+      }
+      if (variable.min !== undefined && defaultValue < variable.min) {
+        throw fail(`variable "${name}" default is below min`);
+      }
+      if (variable.max !== undefined && defaultValue > variable.max) {
+        throw fail(`variable "${name}" default is above max`);
+      }
+    }
+  }
+  if (variable.type === 'boolean') {
+    for (const key of ['min', 'max', 'step', 'ui'] as const) {
+      if (raw[key] !== undefined) {
+        throw fail(`variable "${name}" cannot declare ${key}`);
+      }
+    }
+    if (defaultValue !== undefined) {
+      if (typeof defaultValue === 'boolean') {
+        variable.default = String(defaultValue);
+      } else if (defaultValue === 'true' || defaultValue === 'false') {
+        variable.default = defaultValue;
+      } else {
+        throw fail(`variable "${name}" has an invalid default`);
+      }
     }
   }
   if (variable.type === 'color' && variable.default !== undefined) {

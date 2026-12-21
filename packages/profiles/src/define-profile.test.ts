@@ -114,6 +114,122 @@ describe('defineProfile validation', () => {
     ).toThrow(INVALID);
   });
 
+  it('accepts a float variable with range, step, default and slider UI', () => {
+    const config = defineProfile({
+      id: 'test',
+      version: '1.0.0',
+      variables: [
+        {
+          name: 'opacity',
+          type: 'float',
+          required: false,
+          default: 0.5,
+          min: 0,
+          max: 1,
+          step: 0.1,
+          ui: 'slider',
+        },
+      ],
+    });
+
+    expect(config.variables[0]).toEqual({
+      name: 'opacity',
+      type: 'float',
+      required: false,
+      default: 0.5,
+      min: 0,
+      max: 1,
+      step: 0.1,
+      ui: 'slider',
+    });
+  });
+
+  it('accepts a boolean variable with a canonical string default', () => {
+    const config = defineProfile({
+      id: 'test',
+      version: '1.0.0',
+      variables: [
+        { name: 'enabled', type: 'boolean', required: false, default: 'false' },
+      ],
+    });
+
+    expect(config.variables[0]).toEqual({
+      name: 'enabled',
+      type: 'boolean',
+      required: false,
+      default: 'false',
+    });
+  });
+
+  it.each([
+    { step: 0 },
+    { step: -1 },
+    { step: Number.NaN },
+    { min: Number.POSITIVE_INFINITY },
+    { max: Number.NEGATIVE_INFINITY },
+    { min: 1, max: 0 },
+  ])('rejects an invalid float range %j', (extra) => {
+    expect(() =>
+      defineProfile({
+        id: 'test',
+        version: '1.0.0',
+        variables: [
+          {
+            name: 'opacity',
+            type: 'float',
+            required: false,
+            default: 0.5,
+            ...extra,
+          },
+        ],
+      } as never),
+    ).toThrow(INVALID);
+  });
+
+  it.each([
+    { options: [{ value: 'a', label: 'A' }] },
+    { min: 0 },
+    { max: 1 },
+    { step: 1 },
+    { ui: 'slider' },
+    { default: 1 },
+    { default: 'yes' },
+  ])('rejects invalid boolean metadata %j', (extra) => {
+    expect(() =>
+      defineProfile({
+        id: 'test',
+        version: '1.0.0',
+        variables: [
+          {
+            name: 'enabled',
+            type: 'boolean',
+            required: false,
+            default: 'false',
+            ...extra,
+          },
+        ],
+      } as never),
+    ).toThrow(INVALID);
+  });
+
+  it('rejects an invalid float UI mode', () => {
+    expect(() =>
+      defineProfile({
+        id: 'test',
+        version: '1.0.0',
+        variables: [
+          {
+            name: 'opacity',
+            type: 'float',
+            required: false,
+            default: 0.5,
+            ui: 'dial',
+          },
+        ],
+      } as never),
+    ).toThrow(INVALID);
+  });
+
   it('rejects fps of 0', () => {
     expect(() =>
       defineProfile({
