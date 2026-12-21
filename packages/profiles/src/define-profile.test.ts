@@ -537,6 +537,67 @@ describe('defineProfile validation', () => {
       }),
     ).not.toThrow();
   });
+
+  describe('presets', () => {
+    const PRESET = {
+      name: 'Idle Glow',
+      slug: 'idle-glow',
+      description: 'Idle animation with neon frame',
+      params: 'animation=idle&color=%2399C9CF&template=mglaroute-badge',
+    };
+
+    const withPresets = (presets: unknown) =>
+      defineProfile({
+        id: 'test',
+        version: '1.0.0',
+        variables: [
+          ...BASE_VARIABLES,
+          { name: 'color', type: 'color', required: false, default: '#99C9CF' },
+        ],
+        animations: [
+          {
+            slug: 'idle',
+            fps: 24,
+            durationMs: 2000,
+            variables: [{ name: 'hueShift', type: 'integer', required: false, default: 0 }],
+          },
+        ],
+        presets,
+      } as never);
+
+    it('accepts a valid preset with a template param that is ignored', () => {
+      const config = withPresets([PRESET]);
+      expect(config.presets).toEqual([PRESET]);
+    });
+
+    it('accepts reserved and animation params', () => {
+      const config = withPresets([
+        {
+          ...PRESET,
+          params: 'format=gif&height=80&animation=idle&hueShift=10&_processor=%7B%7D',
+        },
+      ]);
+      expect(config.presets?.[0].params).toContain('_processor=');
+    });
+
+    it.each([
+      { label: 'duplicate slug', presets: [PRESET, { ...PRESET, name: 'Other' }] },
+      { label: 'invalid slug', presets: [{ ...PRESET, slug: 'Bad_Slug' }] },
+      { label: 'empty name', presets: [{ ...PRESET, name: '' }] },
+      { label: 'empty description', presets: [{ ...PRESET, description: '' }] },
+      { label: 'empty params', presets: [{ ...PRESET, params: '' }] },
+      { label: 'leading ?', presets: [{ ...PRESET, params: '?animation=idle' }] },
+      { label: 'leading slash', presets: [{ ...PRESET, params: '/api/v1/generate?animation=idle' }] },
+      { label: 'absolute url', presets: [{ ...PRESET, params: 'http://localhost/api/v1/generate?animation=idle' }] },
+      { label: 'hash', presets: [{ ...PRESET, params: 'animation=idle#top' }] },
+      { label: 'duplicate key', presets: [{ ...PRESET, params: 'animation=idle&animation=hue' }] },
+      { label: 'unknown key', presets: [{ ...PRESET, params: 'animation=idle&unknown=1' }] },
+      { label: 'non-array', presets: PRESET },
+      { label: 'invalid entry', presets: [{ ...PRESET, slug: 42 }] },
+    ])('rejects $label', ({ presets }) => {
+      expect(() => withPresets(presets)).toThrow(/Invalid profile manifest: presets/);
+    });
+  });
 });
 
 // Compile-time assertions for Values<>: checked by `check-types`, not at runtime.

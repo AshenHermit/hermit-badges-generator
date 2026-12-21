@@ -6,6 +6,7 @@ import {
   type AnimationProfile,
   type AuthoredFrames,
   type ProfileConfig,
+  type ProfilePreset,
   type ResizeKernel,
   type SelectOption,
   type TemplateVariable,
@@ -441,6 +442,74 @@ function parseVersion(raw: unknown): string {
   return raw;
 }
 
+const PRESET_RESERVED_PARAMS = new Set([
+  'format',
+  'height',
+  'animation',
+  '_processor',
+  'template',
+]);
+
+function parsePresetParams(raw: unknown, allowedKeys: Set<string>): string {
+  if (typeof raw !== 'string' || raw.trim() === '') {
+    throw fail('presets[].params must be a non-empty query string');
+  }
+  if (/^[?/]|^https?:\/\//i.test(raw) || raw.includes('#')) {
+    throw fail('presets[].params must be a query string without "?", "/", scheme or "#"');
+  }
+  const search = new URLSearchParams(raw);
+  const seen = new Set<string>();
+  for (const [key] of search.entries()) {
+    if (seen.has(key)) throw fail(`presets[].params: duplicate key "${key}"`);
+    seen.add(key);
+    if (!allowedKeys.has(key) && !PRESET_RESERVED_PARAMS.has(key)) {
+      throw fail(`presets[].params: unknown key "${key}"`);
+    }
+  }
+  if (seen.size === 0) {
+    throw fail('presets[].params must contain at least one parameter');
+  }
+  return raw;
+}
+
+function parsePresets(
+  raw: unknown,
+  allowedKeys: Set<string>,
+): ProfilePreset[] | undefined {
+  if (raw === undefined) return undefined;
+  if (!Array.isArray(raw)) throw fail('presets must be an array');
+
+  const slugs = new Set<string>();
+  return raw.map((entry, index) => {
+    const prefix = `presets[${index}]`;
+    if (typeof entry !== 'object' || entry === null) {
+      throw fail(`${prefix} must be an object`);
+    }
+    const preset = entry as Record<string, unknown>;
+    for (const field of ['name', 'description'] as const) {
+      if (typeof preset[field] !== 'string' || preset[field].trim() === '') {
+        throw fail(`${prefix}.${field} must be a non-empty string`);
+      }
+    }
+    if (
+      typeof preset.slug !== 'string' ||
+      !ANIMATION_SLUG_PATTERN.test(preset.slug)
+    ) {
+      throw fail(`${prefix}.slug: must match ${ANIMATION_SLUG_PATTERN}`);
+    }
+    if (slugs.has(preset.slug)) {
+      throw fail(`${prefix}.slug: duplicate slug "${preset.slug}"`);
+    }
+    slugs.add(preset.slug);
+    return {
+      name: preset.name as string,
+      slug: preset.slug,
+      description: preset.description as string,
+      params: parsePresetParams(preset.params, allowedKeys),
+    };
+  });
+}
+
 function validateConfig(raw: unknown): void {
   if (typeof raw !== 'object' || raw === null) {
     throw fail('root must be an object');
@@ -475,8 +544,11 @@ function validateConfig(raw: unknown): void {
           `animation "${profile.slug}" variable "${variable.name}" collides with a base variable name`,
         );
       }
+      names.add(variable.name);
     }
   }
+
+  parsePresets(config.presets, names);
 }
 
 /**

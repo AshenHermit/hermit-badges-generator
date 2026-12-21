@@ -56,6 +56,15 @@ export interface AnimationProfile {
   authoredFrames?: AuthoredFrames | AuthoredFrames[];
 }
 
+/** Named badge settings shared as a query string for /api/v1/generate. */
+export interface ProfilePreset {
+  name: string;
+  slug: string;
+  description: string;
+  /** Query string without the leading `?`; `template` inside is ignored. */
+  params: string;
+}
+
 export const RESIZE_KERNELS = [
   'nearest',
   'cubic',
@@ -77,6 +86,8 @@ export interface ProfileConfig {
   variables: TemplateVariable[];
   resizeKernel?: ResizeKernel;
   animations?: AnimationProfile[];
+  /** Named badge settings exposed in the editor. */
+  presets?: ProfilePreset[];
   /** CSS selector whose ClientRect defines the screenshot capture area. */
   captureSelector?: string;
 }

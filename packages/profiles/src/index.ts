@@ -153,6 +153,7 @@ export type {
   AuthoredFrames,
   Profile,
   ProfileConfig,
+  ProfilePreset,
   RenderOptions,
   ResizeKernel,
   SelectOption,
