@@ -20,6 +20,17 @@ export const manifest = defineProfile({
       description: 'Frame color',
     },
     {
+      name: 'opacity',
+      type: 'float',
+      required: false,
+      default: 1.0,
+      ui: "slider",
+      min: 0.0,
+      max: 1.0,
+      step: 0.01,
+      description: 'Frame opacity',
+    },
+    {
       name: 'textColor',
       type: 'color',
       required: false,
@@ -49,6 +60,14 @@ export const manifest = defineProfile({
           pad: 4,
         },
       ],
+    },
+  ],
+  presets: [
+    {
+      name: 'Idle Glow',
+      slug: 'idle-glow',
+      description: 'Idle animation with neon frame',
+      params: 'animation=idle&color=%2399C9CF&template=mglaroute-badge',
     },
   ],
 });
