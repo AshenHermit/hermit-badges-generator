@@ -30,8 +30,8 @@ Monorepo for the Hermit badges generator. The [`backend/`](backend/README.md) pa
 - **Frame badge rendering** — inline SVG frame with separately styled left and right halves; frame and text colors are query parameters.
 - **Manifest-driven templates** — declare variables with type (`string`, `color`, `integer`, `select`), required flag, default value, and constraints; unknown query parameters are rejected. `select` parameters expose `options` with `value` and `label`; the value is submitted, the label is displayed.
 - **Template metadata API** — list template ids and fetch their parameter definitions.
-- **PNG, WebP and GIF output** — resized to any height from 1 to 1000 pixels, preserving aspect ratio; GIF supports declared animation profiles.
-- **Animation profiles** — templates declare profiles in `manifest.json`; clients select one with `animation`, which only affects `format=gif`.
+- **PNG, WebP and GIF output** — resized to any height from 1 to 1000 pixels, preserving aspect ratio; GIF and WebP support declared animation profiles.
+- **Animation profiles** — templates declare profiles in `manifest.json`; clients select one with `animation`, which affects `format=gif` and `format=webp`.
 - **Strict input handling** — 1–32 printable characters per half, HTML-escaped before insertion into the template.
 - **Deterministic, cached responses** — identical requests are byte-identical, keyed by SHA-256 over the endpoint and sorted query parameters.
 - **Two cache drivers** — bounded in-memory cache for development, shared Redis cache for production.
@@ -45,7 +45,7 @@ Prerequisites:
 - Node.js 22.22.2 or newer (frontend test tooling: `jsdom@31` / `undici@8`; backend's pinned `sharp@0.35.5` only needs 20.9.0)
 - pnpm 10.12.1 (enable with `corepack enable`)
 - Playwright Chromium: `pnpm --dir backend exec playwright-core install chromium` (the executable path is resolved at runtime, not hardcoded)
-- ffmpeg on `PATH` for GIF output (or set `FFMPEG_PATH` to the binary); not needed for PNG/WebP only
+- ffmpeg on `PATH` for GIF and animated WebP output (or set `FFMPEG_PATH` to the binary); not needed for PNG or static WebP only
 
 ```bash
 git clone https://github.com/AshenHermit/hermit-badges-generator.git
@@ -176,7 +176,7 @@ Local development defaults live in [`backend/.env.example`](backend/.env.example
 | `WEBP_LOSSLESS`     | `true`      | WebP lossless (`1`/`true`/`yes` or `0`/`false`/`no`) |
 | `WEBP_COMPRESSION_LEVEL` | `4`    | WebP compression effort, 0–6 (`sharp` effort and ffmpeg `-compression_level`) |
 
-GIF and animated WebP output require ffmpeg. It is installed in the `backend-prod` image and in CI; locally, install it and put it on `PATH`, or set `FFMPEG_PATH` to the binary. PNG and static WebP output do not need ffmpeg. `WEBP_*` settings are operator-only (not query parameters) and apply to both static and animated WebP; invalid values fail at startup.
+GIF and animated WebP output require ffmpeg. It is installed in the `backend-prod` image and in CI; locally, install it and put it on `PATH`, or set `FFMPEG_PATH` to the binary. PNG and static WebP output do not need ffmpeg. `WEBP_*` settings are operator-only (not query parameters) and apply to both static and animated WebP; invalid values fail at startup. Changing `WEBP_*` does not invalidate existing cache entries; clear the cache or restart with `CACHE_DISABLED=true` when changing compression settings. Static WebP defaults to lossless `false` to preserve the previous output; animated WebP defaults to `true`.
 
 ### Frontend
 

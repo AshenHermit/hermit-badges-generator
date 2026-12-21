@@ -107,6 +107,17 @@ describe('ImageTransformer', () => {
     expect(midTones(smooth)).toBeGreaterThan(10);
   });
 
+  it('keeps default static webp byte-identical to the previous sharp output', async () => {
+    delete process.env.WEBP_QUALITY;
+    delete process.env.WEBP_LOSSLESS;
+    delete process.env.WEBP_COMPRESSION_LEVEL;
+    const expected = await sharp(source).resize({ height: 60 }).webp({ quality: 90 }).toBuffer();
+
+    const output = await transformer.transform(source, 'webp', 60);
+
+    expect(output.equals(expected)).toBe(true);
+  });
+
   it('uses WEBP_* env overrides for static webp encoding', async () => {
     process.env.WEBP_QUALITY = '70';
     process.env.WEBP_LOSSLESS = 'false';

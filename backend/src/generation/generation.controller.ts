@@ -69,7 +69,7 @@ export class GenerationController {
   @ApiQuery({
     name: 'animation',
     required: false,
-    description: 'Animation profile slug (see GET /api/v1/templates/:id); only affects format=gif',
+    description: 'Animation profile slug (see GET /api/v1/templates/:id); affects format=gif and format=webp',
     schema: { type: 'string' },
   })
   @ApiQuery({

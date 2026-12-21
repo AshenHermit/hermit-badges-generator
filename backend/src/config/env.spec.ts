@@ -19,6 +19,18 @@ describe('getWebpEncodingOptions', () => {
     });
   });
 
+  it('keeps static webp lossy by default when requested', () => {
+    delete process.env.WEBP_QUALITY;
+    delete process.env.WEBP_LOSSLESS;
+    delete process.env.WEBP_COMPRESSION_LEVEL;
+
+    expect(getWebpEncodingOptions(false)).toEqual({
+      quality: 90,
+      lossless: false,
+      compressionLevel: 4,
+    });
+  });
+
   it('parses valid overrides', () => {
     process.env.WEBP_QUALITY = '70';
     process.env.WEBP_LOSSLESS = 'false';
@@ -35,6 +47,7 @@ describe('getWebpEncodingOptions', () => {
     ['WEBP_QUALITY', '101', '0-100'],
     ['WEBP_QUALITY', 'nope', 'integer'],
     ['WEBP_COMPRESSION_LEVEL', '9', '0-6'],
+    ['WEBP_COMPRESSION_LEVEL', 'nope', '0-6'],
     ['WEBP_LOSSLESS', 'maybe', 'boolean'],
   ])('rejects invalid %s=%s', (name, value, hint) => {
     process.env[name] = value;

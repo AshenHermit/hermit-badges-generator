@@ -15,7 +15,7 @@ export class ImageTransformer {
   ): Promise<Buffer> {
     const resized = sharp(png).resize({ height, ...(kernel ? { kernel } : {}) });
     if (format !== "webp") return resized.png().toBuffer();
-    const { quality, lossless, compressionLevel } = getWebpEncodingOptions();
+    const { quality, lossless, compressionLevel } = getWebpEncodingOptions(false);
     return resized
       .webp({ quality, lossless, effort: compressionLevel })
       .toBuffer();

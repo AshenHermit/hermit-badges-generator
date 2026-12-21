@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 >
-> **2026-12-21 update:** this plan is historical for GIF. Timed profiles now also drive `format=webp` through `AnimatedWebpRenderer`; see `backlog/animated-webp-render.md`.
+> **2026-12-21 update:** this plan is historical for GIF. Timed profiles now also drive `format=webp` through `AnimatedWebpRenderer`; see `backlog/animated-webp-render.md`. The body below is retained as history; statements that `animation` affects only GIF or that PNG/WebP paths stay byte-identical are obsolete for timed WebP profiles.
 
 **Goal:** Serve deterministic animated GIF badges from `GET /api/v1/generate?format=gif`, with animation profiles declared in template manifests and selected by `?animation=<slug>`.
 

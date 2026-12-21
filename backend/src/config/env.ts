@@ -18,7 +18,7 @@ function parseWebpInt(name: string, raw: string | undefined, min: number, max: n
   if (raw === undefined || raw.trim() === '') return fallback;
   const value = Number(raw.trim());
   if (!Number.isInteger(value)) {
-    throw new Error(`${name}: must be an integer 0-${max}`);
+    throw new Error(`${name}: must be an integer in range ${min}-${max}`);
   }
   if (value < min || value > max) {
     throw new Error(`${name}: must be in range ${min}-${max}`);
@@ -34,11 +34,15 @@ function parseWebpBoolean(name: string, raw: string | undefined, fallback: boole
   throw new Error(`${name}: must be a boolean (1/true/yes or 0/false/no)`);
 }
 
-/** WebP encoding knobs are operator settings, not request parameters. */
-export function getWebpEncodingOptions(): WebpEncodingOptions {
+/**
+ * WebP encoding knobs are operator settings, not request parameters.
+ * Animated WebP defaults to lossless; static WebP passes `false` to preserve the
+ * previous sharp output unless the operator explicitly sets WEBP_LOSSLESS.
+ */
+export function getWebpEncodingOptions(defaultLossless = true): WebpEncodingOptions {
   return {
     quality: parseWebpInt('WEBP_QUALITY', process.env.WEBP_QUALITY, 0, 100, 90),
-    lossless: parseWebpBoolean('WEBP_LOSSLESS', process.env.WEBP_LOSSLESS, true),
+    lossless: parseWebpBoolean('WEBP_LOSSLESS', process.env.WEBP_LOSSLESS, defaultLossless),
     compressionLevel: parseWebpInt(
       'WEBP_COMPRESSION_LEVEL',
       process.env.WEBP_COMPRESSION_LEVEL,

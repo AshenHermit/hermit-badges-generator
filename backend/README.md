@@ -7,7 +7,7 @@ NestJS service that renders frame-based badges to PNG, WebP or animated GIF. Eac
 - Node.js 20.9.0+ (required by the pinned `sharp@0.35.5`)
 - npm
 - Playwright Chromium installed locally (`playwright-core@1.65.1` resolves it at runtime via `chromium.executablePath()`; the path is not hardcoded)
-- ffmpeg on `PATH` for GIF output (or set `FFMPEG_PATH` to the binary); not needed for PNG/WebP only
+- ffmpeg on `PATH` for GIF and animated WebP output (or set `FFMPEG_PATH` to the binary); not needed for PNG or static WebP only
 
 ## Install
 
@@ -121,7 +121,7 @@ Templates declare profiles in the `animations` array of `manifest.ts` (via `defi
 
 `animation` is validated against the declared profiles for every format and changes the output for `format=gif` and `format=webp`; an unknown slug returns `400`. Profiles without `fps`/`durationMs` fall back to a single static frame. An animated profile requires the template to expose `window.setBadgeTime(t, slug)`: `t` is the frame time in milliseconds and `slug` is the selected profile. The backend calls it before capturing each frame. Templates with CSS animations must pause their own animations while frames are captured so renders stay deterministic — `mglaroute-badge` does this.
 
-`ffmpeg` (`process.env.FFMPEG_PATH || 'ffmpeg'`) encodes GIF with a two-pass `palettegen`/`paletteuse` pipeline and animated WebP with `-c:v libwebp_anim` (alpha, `-loop 0`). Install ffmpeg and put it on `PATH`, or set `FFMPEG_PATH` to the binary; PNG/static WebP output does not need it. Static WebP uses `sharp` with `WEBP_QUALITY` (0–100, default 90), `WEBP_LOSSLESS` (default `true`) and `WEBP_COMPRESSION_LEVEL` (0–6, default 4); the same env settings apply to animated WebP via ffmpeg and are validated at startup.
+`ffmpeg` (`process.env.FFMPEG_PATH || 'ffmpeg'`) encodes GIF with a two-pass `palettegen`/`paletteuse` pipeline and animated WebP with `-c:v libwebp_anim` (alpha, `-loop 0`). Install ffmpeg and put it on `PATH`, or set `FFMPEG_PATH` to the binary; PNG/static WebP output does not need it. Static WebP uses `sharp` with `WEBP_QUALITY` (0–100, default 90), `WEBP_LOSSLESS` (default `false` to preserve previous output) and `WEBP_COMPRESSION_LEVEL` (0–6, default 4); the same env names apply to animated WebP via ffmpeg, which defaults `WEBP_LOSSLESS` to `true`, and are validated at startup. Changing `WEBP_*` does not invalidate existing cache entries; clear the cache or restart with `CACHE_DISABLED=true` when changing compression settings.
 
 ## Swagger
 
