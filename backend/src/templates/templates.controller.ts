@@ -2,6 +2,7 @@ import { Controller, Get, Param } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
 import {
   AnimationProfile,
+  ProfilePreset,
   TemplateVariable,
 } from './template-definition';
 import { TemplateManifestService } from './template-manifest.service';
@@ -20,6 +21,15 @@ function toParameter(variable: TemplateVariable): Record<string, unknown> {
     ...(variable.step !== undefined ? { step: variable.step } : {}),
     ...(variable.ui !== undefined ? { ui: variable.ui } : {}),
     ...(variable.options !== undefined ? { options: variable.options } : {}),
+  };
+}
+
+function toPreset(preset: ProfilePreset): Record<string, unknown> {
+  return {
+    name: preset.name,
+    slug: preset.slug,
+    description: preset.description,
+    params: preset.params,
   };
 }
 
@@ -62,6 +72,7 @@ export class TemplatesController {
       ...(definition.animations
         ? { animations: definition.animations.map(toAnimation) }
         : {}),
+      presets: (definition.presets ?? []).map(toPreset),
       parameters: definition.variables.map(toParameter),
     };
   }

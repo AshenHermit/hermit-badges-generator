@@ -131,3 +131,25 @@ it('exposes profile variables as animation parameters in metadata', () => {
   expect((profile.parameters as { name: string }[])[0].name).toBe('hueShift');
   expect(profile).not.toHaveProperty('variables');
 });
+
+it('exposes presets in metadata', () => {
+  const preset = {
+    name: 'Idle Glow',
+    slug: 'idle-glow',
+    description: 'Idle animation with neon frame',
+    params: 'animation=idle&color=%2399C9CF',
+  };
+  const controller = new TemplatesController({
+    get: () => ({ id: 'demo', file: '', variables: [variable], presets: [preset] }),
+  } as never);
+
+  expect(controller.getParameters('demo')).toMatchObject({ presets: [preset] });
+});
+
+it('returns an empty presets array when none are declared', () => {
+  const controller = new TemplatesController({
+    get: () => ({ id: 'demo', file: '', variables: [variable] }),
+  } as never);
+
+  expect(controller.getParameters('demo')).toMatchObject({ presets: [] });
+});
