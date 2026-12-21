@@ -54,13 +54,13 @@ Out:
 Контракт `params` (решение по неоднозначности из запроса):
 - `params` — строка query-параметров **без ведущего `?`**, например `"animation=idle&color=%2399C9CF"`.
 - `template` в `params` допустим и игнорируется: при разборе пресета frontend собирает `/api/v1/generate?${preset.params}` и затем подставляет `template=<manifest.id>` вместо любого `template` из пресета (например, через `URLSearchParams.set('template', template.id)`), либо передаёт `parsed` напрямую в `validateParsedLink` с проверкой, что `parsed.template` равен `template.id`. Используется ровно тот же парсер, что и в `Parse URL`.
-- Разрешены все параметры, которые принимает `parseGenerateUrl`: `template`, переменные шаблона, `animation`, `format`, `height`, `_processor`.
-- `params` не должен начинаться с `?`, `/`, `http://`, `https://`, не должен содержать `#`, и должен содержать хотя бы один параметр; все ключи, кроме `template`, должны быть известны этому манифесту (базовые `variables` + `variables` всех `animations` + `format`, `height`, `animation`, `_processor`). Дубликаты ключей в `params` не допускаются (ограничение `parseGenerateUrl`).
+- Разрешены все параметры, которые принимает `parseGenerateUrl`: `template`, переменные шаблона, `animation`, `format`, `height`, `_processor`, `_` (cache-buster).
+- `params` не должен начинаться с `?`, `/`, `http://`, `https://`, не должен содержать `#`, и должен содержать хотя бы один параметр; все ключи, кроме `template`, должны быть известны этому манифесту (базовые `variables` + `variables` всех `animations` + `format`, `height`, `animation`, `_processor`, `_`). Дубликаты ключей в `params` не допускаются (ограничение `parseGenerateUrl`).
 
 ### Proposed Implementation Direction
 Likely files/modules:
 - `packages/profiles/src/types.ts` — добавить `export interface ProfilePreset { name: string; slug: string; description: string; params: string; }` и `presets?: ProfilePreset[]` в `ProfileConfig`; реэкспортировать `ProfilePreset` из `packages/profiles/src/index.ts`.
-- `packages/profiles/src/define-profile.ts` — `parsePresets(raw, baseVariableNames, animationVariableNames)` внутри `validateConfig()`: проверка массива, уникальности `slug` по `/^[a-z0-9-]+$/`, непустых `name`/`description`/`params`, допустимости ключей (кроме `template`, который игнорируется), отсутствия дубликатов ключей. Ошибки через `fail('presets[...] ...')`.
+- `packages/profiles/src/define-profile.ts` — `parsePresets(raw, baseVariableNames, animationVariableNames)` внутри `validateConfig()`: проверка массива, уникальности `slug` по `/^[a-z0-9-]+$/`, непустых `name`/`params`, строкового `description` (пустая строка допустима), допустимости ключей (кроме `template`, который игнорируется), отсутствия дубликатов ключей. Ошибки через `fail('presets[...] ...')`.
 - `packages/profiles/src/dna-badge/manifest.ts` — добавить `presets: [...]` с демонстрационным пресетом (`slug: 'idle-glow'`, `description`, `params: 'animation=idle&color=...'`), не задевая существующие незакоммиченные правки `opacity`.
 - `backend/src/templates/template-definition.ts` — реэкспорт `ProfilePreset` из `@badges/profiles`.
 - `backend/src/templates/templates.controller.ts` — `toPreset()` и поле `presets: (definition.presets ?? []).map(toPreset)` в `getParameters()`.

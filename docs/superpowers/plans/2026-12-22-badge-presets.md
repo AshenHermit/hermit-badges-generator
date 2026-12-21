@@ -14,7 +14,7 @@
 
 - `params` is a query string without leading `?`, `/`, `http://`, `https://`, or `#`, with at least one parameter and no duplicate keys.
 - `template` inside `params` is allowed and ignored; current `template.id` always wins.
-- All keys in `params` other than `template` must be known to the manifest (base `variables` + all `animations[].variables` + `format`, `height`, `animation`, `_processor`).
+- All keys in `params` other than `template` must be known to the manifest (base `variables` + all `animations[].variables` + `format`, `height`, `animation`, `_processor`, `_`).
 - `slug` matches `/^[a-z0-9-]+$/` and is unique within a manifest's `presets`.
 - `name`, `slug`, `description`, `params` are non-empty strings.
 - Existing uncommitted edits in `packages/profiles/src/dna-badge/` must be preserved (do not overwrite `opacity`).
@@ -44,7 +44,7 @@
 - [ ] **Step 1: Write failing tests** in `packages/profiles/src/define-profile.test.ts`:
   - valid preset with `template=other-badge` and `animation=idle&color=%2399C9CF` passes;
   - duplicate `slug`, invalid `slug`, empty `name`/`description`/`params`, leading `?`, `#`, duplicate keys, unknown param key each throw `/Invalid profile manifest: presets/`;
-  - `format`, `height`, `animation`, `_processor` accepted as param keys.
+  - `format`, `height`, `animation`, `_processor`, `_` accepted as param keys; empty `description` accepted.
 - [ ] **Step 2: Run `pnpm --filter @badges/profiles test` and verify new tests fail** with `presets` not recognized / no validation error.
 - [ ] **Step 3: Implement `ProfilePreset`, `presets?: ProfilePreset[]` in `ProfileConfig`, `parsePresets()` in `validateConfig()`, and re-export `ProfilePreset` from `index.ts`.**
   Parse `params` with `new URLSearchParams(raw)` after rejecting leading `?`, `/`, `http://`, `https://`, `#`; reject duplicate keys by counting entries; allowed keys = base variable names + all animation variable names + `format`, `height`, `animation`, `_processor`, `template`.
