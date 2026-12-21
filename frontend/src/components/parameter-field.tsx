@@ -12,6 +12,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import {
+  Slider,
+  SliderRange,
+  SliderThumb,
+  SliderTrack,
+} from "@/components/ui/slider";
 import type { TemplateParameter } from "@/types/template";
 
 export interface ParameterFieldProps {
@@ -96,12 +102,36 @@ export function ParameterField({
           aria-labelledby={labelId}
           placeholder={parameter.name}
         />
+      ) : parameter.type === "boolean" ? (
+        <Switch
+          id={inputId}
+          checked={value === "true"}
+          onCheckedChange={(checked) => onChange(checked ? "true" : "false")}
+          aria-label={parameter.name}
+        />
+      ) : parameter.type === "float" && parameter.ui === "slider" ? (
+        <Slider
+          aria-label={parameter.name}
+          value={[Number(value) || parameter.min || 0]}
+          min={parameter.min}
+          max={parameter.max}
+          step={parameter.step}
+          onValueChange={([next]) => onChange(String(next))}
+        >
+          <SliderTrack>
+            <SliderRange />
+          </SliderTrack>
+          <SliderThumb aria-label={parameter.name} />
+        </Slider>
       ) : (
         <Input
           id={inputId}
-          type={parameter.type === "integer" ? "number" : "text"}
+          type={parameter.type === "integer" || parameter.type === "float" ? "number" : "text"}
           value={value}
           maxLength={parameter.maxLength}
+          min={parameter.min}
+          max={parameter.max}
+          step={parameter.step}
           placeholder={parameter.name}
           onChange={(event) => onChange(event.target.value)}
         />

@@ -1,4 +1,10 @@
-export type ParameterType = "string" | "color" | "integer" | "select";
+export type ParameterType =
+  | "string"
+  | "color"
+  | "integer"
+  | "float"
+  | "boolean"
+  | "select";
 
 export interface TemplateParameter {
   name: string;
@@ -7,6 +13,10 @@ export interface TemplateParameter {
   default?: string;
   maxLength?: number;
   pattern?: string;
+  min?: number;
+  max?: number;
+  step?: number;
+  ui?: "input" | "slider";
   description?: string;
   options?: { value: string; label: string }[];
 }

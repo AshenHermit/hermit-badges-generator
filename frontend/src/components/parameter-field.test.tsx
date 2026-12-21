@@ -95,4 +95,86 @@ describe("ParameterField", () => {
 
     expect(onChange).toHaveBeenCalledWith("light");
   });
+
+  it("renders a float input with range and step attributes", () => {
+    const onChange = vi.fn();
+    render(
+      <ParameterField
+        parameter={{
+          name: "opacity",
+          type: "float",
+          required: false,
+          default: "0.5",
+          min: 0,
+          max: 1,
+          step: 0.1,
+        }}
+        value="0.37"
+        onChange={onChange}
+      />,
+    );
+
+    const input = screen.getByLabelText("opacity") as HTMLInputElement;
+    expect(input).toHaveAttribute("type", "number");
+    expect(input).toHaveAttribute("min", "0");
+    expect(input).toHaveAttribute("max", "1");
+    expect(input).toHaveAttribute("step", "0.1");
+    fireEvent.change(input, { target: { value: "0.42" } });
+    expect(onChange).toHaveBeenCalledWith("0.42");
+  });
+
+  it("renders a float slider when ui is slider", () => {
+    const onChange = vi.fn();
+    render(
+      <ParameterField
+        parameter={{
+          name: "opacity",
+          type: "float",
+          required: false,
+          default: "0.5",
+          min: 0,
+          max: 1,
+          step: 0.25,
+          ui: "slider",
+        }}
+        value="0.5"
+        onChange={onChange}
+      />,
+    );
+
+    expect(screen.getByRole("slider")).toBeInTheDocument();
+  });
+
+  it("renders a boolean switch and reports canonical values", async () => {
+    const onChange = vi.fn();
+    render(
+      <ParameterField
+        parameter={{ name: "enabled", type: "boolean", required: false, default: "false" }}
+        value="false"
+        onChange={onChange}
+      />,
+    );
+
+    const control = screen.getByRole("switch");
+    expect(control).toHaveAttribute("aria-checked", "false");
+    control.click();
+    expect(onChange).toHaveBeenCalledWith("true");
+  });
+
+  it("keeps expression mode available for a float parameter", () => {
+    render(
+      <ParameterField
+        parameter={{ name: "opacity", type: "float", required: false, default: "0.5" }}
+        value="0.5"
+        onChange={vi.fn()}
+        expressionMode={true}
+        expression="datasources.value"
+        onExpressionModeChange={vi.fn()}
+        onExpressionChange={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("switch")).toBeInTheDocument();
+    expect(screen.getByText("datasources.value")).toBeInTheDocument();
+  });
 });
