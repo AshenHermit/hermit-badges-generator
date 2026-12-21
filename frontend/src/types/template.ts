@@ -28,11 +28,19 @@ export interface AnimationProfile {
   parameters?: TemplateParameter[];
 }
 
+export interface Preset {
+  name: string;
+  slug: string;
+  description: string;
+  params: string;
+}
+
 export interface TemplateMetadata {
   id: string;
   version?: string;
   parameters: TemplateParameter[];
   animations?: AnimationProfile[];
+  presets?: Preset[];
 }
 
 export type ParameterValues = Record<string, string>;

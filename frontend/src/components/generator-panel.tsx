@@ -41,6 +41,11 @@ import { CodeEditor } from "@/components/code-editor";
 import { GlassPanel } from "@/components/glass-panel";
 import { ParameterField } from "@/components/parameter-field";
 import { ParamsProcessorPanel } from "@/components/params-processor-panel";
+import { PresetsDialog } from "@/components/presets-dialog";
+import {
+  parseGenerateUrl,
+  validateParsedLink,
+} from "@/lib/url-parser";
 import { declareNames } from "@/lib/params-evaluator";
 import { buildEditorLink, isEditorLinkTooLong } from "@/lib/url-parser";
 import { Link } from "@animate-ui/react/primitives/radix-ui/navigation-menu";
@@ -71,6 +76,24 @@ export function GeneratorPanel({
   useEffect(() => {
     setHeightInput(String(generator.height));
   }, [generator.height]);
+  const [presetsOpen, setPresetsOpen] = useState(false);
+  const handleLoadPreset = (preset: { params: string }): string | null => {
+    if (!template) return "No template selected";
+    const parsed = parseGenerateUrl(`/api/v1/generate?${preset.params}`);
+    parsed.template = template.id;
+    if (parsed.errors.length > 0) return parsed.errors.join("; ");
+    const validated = validateParsedLink(parsed, template);
+    if (validated.errors.length > 0) return validated.errors.join("; ");
+    generator.loadParsed({
+      values: validated.values,
+      format: parsed.format,
+      height: parsed.height,
+      animation: validated.animation,
+      processorConfig: validated.processorConfig,
+    });
+    return null;
+  };
+
   const [datasources, setDatasources] = useState<DatasourceMap>({});
   const [datasourceErrors, setDatasourceErrors] = useState<Record<string, string>>({});
   const [datasourcesLoading, setDatasourcesLoading] = useState(false);
@@ -160,6 +183,13 @@ export function GeneratorPanel({
           {template?.id ?? "No template selected"}
         </h1>
 
+        <PresetsDialog
+          open={presetsOpen}
+          onClose={() => setPresetsOpen(false)}
+          presets={template?.presets ?? []}
+          onLoad={handleLoadPreset}
+        />
+
       {parseErrors.length > 0 && (
         <div
           role="alert"
@@ -184,6 +214,14 @@ export function GeneratorPanel({
                 IFrame
               </TabsTrigger>
           </TabsList>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setPresetsOpen(true)}
+            disabled={!template}
+          >
+            Presets
+          </Button>
         {(() => {
           const editorLink = generator.linkUrl
             ? buildEditorLink(generator.linkUrl)

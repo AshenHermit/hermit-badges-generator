@@ -50,6 +50,14 @@ const animatedTemplate: TemplateMetadata = {
       ],
     },
   ],
+  presets: [
+    {
+      name: "Hue Preset",
+      slug: "hue-preset",
+      description: "Hue animation with a foreign template param",
+      params: "animation=hue&left=FromPreset&template=other-badge",
+    },
+  ],
 };
 
 function Harness({ current = template }: { current?: TemplateMetadata }) {
@@ -99,6 +107,28 @@ describe("GeneratorPanel", () => {
 
   afterEach(() => {
     vi.clearAllMocks();
+  });
+
+  test("Presets button opens a dialog and loads a preset into the generator", async () => {
+    const loadParsed = vi.fn();
+    render(
+      <GeneratorPanel
+        template={animatedTemplate}
+        generator={stubGenerator({ loadParsed })}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Presets" }));
+    const dialog = await screen.findByRole("dialog", { name: "Presets" });
+    expect(dialog).toHaveTextContent("Hue Preset");
+
+    fireEvent.click(screen.getByRole("button", { name: "Load" }));
+    expect(loadParsed).toHaveBeenCalledTimes(1);
+    const applied = loadParsed.mock.calls[0][0];
+    expect(applied.values).toMatchObject({ left: "FromPreset" });
+    expect(applied.animation).toBe("hue");
+    expect(applied).not.toHaveProperty("template");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   test("renders format, height and one control per parameter", () => {
