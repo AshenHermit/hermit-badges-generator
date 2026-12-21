@@ -96,6 +96,25 @@ describe("buildGenerateSearch", () => {
     ]);
   });
 
+  it("provides starter values for float and boolean parameters", () => {
+    const meta = {
+      id: "demo",
+      parameters: [
+        { name: "ratio", type: "float", required: false, default: "0.5", min: 0, max: 1, step: 0.1 },
+        { name: "threshold", type: "float", required: false, min: 2 },
+        { name: "enabled", type: "boolean", required: false, default: "true" },
+        { name: "feature", type: "boolean", required: false },
+      ],
+    } as unknown as TemplateMetadata;
+
+    expect(defaultValues(meta)).toEqual({
+      ratio: "0.5",
+      threshold: "2",
+      enabled: "true",
+      feature: "false",
+    });
+  });
+
   it("includes animation-scoped variable values", () => {
     const search = buildGenerateSearch({
       template: "animated",

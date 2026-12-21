@@ -35,6 +35,17 @@ export function defaultValues(meta: TemplateMetadata): ParameterValues {
   const values: ParameterValues = {};
 
   for (const parameter of meta.parameters) {
+    if (parameter.type === "float") {
+      values[parameter.name] =
+        parameter.default !== undefined
+          ? String(parameter.default)
+          : String(parameter.min ?? 0);
+      continue;
+    }
+    if (parameter.type === "boolean") {
+      values[parameter.name] = String(parameter.default ?? "false");
+      continue;
+    }
     if (parameter.type === "select") {
       values[parameter.name] =
         parameter.default ?? parameter.options?.[0]?.value ?? "";

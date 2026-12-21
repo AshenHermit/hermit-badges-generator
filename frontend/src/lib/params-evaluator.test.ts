@@ -153,4 +153,62 @@ describe("evaluateParameters", () => {
     expect(result.values).toEqual({});
     expect(result.errors.__code__).toBeTruthy();
   });
+
+  it("canonicalizes boolean expression results", () => {
+    const config: ProcessorConfig = {
+      ...emptyConfig,
+      expressionMode: { enabled: true },
+      expressions: { enabled: "enabled" },
+    };
+    const types = { enabled: "boolean" };
+    const code = "const enabled = true;";
+    const trueResult = evaluateParameters(
+      { ...config, code },
+      { enabled: "false" },
+      mockDatasource("failing"),
+      types,
+    );
+    expect(trueResult.values.enabled).toBe("true");
+
+    const falseResult = evaluateParameters(
+      { ...config, code: "const enabled = false;" },
+      { enabled: "true" },
+      mockDatasource("failing"),
+      types,
+    );
+    expect(falseResult.values.enabled).toBe("false");
+  });
+
+  it("rejects non-boolean expression results for boolean parameters", () => {
+    const config: ProcessorConfig = {
+      ...emptyConfig,
+      code: "const enabled = 1;",
+      expressionMode: { enabled: true },
+      expressions: { enabled: "enabled" },
+    };
+    const result = evaluateParameters(
+      config,
+      { enabled: "false" },
+      mockDatasource("failing"),
+      { enabled: "boolean" },
+    );
+    expect(result.values.enabled).toBe("false");
+    expect(result.errors.enabled).toBeTruthy();
+  });
+
+  it("keeps empty expression results empty for booleans", () => {
+    const config: ProcessorConfig = {
+      ...emptyConfig,
+      code: "const enabled = null;",
+      expressionMode: { enabled: true },
+      expressions: { enabled: "enabled" },
+    };
+    const result = evaluateParameters(
+      config,
+      { enabled: "false" },
+      mockDatasource("failing"),
+      { enabled: "boolean" },
+    );
+    expect(result.values.enabled).toBe("");
+  });
 });

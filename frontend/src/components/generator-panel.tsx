@@ -96,14 +96,26 @@ export function GeneratorPanel({
     };
   }, [config.datasources]);
 
+  const parameterTypes = useMemo(
+    () =>
+      Object.fromEntries(
+        (template?.parameters ?? []).map((parameter) => [
+          parameter.name,
+          parameter.type,
+        ]),
+      ),
+    [template],
+  );
+
   const evaluation = useMemo(
     () =>
       evaluateParameters(
         config,
         { ...generator.values, animation: generator.animation },
         datasources,
+        parameterTypes,
       ),
-    [config, generator.values, generator.animation, datasources],
+    [config, generator.values, generator.animation, datasources, parameterTypes],
   );
 
   useEffect(() => {

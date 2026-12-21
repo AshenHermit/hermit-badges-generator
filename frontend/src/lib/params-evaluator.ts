@@ -74,6 +74,7 @@ export function evaluateParameters(
   config: ProcessorConfig,
   literalValues: Record<string, string>,
   datasources: DatasourceMap,
+  parameterTypes?: Record<string, string>,
 ): ParameterEvaluation {
   const values: Record<string, string> = {};
   const errors: Record<string, string> = {};
@@ -90,7 +91,18 @@ export function evaluateParameters(
       continue;
     }
     try {
-      values[name] = evaluateExpression(expression, codeResult.variables, datasources);
+      const result = evaluateExpression(expression, codeResult.variables, datasources);
+      if (parameterTypes?.[name] === "boolean") {
+        if (result === "") {
+          values[name] = result;
+        } else if (result === "true" || result === "false") {
+          values[name] = result;
+        } else {
+          throw new Error(`expression must return true or false, got "${result}"`);
+        }
+      } else {
+        values[name] = result;
+      }
     } catch (error) {
       values[name] = literal;
       errors[name] = String(error);
