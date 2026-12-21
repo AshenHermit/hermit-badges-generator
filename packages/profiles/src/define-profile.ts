@@ -205,7 +205,12 @@ function parseVariable(value: unknown): TemplateVariable {
   if (typeof required !== 'boolean') {
     throw fail(`variable "${name}" must declare required`);
   }
-  if (defaultValue !== undefined && typeof defaultValue !== 'string' && typeof defaultValue !== 'number') {
+  if (
+    defaultValue !== undefined &&
+    typeof defaultValue !== 'string' &&
+    typeof defaultValue !== 'number' &&
+    typeof defaultValue !== 'boolean'
+  ) {
     throw fail(`variable "${name}" has a non-primitive default`);
   }
   if (required && defaultValue !== undefined) {
@@ -220,7 +225,7 @@ function parseVariable(value: unknown): TemplateVariable {
     type: type as TemplateVariableType,
     required,
   };
-  if (defaultValue !== undefined) variable.default = defaultValue;
+  if (defaultValue !== undefined) variable.default = defaultValue as string | number;
   if (typeof raw.description === 'string') variable.description = raw.description;
 
   if (variable.type === 'string') {
@@ -294,7 +299,7 @@ function parseVariable(value: unknown): TemplateVariable {
     }
     if (defaultValue !== undefined) {
       if (typeof defaultValue === 'boolean') {
-        variable.default = String(defaultValue);
+        variable.default = defaultValue ? 'true' : 'false';
       } else if (defaultValue === 'true' || defaultValue === 'false') {
         variable.default = defaultValue;
       } else {
@@ -334,6 +339,9 @@ function parseVariable(value: unknown): TemplateVariable {
     }
   } else if (raw.options !== undefined) {
     throw fail(`variable "${name}" has options but is not a select`);
+  }
+  if (variable.type !== 'float' && raw.ui !== undefined) {
+    throw fail(`variable "${name}" has ui but is not a float`);
   }
   return variable;
 }

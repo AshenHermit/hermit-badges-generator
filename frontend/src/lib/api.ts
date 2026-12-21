@@ -48,7 +48,7 @@ export function defaultValues(meta: TemplateMetadata): ParameterValues {
     }
     if (parameter.type === "select") {
       values[parameter.name] =
-        parameter.default ?? parameter.options?.[0]?.value ?? "";
+        String(parameter.default ?? parameter.options?.[0]?.value ?? "");
       continue;
     }
     if (parameter.default !== undefined) {

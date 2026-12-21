@@ -15,7 +15,11 @@ import { Check, Copy } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import type { GeneratorApi } from "@/hooks/use-generator";
-import { evaluateParameters, fetchDatasource } from "@/lib/params-evaluator";
+import {
+  buildParameterTypes,
+  evaluateParameters,
+  fetchDatasource,
+} from "@/lib/params-evaluator";
 import { EMPTY_PROCESSOR_CONFIG } from "@/lib/processor-config";
 import type {
   DatasourceMap,
@@ -98,13 +102,11 @@ export function GeneratorPanel({
 
   const parameterTypes = useMemo(
     () =>
-      Object.fromEntries(
-        (template?.parameters ?? []).map((parameter) => [
-          parameter.name,
-          parameter.type,
-        ]),
+      buildParameterTypes(
+        template?.parameters,
+        profile?.parameters as Array<{ name: string; type: string }> | undefined,
       ),
-    [template],
+    [template, profile],
   );
 
   const evaluation = useMemo(

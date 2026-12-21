@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  buildParameterTypes,
   declareNames,
   evaluateParameters,
   evaluateExpression,
@@ -93,6 +94,17 @@ describe("fetchDatasource", () => {
   });
 });
 
+describe("buildParameterTypes", () => {
+  it("merges base and animation-scoped parameter types", () => {
+    expect(
+      buildParameterTypes(
+        [{ name: "left", type: "string" }],
+        [{ name: "enabled", type: "boolean" }],
+      ),
+    ).toEqual({ left: "string", enabled: "boolean" });
+  });
+});
+
 describe("evaluateParameters", () => {
   const emptyConfig: ProcessorConfig = {
     datasources: [],
@@ -177,6 +189,23 @@ describe("evaluateParameters", () => {
       types,
     );
     expect(falseResult.values.enabled).toBe("false");
+  });
+
+  it("canonicalizes boolean expression results case-insensitively", () => {
+    const config: ProcessorConfig = {
+      ...emptyConfig,
+      code: "const enabled = 'TRUE';",
+      expressionMode: { enabled: true },
+      expressions: { enabled: "enabled" },
+    };
+    const result = evaluateParameters(
+      config,
+      { enabled: "false" },
+      mockDatasource("failing"),
+      { enabled: "boolean" },
+    );
+    expect(result.values.enabled).toBe("true");
+    expect(result.errors.enabled).toBeUndefined();
   });
 
   it("rejects non-boolean expression results for boolean parameters", () => {

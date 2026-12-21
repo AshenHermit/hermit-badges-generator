@@ -145,6 +145,27 @@ describe("ParameterField", () => {
     expect(screen.getByRole("slider")).toBeInTheDocument();
   });
 
+  it("renders slider thumb at zero when min is negative", () => {
+    render(
+      <ParameterField
+        parameter={{
+          name: "offset",
+          type: "float",
+          required: false,
+          default: "0",
+          min: -10,
+          max: 10,
+          step: 1,
+          ui: "slider",
+        }}
+        value="0"
+        onChange={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("slider")).toHaveAttribute("aria-valuenow", "0");
+  });
+
   it("renders a boolean switch and reports canonical values", async () => {
     const onChange = vi.fn();
     render(

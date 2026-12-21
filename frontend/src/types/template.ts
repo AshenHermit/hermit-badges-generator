@@ -10,7 +10,7 @@ export interface TemplateParameter {
   name: string;
   type: ParameterType;
   required: boolean;
-  default?: string;
+  default?: string | number;
   maxLength?: number;
   pattern?: string;
   min?: number;

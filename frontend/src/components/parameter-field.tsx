@@ -112,7 +112,11 @@ export function ParameterField({
       ) : parameter.type === "float" && parameter.ui === "slider" ? (
         <Slider
           aria-label={parameter.name}
-          value={[Number(value) || parameter.min || 0]}
+          value={[
+            value.trim() !== "" && Number.isFinite(Number(value))
+              ? Number(value)
+              : (parameter.min ?? 0),
+          ]}
           min={parameter.min}
           max={parameter.max}
           step={parameter.step}

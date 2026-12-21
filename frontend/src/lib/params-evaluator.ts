@@ -70,6 +70,18 @@ export async function fetchDatasource(
   }
 }
 
+export function buildParameterTypes(
+  parameters: Array<{ name: string; type: string }> | undefined,
+  animationParameters: Array<{ name: string; type: string }> | undefined,
+): Record<string, string> {
+  return Object.fromEntries(
+    [...(parameters ?? []), ...(animationParameters ?? [])].map((parameter) => [
+      parameter.name,
+      parameter.type,
+    ]),
+  );
+}
+
 export function evaluateParameters(
   config: ProcessorConfig,
   literalValues: Record<string, string>,
@@ -93,10 +105,11 @@ export function evaluateParameters(
     try {
       const result = evaluateExpression(expression, codeResult.variables, datasources);
       if (parameterTypes?.[name] === "boolean") {
-        if (result === "") {
+        const normalized = result.trim().toLowerCase();
+        if (normalized === "") {
           values[name] = result;
-        } else if (result === "true" || result === "false") {
-          values[name] = result;
+        } else if (normalized === "true" || normalized === "false") {
+          values[name] = normalized;
         } else {
           throw new Error(`expression must return true or false, got "${result}"`);
         }

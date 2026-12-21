@@ -144,6 +144,23 @@ describe('defineProfile validation', () => {
     });
   });
 
+  it.each([true, false])('accepts a boolean variable with a boolean default %j', (value) => {
+    const config = defineProfile({
+      id: 'test',
+      version: '1.0.0',
+      variables: [
+        { name: 'enabled', type: 'boolean', required: false, default: value },
+      ],
+    });
+
+    expect(config.variables[0]).toEqual({
+      name: 'enabled',
+      type: 'boolean',
+      required: false,
+      default: value,
+    });
+  });
+
   it('accepts a boolean variable with a canonical string default', () => {
     const config = defineProfile({
       id: 'test',
@@ -207,6 +224,18 @@ describe('defineProfile validation', () => {
             default: 'false',
             ...extra,
           },
+        ],
+      } as never),
+    ).toThrow(INVALID);
+  });
+
+  it('rejects ui metadata on a non-float variable', () => {
+    expect(() =>
+      defineProfile({
+        id: 'test',
+        version: '1.0.0',
+        variables: [
+          { name: 'left', type: 'string', required: true, ui: 'slider' },
         ],
       } as never),
     ).toThrow(INVALID);
