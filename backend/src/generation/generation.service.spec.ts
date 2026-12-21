@@ -25,6 +25,7 @@ describe('GenerationService', () => {
   let rendererRegistry: { get: jest.Mock };
   let transformer: { transform: jest.Mock };
   let gifRenderer: { render: jest.Mock };
+  let animatedWebpRenderer: { render: jest.Mock };
   let renderer: BrowserRenderer;
   let render: jest.SpyInstance;
   let templateService: TemplateService;
@@ -107,6 +108,7 @@ describe('GenerationService', () => {
       new TemplateParamsService(),
       templateService,
       gifRenderer as never,
+      animatedWebpRenderer as never,
     );
   }
 
@@ -128,6 +130,7 @@ describe('GenerationService', () => {
       transform: jest.fn().mockImplementation((png: Buffer) => Promise.resolve(png)),
     };
     gifRenderer = { render: jest.fn() };
+    animatedWebpRenderer = { render: jest.fn() };
     service = makeService();
     mockedFetchDatasources.mockReset();
     mockedFetchDatasources.mockResolvedValue({
@@ -181,7 +184,7 @@ describe('GenerationService', () => {
       syscall: 'open',
       path: TEMP_HTML,
     });
-    render.mockRejectedValueOnce(cause);
+    animatedWebpRenderer.render.mockRejectedValueOnce(cause);
 
     await expect(
       service.generate(queryWith({ format: 'webp', animation: 'hue', height: '80' })),
@@ -384,6 +387,36 @@ describe('GenerationService', () => {
       height: 60,
     });
     expect(badgeCache.set).toHaveBeenCalledWith('cache-key', GIF);
+  });
+
+  it('renders animated webp through AnimatedWebpRenderer', async () => {
+    const WEBP = Buffer.from('RIFF....WEBP');
+    animatedWebpRenderer.render.mockResolvedValue(WEBP);
+
+    const result = await service.generate(
+      queryWith({ format: 'webp', animation: 'hue' }),
+    );
+
+    expect(result).toEqual({ image: WEBP, format: 'webp' });
+    expect(CacheKeyFactory.create).toHaveBeenCalledWith(
+      '/api/v1/generate',
+      expect.objectContaining({
+        template: 'mglaroute-badge',
+        format: 'webp',
+        animation: 'hue',
+      }),
+    );
+    expect(rendererRegistry.get).not.toHaveBeenCalled();
+    expect(transformer.transform).not.toHaveBeenCalled();
+    expect(gifRenderer.render).not.toHaveBeenCalled();
+    expect(animatedWebpRenderer.render).toHaveBeenCalledWith({
+      template: expect.objectContaining({ id: 'mglaroute-badge' }),
+      values: expect.objectContaining({ left: 'Hello', right: 'World' }),
+      options: expectedOptions({ format: 'webp', animation: 'hue' }),
+      profile: expect.objectContaining({ slug: 'hue', fps: 24, durationMs: 2000 }),
+      height: 60,
+    });
+    expect(badgeCache.set).toHaveBeenCalledWith('cache-key', WEBP);
   });
 
   it('passes animation-scoped variables to the PNG renderer', async () => {

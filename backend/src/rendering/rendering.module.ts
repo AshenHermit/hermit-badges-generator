@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AnimatedWebpRenderer } from './animated-webp-renderer';
 import { BrowserRenderer } from './browser-renderer';
 import { FFMPEG_RUNNER, SpawnFfmpegRunner } from './ffmpeg-runner';
 import { GifRenderer } from './gif-renderer';
@@ -14,8 +15,15 @@ import { TemplateService } from './template.service';
     ImageTransformer,
     SpawnFfmpegRunner,
     GifRenderer,
+    AnimatedWebpRenderer,
     { provide: FFMPEG_RUNNER, useExisting: SpawnFfmpegRunner },
   ],
-  exports: [RendererRegistry, ImageTransformer, TemplateService, GifRenderer],
+  exports: [
+    RendererRegistry,
+    ImageTransformer,
+    TemplateService,
+    GifRenderer,
+    AnimatedWebpRenderer,
+  ],
 })
 export class RenderingModule {}

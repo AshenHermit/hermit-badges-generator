@@ -8,6 +8,7 @@ import {
 import { BADGE_CACHE, BadgeCache } from '../cache/badge-cache';
 import { CacheKeyFactory } from '../cache/cache-key.factory';
 import { isFreshTemplate, isWatchMode } from '../config/env';
+import { AnimatedWebpRenderer } from '../rendering/animated-webp-renderer';
 import { describeError } from '../rendering/describe-error';
 import { GifRenderer } from '../rendering/gif-renderer';
 import { ImageFormat, ImageTransformer } from '../rendering/image-transformer';
@@ -45,6 +46,7 @@ export class GenerationService {
     private readonly params: TemplateParamsService,
     private readonly templates: TemplateService,
     private readonly gifRenderer: GifRenderer,
+    private readonly animatedWebpRenderer: AnimatedWebpRenderer,
   ) {
     this.fresh = isFreshTemplate();
   }
@@ -127,11 +129,18 @@ export class GenerationService {
     }
 
     const definition = query.definition;
-    if (query.format === 'gif') {
-      const profile =
-        definition.animations?.find((item) => item.slug === query.animation) ??
-        { slug: NO_ANIMATION };
-      const image = await this.gifRenderer.render({
+    const profile =
+      definition.animations?.find((item) => item.slug === query.animation) ??
+      { slug: NO_ANIMATION };
+    const timed =
+      profile.slug !== NO_ANIMATION &&
+      profile.fps !== undefined &&
+      profile.durationMs !== undefined;
+
+    if (query.format === 'gif' || (query.format === 'webp' && timed)) {
+      const renderer =
+        query.format === 'gif' ? this.gifRenderer : this.animatedWebpRenderer;
+      const image = await renderer.render({
         template: definition,
         values: query.variables,
         options: renderOptions,
