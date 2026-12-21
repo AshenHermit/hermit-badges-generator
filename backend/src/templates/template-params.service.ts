@@ -2,7 +2,9 @@ import { Injectable } from '@nestjs/common';
 import {
   TemplateDefinition,
   invalid,
+  normalizeBoolean,
   normalizeColor,
+  normalizeFloat,
   normalizeInteger,
   normalizeSelect,
   normalizeString,
@@ -44,6 +46,12 @@ export class TemplateParamsService {
           break;
         case 'integer':
           values[variable.name] = String(normalizeInteger(text, variable));
+          break;
+        case 'float':
+          values[variable.name] = normalizeFloat(text, variable);
+          break;
+        case 'boolean':
+          values[variable.name] = normalizeBoolean(text, variable);
           break;
         case 'select':
           values[variable.name] = normalizeSelect(text, variable);

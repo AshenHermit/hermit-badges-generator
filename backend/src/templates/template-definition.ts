@@ -109,6 +109,37 @@ export function normalizeInteger(
   return value;
 }
 
+export function normalizeFloat(
+  raw: string,
+  variable: TemplateVariable,
+): string {
+  if (raw.trim() === '') {
+    throw invalid(variable.name, 'must be a number');
+  }
+  const value = Number(raw);
+  if (!Number.isFinite(value)) {
+    throw invalid(variable.name, 'must be a finite number');
+  }
+  if (variable.min !== undefined && value < variable.min) {
+    throw invalid(variable.name, `must be at least ${variable.min}`);
+  }
+  if (variable.max !== undefined && value > variable.max) {
+    throw invalid(variable.name, `must be at most ${variable.max}`);
+  }
+  return String(value);
+}
+
+export function normalizeBoolean(
+  raw: string,
+  variable: TemplateVariable,
+): string {
+  const value = raw.trim().toLowerCase();
+  if (value !== 'true' && value !== 'false') {
+    throw invalid(variable.name, 'must be true or false');
+  }
+  return value;
+}
+
 export function normalizeSelect(
   raw: string,
   variable: TemplateVariable,

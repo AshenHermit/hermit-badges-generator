@@ -17,6 +17,8 @@ function toParameter(variable: TemplateVariable): Record<string, unknown> {
     ...(variable.pattern !== undefined ? { pattern: variable.pattern } : {}),
     ...(variable.min !== undefined ? { min: variable.min } : {}),
     ...(variable.max !== undefined ? { max: variable.max } : {}),
+    ...(variable.step !== undefined ? { step: variable.step } : {}),
+    ...(variable.ui !== undefined ? { ui: variable.ui } : {}),
     ...(variable.options !== undefined ? { options: variable.options } : {}),
   };
 }
