@@ -30,6 +30,32 @@ it('exposes select options in metadata', () => {
   });
 });
 
+it('exposes float step and ui in metadata', () => {
+  const floatVariable = {
+    name: 'opacity',
+    type: 'float',
+    required: false,
+    default: 0.5,
+    min: 0,
+    max: 1,
+    step: 0.1,
+    ui: 'slider',
+  } as const;
+  const controller = new TemplatesController({
+    get: () => ({ id: 'demo', file: '', variables: [floatVariable] }),
+  } as never);
+
+  expect(
+    (controller.getParameters('demo') as { parameters: unknown[] }).parameters[0],
+  ).toMatchObject({
+    type: 'float',
+    min: 0,
+    max: 1,
+    step: 0.1,
+    ui: 'slider',
+  });
+});
+
 it('exposes the template version in metadata', () => {
   const controller = new TemplatesController(new TemplateManifestService());
 
