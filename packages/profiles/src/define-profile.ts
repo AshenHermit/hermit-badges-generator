@@ -447,6 +447,7 @@ const PRESET_RESERVED_PARAMS = new Set([
   'height',
   'animation',
   '_processor',
+  '_',
   'template',
 ]);
 
@@ -486,10 +487,11 @@ function parsePresets(
       throw fail(`${prefix} must be an object`);
     }
     const preset = entry as Record<string, unknown>;
-    for (const field of ['name', 'description'] as const) {
-      if (typeof preset[field] !== 'string' || preset[field].trim() === '') {
-        throw fail(`${prefix}.${field} must be a non-empty string`);
-      }
+    if (typeof preset.name !== 'string' || preset.name.trim() === '') {
+      throw fail(`${prefix}.name must be a non-empty string`);
+    }
+    if (typeof preset.description !== 'string') {
+      throw fail(`${prefix}.description must be a string`);
     }
     if (
       typeof preset.slug !== 'string' ||

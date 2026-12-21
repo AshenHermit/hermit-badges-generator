@@ -574,17 +574,21 @@ describe('defineProfile validation', () => {
       const config = withPresets([
         {
           ...PRESET,
-          params: 'format=gif&height=80&animation=idle&hueShift=10&_processor=%7B%7D',
+          params: 'format=gif&height=80&animation=idle&hueShift=10&_processor=%7B%7D&_=1',
         },
       ]);
       expect(config.presets?.[0].params).toContain('_processor=');
+    });
+
+    it('accepts an empty description', () => {
+      const config = withPresets([{ ...PRESET, description: '' }]);
+      expect(config.presets?.[0].description).toBe('');
     });
 
     it.each([
       { label: 'duplicate slug', presets: [PRESET, { ...PRESET, name: 'Other' }] },
       { label: 'invalid slug', presets: [{ ...PRESET, slug: 'Bad_Slug' }] },
       { label: 'empty name', presets: [{ ...PRESET, name: '' }] },
-      { label: 'empty description', presets: [{ ...PRESET, description: '' }] },
       { label: 'empty params', presets: [{ ...PRESET, params: '' }] },
       { label: 'leading ?', presets: [{ ...PRESET, params: '?animation=idle' }] },
       { label: 'leading slash', presets: [{ ...PRESET, params: '/api/v1/generate?animation=idle' }] },
