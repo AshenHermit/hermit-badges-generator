@@ -57,7 +57,30 @@ describe('ProfilesRegistry', () => {
     expect(registry.get('bad id!')).toBeUndefined();
   });
 
-  it('reloads the compiled bundle in WATCH mode but not otherwise', () => {
+  it('reloads the compiled bundle when its file changes even without WATCH', () => {
+    const source = originalBundle.toString('utf8');
+    const needle = 'id: "mglaroute-badge"';
+    expect(source).toContain(needle);
+    const marked = Buffer.from(source.replace(needle, 'id: "auto-reload-marker"'));
+    delete process.env.WATCH;
+    const registry = new ProfilesRegistry();
+    try {
+      expect(registry.list()).toContain('mglaroute-badge');
+
+      fs.writeFileSync(bundlePath, marked);
+      expect(registry.list()).toContain('auto-reload-marker');
+      expect(registry.list()).not.toContain('mglaroute-badge');
+
+      fs.writeFileSync(bundlePath, originalBundle);
+      expect(registry.list()).toContain('mglaroute-badge');
+      expect(registry.list()).not.toContain('auto-reload-marker');
+    } finally {
+      restore();
+      registry.reload();
+    }
+  });
+
+  it('reloads the compiled bundle in WATCH mode', () => {
     const source = originalBundle.toString('utf8');
     const needle = 'id: "mglaroute-badge"';
     expect(source).toContain(needle);
@@ -77,9 +100,7 @@ describe('ProfilesRegistry', () => {
 
       fs.writeFileSync(bundlePath, marked);
       delete process.env.WATCH;
-      registry.reload();
-      expect(registry.list()).not.toContain('watch-marker');
-      expect(registry.list()).toContain('mglaroute-badge');
+      expect(registry.list()).toContain('watch-marker');
     } finally {
       restore();
       registry.reload();

@@ -1,4 +1,5 @@
 import * as fs from 'node:fs';
+import { statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import * as path from 'node:path';
 import type { Profile } from '@badges/profiles';
@@ -21,6 +22,7 @@ export const TEMPLATES_DIR = path.resolve(process.cwd(), 'assets/templates');
 export class ProfilesRegistry {
   private readonly modulePath: string;
   private definitions: TemplateDefinition[] | undefined;
+  private bundleSignature: string | undefined;
 
   constructor() {
     this.modulePath = nodeRequire.resolve('@badges/profiles');
@@ -40,19 +42,28 @@ export class ProfilesRegistry {
   }
 
   private all(): readonly TemplateDefinition[] {
-    if (isWatchMode()) {
+    const watch = isWatchMode();
+    const signature = this.currentSignature();
+    if (watch || signature !== this.bundleSignature) {
       this.definitions = undefined;
       delete nodeRequire.cache[this.modulePath];
     }
     if (!this.definitions) {
-      const loaded = isWatchMode()
-        ? this.loadFresh()
-        : (nodeRequire(this.modulePath) as ProfilesModule);
+      const loaded =
+        watch || this.bundleSignature !== undefined
+          ? this.loadFresh()
+          : (nodeRequire(this.modulePath) as ProfilesModule);
+      this.bundleSignature = signature;
       this.definitions = loaded.profiles.map((profile) =>
         this.toDefinition(profile),
       );
     }
     return this.definitions;
+  }
+
+  private currentSignature(): string {
+    const stat = statSync(this.modulePath);
+    return `${stat.mtimeMs}:${stat.size}`;
   }
 
   /**

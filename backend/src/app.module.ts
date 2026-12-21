@@ -8,7 +8,7 @@ import { TemplatesModule } from './templates/templates.module';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
+    ConfigModule.forRoot({ isGlobal: true, envFilePath: ['.env', '../.env'] }),
     RenderingModule,
     CacheModule,
     GenerationModule,
