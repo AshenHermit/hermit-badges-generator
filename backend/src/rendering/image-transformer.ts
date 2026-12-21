@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import sharp from "sharp";
+import { getWebpEncodingOptions } from "../config/env";
 import { ResizeKernel } from "../templates/template-definition";
 
 export type ImageFormat = "png" | "webp" | "gif";
@@ -13,8 +14,10 @@ export class ImageTransformer {
     kernel?: ResizeKernel,
   ): Promise<Buffer> {
     const resized = sharp(png).resize({ height, ...(kernel ? { kernel } : {}) });
-    return format === "webp"
-      ? resized.webp({ quality: 90 }).toBuffer()
-      : resized.png().toBuffer();
+    if (format !== "webp") return resized.png().toBuffer();
+    const { quality, lossless, compressionLevel } = getWebpEncodingOptions(false);
+    return resized
+      .webp({ quality, lossless, effort: compressionLevel })
+      .toBuffer();
   }
 }

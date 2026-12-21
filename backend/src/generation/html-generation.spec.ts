@@ -43,6 +43,7 @@ describe('GenerationService.generateHtml', () => {
       params,
       templates,
       gifRenderer as never,
+      { render: jest.fn() } as never,
     );
   });
 

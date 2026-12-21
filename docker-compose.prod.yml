@@ -29,6 +29,9 @@ services:
       REDIS_PORT: "6379"
       REDIS_PASSWORD: ${REDIS_PASSWORD}
       REDIS_DB: "0"
+      WEBP_QUALITY: ${WEBP_QUALITY:-90}
+      WEBP_LOSSLESS: ${WEBP_LOSSLESS:-true}
+      WEBP_COMPRESSION_LEVEL: ${WEBP_COMPRESSION_LEVEL:-4}
     depends_on:
       redis:
         condition: service_healthy

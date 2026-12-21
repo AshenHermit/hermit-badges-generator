@@ -7,7 +7,7 @@ NestJS service that renders frame-based badges to PNG, WebP or animated GIF. Eac
 - Node.js 20.9.0+ (required by the pinned `sharp@0.35.5`)
 - npm
 - Playwright Chromium installed locally (`playwright-core@1.65.1` resolves it at runtime via `chromium.executablePath()`; the path is not hardcoded)
-- ffmpeg on `PATH` for GIF output (or set `FFMPEG_PATH` to the binary); not needed for PNG/WebP only
+- ffmpeg on `PATH` for GIF and animated WebP output (or set `FFMPEG_PATH` to the binary); not needed for PNG or static WebP only
 
 ## Install
 
@@ -100,7 +100,7 @@ curl -o badge.gif 'http://localhost:3000/api/v1/generate?template=mglaroute-badg
 | `template`  | yes      | —               | Template id; must have a `manifest.json`                |
 | `format`    | no       | `png`           | `png`, `webp` or `gif`                                  |
 | `height`    | no       | `60`            | Integer 1–1000, output pixels                           |
-| `animation` | no       | default profile | Validated for every format; only affects `format=gif`  |
+| `animation` | no       | default profile | Validated for every format; animates `format=gif` and `format=webp` |
 
 All other parameters come from the template manifest. For `mglaroute-badge`:
 
@@ -119,9 +119,9 @@ All formats are resized by `height` from the native-size render, preserving aspe
 
 Templates declare profiles in the `animations` array of `manifest.ts` (via `defineProfile`). Slugs match `/^[a-z0-9-]+$/` and must be unique. Animated profiles set `fps` and `durationMs`; the static `none` profile sets neither and yields exactly one frame. The default profile is `none` when declared, otherwise the first declared profile. `GET /api/v1/templates/:id` returns the profiles for each template.
 
-`animation` is validated against the declared profiles for every format, but only changes the output for `format=gif`; an unknown slug returns `400`. An animated profile requires the template to expose `window.setBadgeTime(t, slug)`: `t` is the frame time in milliseconds and `slug` is the selected profile. The backend calls it before capturing each frame. Templates with CSS animations must pause their own animations while frames are captured so renders stay deterministic — `mglaroute-badge` does this.
+`animation` is validated against the declared profiles for every format and changes the output for `format=gif` and `format=webp`; an unknown slug returns `400`. Profiles without `fps`/`durationMs` fall back to a single static frame. An animated profile requires the template to expose `window.setBadgeTime(t, slug)`: `t` is the frame time in milliseconds and `slug` is the selected profile. The backend calls it before capturing each frame. Templates with CSS animations must pause their own animations while frames are captured so renders stay deterministic — `mglaroute-badge` does this.
 
-GIF encoding shells out to `ffmpeg` (`process.env.FFMPEG_PATH || 'ffmpeg'`) with a two-pass `palettegen`/`paletteuse` pipeline. Install ffmpeg and put it on `PATH`, or set `FFMPEG_PATH` to the binary; PNG/WebP output does not need it.
+`ffmpeg` (`process.env.FFMPEG_PATH || 'ffmpeg'`) encodes GIF with a two-pass `palettegen`/`paletteuse` pipeline and animated WebP with `-c:v libwebp_anim` (alpha, `-loop 0`). Install ffmpeg and put it on `PATH`, or set `FFMPEG_PATH` to the binary; PNG/static WebP output does not need it. Static WebP uses `sharp` with `WEBP_QUALITY` (0–100, default 90), `WEBP_LOSSLESS` (default `false` to preserve previous output) and `WEBP_COMPRESSION_LEVEL` (0–6, default 4); the same env names apply to animated WebP via ffmpeg, which defaults `WEBP_LOSSLESS` to `true`, and are validated at startup. Changing `WEBP_*` does not invalidate existing cache entries; clear the cache or restart with `CACHE_DISABLED=true` when changing compression settings.
 
 ## Swagger
 
