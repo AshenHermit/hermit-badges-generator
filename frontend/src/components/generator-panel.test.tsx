@@ -175,6 +175,15 @@ describe("GeneratorPanel", () => {
     expect(screen.queryByText(/^Animation:/)).not.toBeInTheDocument();
   });
 
+  test("height input can be cleared without being replaced by zero", () => {
+    render(<Harness />);
+    const height = screen.getByLabelText("height");
+
+    fireEvent.change(height, { target: { value: "" } });
+
+    expect(height).toHaveValue(null);
+  });
+
   test("Apply glows after an edit and only then updates the preview URL", () => {
     render(<Harness />);
     const apply = screen.getByRole("button", { name: "Apply" });

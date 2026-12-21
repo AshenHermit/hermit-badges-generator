@@ -66,6 +66,11 @@ export function GeneratorPanel({
   const [config, setConfig] = useState<ProcessorConfig>(
     () => generator.processorConfig,
   );
+  const [heightInput, setHeightInput] = useState(() => String(generator.height));
+
+  useEffect(() => {
+    setHeightInput(String(generator.height));
+  }, [generator.height]);
   const [datasources, setDatasources] = useState<DatasourceMap>({});
   const [datasourceErrors, setDatasourceErrors] = useState<Record<string, string>>({});
   const [datasourcesLoading, setDatasourcesLoading] = useState(false);
@@ -329,10 +334,19 @@ export function GeneratorPanel({
                     type="number"
                     min={1}
                     max={1000}
-                    value={generator.height}
-                    onChange={(event) =>
-                      generator.setHeight(Number(event.target.value))
-                    }
+                    value={heightInput}
+                    onChange={(event) => {
+                      const next = event.target.value;
+                      setHeightInput(next);
+                      if (next.trim() !== "" && Number.isFinite(Number(next))) {
+                        generator.setHeight(Number(next));
+                      }
+                    }}
+                    onBlur={() => {
+                      if (heightInput.trim() === "") {
+                        setHeightInput(String(generator.height));
+                      }
+                    }}
                   />
                 </div>
               </div>
