@@ -1,6 +1,8 @@
 # Animation variables design
 
 > Status: awaiting approval. Plan is `writing-plans` after approval.
+>
+> **2026-12-21 update:** `animation` now also affects `format=webp`: timed profiles produce animated WebP via ffmpeg `libwebp_anim`, while `png` and untimed profiles stay static. See `backlog/animated-webp-render.md`.
 
 ## Intent
 

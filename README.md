@@ -87,7 +87,7 @@ Only `template`, `format`, `height`, and `animation` are fixed parameters. All o
 | `template`  | yes      | —               | Template id; must have a `manifest.json`                  |
 | `format`    | no       | `png`           | `png`, `webp` or `gif`                                    |
 | `height`    | no       | `60`            | Integer 1–1000, output height in pixels                   |
-| `animation` | no       | default profile | Validated for every format; only affects `format=gif`     |
+| `animation` | no       | default profile | Validated for every format; animates `format=gif` and `format=webp` |
 
 For `mglaroute-badge`, the manifest declares these variables:
 
@@ -135,9 +135,9 @@ Templates may declare animation profiles in their `manifest.json`:
 ```
 
 - Slugs match `/^[a-z0-9-]+$/` and must be unique. Animated profiles declare `fps` (frames per second) and `durationMs` (loop length in milliseconds); the static `none` profile declares neither and produces exactly one frame.
-- `animation` is checked against the declared profiles for every format, but only changes the output for `format=gif`. An unknown slug returns `400`. The default is `none` when declared, otherwise the first declared profile. For `mglaroute-badge` the default is `none`; pass `animation=hue` to animate.
+- `animation` is checked against the declared profiles for every format and changes the output for `format=gif` and `format=webp`. An unknown slug returns `400`. The default is `none` when declared, otherwise the first declared profile. For `mglaroute-badge` the default is `none`; pass `animation=hue` to animate. Profiles without `fps`/`durationMs` fall back to a single static frame.
 - An animated profile requires the template to expose `window.setBadgeTime(t, slug)`: `t` is the frame time in milliseconds and `slug` is the selected profile. The backend calls it before capturing each frame. Templates with CSS animations must pause their own animations while frames are captured so renders stay deterministic — `mglaroute-badge` does this.
-- GIF encoding shells out to `ffmpeg` (`process.env.FFMPEG_PATH || 'ffmpeg'`) with a two-pass `palettegen`/`paletteuse` pipeline, so ffmpeg must be installed for GIF output (see [Configuration](#configuration)).
+- `ffmpeg` (`process.env.FFMPEG_PATH || 'ffmpeg'`) encodes animated formats: GIF uses a two-pass `palettegen`/`paletteuse` pipeline; animated WebP uses `-c:v libwebp_anim` with alpha and `-loop 0`, so ffmpeg must be installed for GIF and animated WebP output (see [Configuration](#configuration)). Static WebP is encoded by `sharp` with the same `WEBP_*` settings.
 
 > [!IMPORTANT]
 > Cached results skip rendering entirely. Every profile manifest declares a semver `version` (`major.minor.patch`); the backend includes it in the generation cache key, so bumping the version invalidates cached images for that badge without changing query parameters or disabling the cache. Set `WATCH=true` for badge-template development: it bypasses all caches and re-reads the template and manifest on every generation, replacing the need to set both `CACHE_DISABLED=true` and `FRESH_TEMPLATE=true`. Those flags still work individually (`FRESH_MANIFEST` is a deprecated alias of `FRESH_TEMPLATE`). All flags are read at startup and accept `1`, `true`, or `yes` (case-insensitive). With `pnpm dev`, profile packages rebuild on file change and the next request serves the new HTML; `WATCH` itself is still read at startup, but profile rebuilds no longer require a backend restart. In the frontend, set `NEXT_PUBLIC_WATCH=true` at build time so the Apply button always refreshes the badge even when no parameters changed.
@@ -171,9 +171,12 @@ Local development defaults live in [`backend/.env.example`](backend/.env.example
 | `REDIS_PORT`        | `6379`      | Redis port                                              |
 | `REDIS_PASSWORD`    | `change-me` | Redis `requirepass` and client auth                     |
 | `REDIS_DB`          | `0`         | Redis database index                                    |
-| `FFMPEG_PATH`       | `ffmpeg`    | ffmpeg binary used for GIF encoding (resolved on `PATH`)|
+| `FFMPEG_PATH`       | `ffmpeg`    | ffmpeg binary used for GIF and animated WebP (resolved on `PATH`) |
+| `WEBP_QUALITY`      | `90`        | WebP quality, 0–100 (`sharp` quality and ffmpeg `-quality`) |
+| `WEBP_LOSSLESS`     | `true`      | WebP lossless (`1`/`true`/`yes` or `0`/`false`/`no`) |
+| `WEBP_COMPRESSION_LEVEL` | `4`    | WebP compression effort, 0–6 (`sharp` effort and ffmpeg `-compression_level`) |
 
-GIF output requires ffmpeg. It is installed in the `backend-prod` image and in CI; locally, install it and put it on `PATH`, or set `FFMPEG_PATH` to the binary. PNG/WebP output does not need ffmpeg.
+GIF and animated WebP output require ffmpeg. It is installed in the `backend-prod` image and in CI; locally, install it and put it on `PATH`, or set `FFMPEG_PATH` to the binary. PNG and static WebP output do not need ffmpeg. `WEBP_*` settings are operator-only (not query parameters) and apply to both static and animated WebP; invalid values fail at startup.
 
 ### Frontend
 
