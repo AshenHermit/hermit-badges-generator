@@ -166,6 +166,52 @@ describe("ParameterField", () => {
     expect(screen.getByRole("slider")).toHaveAttribute("aria-valuenow", "0");
   });
 
+  it("renders an editable number input alongside a float slider and keeps them in sync", () => {
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <ParameterField
+        parameter={{
+          name: "opacity",
+          type: "float",
+          required: false,
+          default: "0.5",
+          min: 0,
+          max: 1,
+          step: 0.1,
+          ui: "slider",
+        }}
+        value="0.5"
+        onChange={onChange}
+      />,
+    );
+
+    const input = screen.getByLabelText("opacity value") as HTMLInputElement;
+    expect(input).toHaveValue(0.5);
+
+    fireEvent.change(input, { target: { value: "0.8" } });
+    expect(onChange).toHaveBeenCalledWith("0.8");
+
+    rerender(
+      <ParameterField
+        parameter={{
+          name: "opacity",
+          type: "float",
+          required: false,
+          default: "0.5",
+          min: 0,
+          max: 1,
+          step: 0.1,
+          ui: "slider",
+        }}
+        value="0.8"
+        onChange={onChange}
+      />,
+    );
+
+    expect(screen.getByRole("slider")).toHaveAttribute("aria-valuenow", "0.8");
+    expect(input).toHaveValue(0.8);
+  });
+
   it("renders a boolean switch and reports canonical values", async () => {
     const onChange = vi.fn();
     render(

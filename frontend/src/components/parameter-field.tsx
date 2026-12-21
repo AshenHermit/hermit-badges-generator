@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useState } from "react";
+
 import { ColorPicker } from "@/components/reui/color-picker";
 import { CodeEditor } from "@/components/code-editor";
 import { Input } from "@/components/ui/input";
@@ -46,6 +48,12 @@ export function ParameterField({
   const labelId = `label-${parameter.name}`;
   const inputId = `param-${parameter.name}`;
   const switchId = `expression-${parameter.name}`;
+  const isSlider = parameter.type === "float" && parameter.ui === "slider";
+  const [sliderInput, setSliderInput] = useState(value);
+
+  useEffect(() => {
+    setSliderInput(value);
+  }, [value]);
 
   return (
     <div className="space-y-2">
@@ -109,24 +117,49 @@ export function ParameterField({
           onCheckedChange={(checked) => onChange(checked ? "true" : "false")}
           aria-label={parameter.name}
         />
-      ) : parameter.type === "float" && parameter.ui === "slider" ? (
-        <Slider
-          aria-label={parameter.name}
-          value={[
-            value.trim() !== "" && Number.isFinite(Number(value))
-              ? Number(value)
-              : (parameter.min ?? 0),
-          ]}
-          min={parameter.min}
-          max={parameter.max}
-          step={parameter.step}
-          onValueChange={([next]) => onChange(String(next))}
-        >
-          <SliderTrack>
-            <SliderRange />
-          </SliderTrack>
-          <SliderThumb aria-label={parameter.name} />
-        </Slider>
+      ) : isSlider ? (
+        <div className="flex items-center gap-3">
+          <Slider
+            aria-label={parameter.name}
+            className="flex-1"
+            value={[
+              value.trim() !== "" && Number.isFinite(Number(value))
+                ? Number(value)
+                : (parameter.min ?? 0),
+            ]}
+            min={parameter.min}
+            max={parameter.max}
+            step={parameter.step}
+            onValueChange={([next]) => onChange(String(next))}
+          >
+            <SliderTrack>
+              <SliderRange />
+            </SliderTrack>
+            <SliderThumb aria-label={parameter.name} />
+          </Slider>
+          <Input
+            id={inputId}
+            type="number"
+            aria-label={`${parameter.name} value`}
+            className="w-20 shrink-0"
+            value={sliderInput}
+            min={parameter.min}
+            max={parameter.max}
+            step={parameter.step}
+            onChange={(event) => {
+              const next = event.target.value;
+              setSliderInput(next);
+              if (next.trim() !== "" && Number.isFinite(Number(next))) {
+                onChange(next);
+              }
+            }}
+            onBlur={() => {
+              if (sliderInput.trim() === "" || !Number.isFinite(Number(sliderInput))) {
+                setSliderInput(value);
+              }
+            }}
+          />
+        </div>
       ) : (
         <Input
           id={inputId}
