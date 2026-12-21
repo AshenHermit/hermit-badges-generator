@@ -17,14 +17,20 @@ export function installSetBadgeTime(): void {
     t: number,
     _slug: string,
     sourceDataUrl?: string,
+    sourceDataUrls?: string[],
   ): Promise<void> {
     if (window.__badgeEffectFailed) {
       throw new Error('badge effect failed');
     }
 
     // The effect controller decides what to do with the optional PNG source:
-    // generate mode rasterizes it once; live-preview mode ignores it.
-    window.__badgeEffectApply?.(t, sourceDataUrl);
+    // generate mode rasterizes it once; live-preview mode ignores it. The
+    // ordered list carries every authored frame set to effects that use layers.
+    if (sourceDataUrls === undefined) {
+      window.__badgeEffectApply?.(t, sourceDataUrl);
+    } else {
+      window.__badgeEffectApply?.(t, sourceDataUrl, sourceDataUrls);
+    }
     // Await paints that decode asynchronously so callers can screenshot right
     // after this resolves.
     await Promise.resolve();

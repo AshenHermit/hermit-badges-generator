@@ -5,7 +5,8 @@
  * the shared browser-libs chunk) so these functions stay pure and testable.
  */
 
-import type { Color, Jimp } from '../browser-libs.js';
+import { Jimp } from "jimp";
+import Color from "colorjs.io";
 
 export type FrameRect = { x: number; y: number; width: number; height: number };
 
@@ -40,6 +41,31 @@ export function recolorJimp(
 
   image.color(operations);
   return image;
+}
+
+/** Generate CSS filter to approximately recolour an image. */
+export function getRecolorFilter(from: string, to: string): string {
+  const current = new Color(from).to('hsl').coords as number[];
+  const target = new Color(to).to('hsl').coords as number[];
+
+  let hue = target[0] - current[0];
+
+  if (hue > 180) hue -= 360;
+  if (hue < -180) hue += 360;
+
+  const saturation = current[1] === 0
+    ? 1
+    : target[1] / current[1];
+
+  const brightness = current[2] === 0
+    ? 1
+    : target[2] / current[2];
+
+  return [
+    `hue-rotate(${hue}deg)`,
+    `saturate(${saturation})`,
+    `brightness(${brightness})`,
+  ].join(' ');
 }
 
 /** Crop a Jimp image to a rect and return it as a PNG data URL. */

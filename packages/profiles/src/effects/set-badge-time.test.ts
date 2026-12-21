@@ -27,6 +27,18 @@ describe('installSetBadgeTime', () => {
     expect(apply).toHaveBeenNthCalledWith(2, 500, 'data:image/png;base64,AAAA');
   });
 
+  it('forwards an ordered list of authored sources to __badgeEffectApply', async () => {
+    const { installSetBadgeTime } = await import('./set-badge-time.js');
+    installSetBadgeTime();
+    const apply = vi.fn();
+    window.__badgeEffectApply = apply;
+    const urls = ['data:image/png;base64,AAAA', 'data:image/png;base64,BBBB'];
+
+    await window.setBadgeTime(750, 'idle', urls[0], urls);
+
+    expect(apply).toHaveBeenCalledWith(750, urls[0], urls);
+  });
+
   it('rejects when the effect has failed', async () => {
     const { installSetBadgeTime } = await import('./set-badge-time.js');
     installSetBadgeTime();

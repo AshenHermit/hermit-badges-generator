@@ -149,7 +149,7 @@ const ctx = await context({
 
 // Always publish generated assets and the shared chunk, including
 // `--watch-only` starts (dev servers use them) and after files were deleted.
-execFileSync(process.execPath, ['--experimental-strip-types', resolve(scriptsDir, 'build-sprite-sheet.ts')], {
+execFileSync(process.execPath, [resolve(scriptsDir, 'build-sprite-sheet.ts')], {
   cwd: packageRoot,
   stdio: 'inherit',
 });

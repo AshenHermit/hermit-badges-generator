@@ -134,10 +134,16 @@ function parseCapability(
 function parseAuthoredFrames(
   raw: unknown,
   slug: string,
-): AuthoredFrames | undefined {
+): AuthoredFrames | AuthoredFrames[] | undefined {
   if (raw === undefined) return undefined;
+  if (Array.isArray(raw)) {
+    if (raw.length === 0) {
+      throw fail(`animation "${slug}" authoredFrames must not be empty`);
+    }
+    return raw.map((entry) => parseAuthoredFrames(entry, slug) as AuthoredFrames);
+  }
   if (typeof raw !== 'object' || raw === null) {
-    throw fail(`animation "${slug}" authoredFrames must be an object`);
+    throw fail(`animation "${slug}" authoredFrames must be an object or an array`);
   }
   const value = raw as Record<string, unknown>;
   const { dir, filePattern, startIndex = 1, pad = 4 } = value;

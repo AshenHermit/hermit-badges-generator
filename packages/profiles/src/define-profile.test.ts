@@ -274,6 +274,64 @@ describe('defineProfile validation', () => {
     });
   });
 
+  it('accepts an array of authored frame manifests', () => {
+    const config = defineProfile({
+      id: 'test',
+      version: '1.0.0',
+      variables: [...BASE_VARIABLES],
+      animations: [
+        {
+          slug: 'idle',
+          fps: 24,
+          durationMs: 2000,
+          authoredFrames: [
+            { dir: 'frames/back', filePattern: 'back{index}.png' },
+            { dir: 'frames/front', filePattern: 'front{index}.png', startIndex: 0, pad: 2 },
+          ],
+        },
+      ],
+    });
+
+    expect(config.animations?.[0].authoredFrames).toEqual([
+      { dir: 'frames/back', filePattern: 'back{index}.png' },
+      { dir: 'frames/front', filePattern: 'front{index}.png', startIndex: 0, pad: 2 },
+    ]);
+  });
+
+  it('rejects an empty authored frame array', () => {
+    expect(() =>
+      defineProfile({
+        id: 'test',
+        version: '1.0.0',
+        variables: [...BASE_VARIABLES],
+        animations: [
+          { slug: 'idle', fps: 24, durationMs: 2000, authoredFrames: [] },
+        ],
+      }),
+    ).toThrow(INVALID);
+  });
+
+  it('rejects an invalid entry inside an authored frame array', () => {
+    expect(() =>
+      defineProfile({
+        id: 'test',
+        version: '1.0.0',
+        variables: [...BASE_VARIABLES],
+        animations: [
+          {
+            slug: 'idle',
+            fps: 24,
+            durationMs: 2000,
+            authoredFrames: [
+              { dir: 'frames', filePattern: 'frame{index}.png' },
+              { dir: '../escape', filePattern: 'frame{index}.png' },
+            ],
+          },
+        ],
+      }),
+    ).toThrow(INVALID);
+  });
+
   it('preserves host capability flags on a valid animation', () => {
     const config = {
       id: 'test',

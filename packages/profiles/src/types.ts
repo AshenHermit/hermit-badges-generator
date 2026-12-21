@@ -41,8 +41,11 @@ export interface AnimationProfile {
   livePreview?: boolean;
   /** Host should capture the first frame from the rendered DOM for this animation. */
   sourceFromDom?: boolean;
-  /** Use authored frames instead of DOM-captured source frames. */
-  authoredFrames?: AuthoredFrames;
+  /**
+   * One or more authored frame sets used instead of DOM-captured source frames.
+   * An array supplies ordered layers to the badge client.
+   */
+  authoredFrames?: AuthoredFrames | AuthoredFrames[];
 }
 
 export const RESIZE_KERNELS = [

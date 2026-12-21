@@ -17,6 +17,10 @@ import { manifest as crabBadgeManifest } from './crab-badge/manifest.js';
 import crabBadgeCss from './crab-badge/badge.css';
 import crabBadgeScript from './crab-badge/client-script.ts';
 
+import { manifest as dnaBadgeManifest } from './dna-badge/manifest.js';
+import dnaBadgeCss from './dna-badge/badge.css';
+import dnaBadgeScript from './dna-badge/client-script.ts';
+
 import { manifest as berserkBadgeManifest } from './berserk/manifest.js';
 import berserkBadgeCss from './berserk/badge.css';
 import berserkBadgeScript from './berserk/client-script.ts';
@@ -93,6 +97,18 @@ registry.push({
       title: 'Crab Frame Badge',
       css: crabBadgeCss,
       script: crabBadgeScript,
+      props: shellProps(values, options),
+      bodyColor: values.textColor,
+    }),
+});
+
+registry.push({
+  ...dnaBadgeManifest,
+  render: (values, options) =>
+    renderShell({
+      title: 'DNA Badge',
+      css: dnaBadgeCss,
+      script: dnaBadgeScript,
       props: shellProps(values, options),
       bodyColor: values.textColor,
     }),

@@ -3,15 +3,16 @@ import { BadgeFrame, BadgePart } from '../client/BadgeFrame.js';
 import { markBadgeDone, useBadgeRuntime } from '../client/use-badge-runtime.js';
 import { useCssEffect } from '../client/use-css-effect.js';
 import type { Values } from '../define-profile.js';
-import { TEXTURES_DIVISION } from './data.js';
 import {
-  CRAB_FRAME_COUNT,
+  FRAME_COUNT,
   applyFrameData,
   loadSpriteFrames,
   spriteFrameIndex,
   type FrameData,
 } from './frame-data.js';
 import { manifest } from './manifest.js';
+import { getRecolorFilter } from '../client/recolor-image.ts';
+import { DEFAULT_COLOR } from './data.ts';
 
 export type BadgeProps = Values<typeof manifest>;
 
@@ -28,7 +29,7 @@ export default function Badge(props: BadgeProps) {
     onFrame: (timeSeconds) => {
       const root = rootRef.current;
       if (!root) return;
-      const index = spriteFrameIndex(timeSeconds * 1000, FPS, CRAB_FRAME_COUNT);
+      const index = spriteFrameIndex(timeSeconds * 1000, FPS, FRAME_COUNT);
       frameIndexRef.current = index;
       const frames = framesRef.current;
       if (!frames || frames.length === 0) return;
@@ -37,10 +38,6 @@ export default function Badge(props: BadgeProps) {
   });
 
   React.useEffect(() => {
-    document.documentElement.style.setProperty(
-      '--tex-div',
-      String(TEXTURES_DIVISION),
-    );
     let cancelled = false;
     loadSpriteFrames()
       .then((frames) => {
@@ -54,7 +51,7 @@ export default function Badge(props: BadgeProps) {
       })
       .catch((error: unknown) => {
         if (cancelled) return;
-        console.warn('crab badge: sprite frames failed', error);
+        console.warn('dna badge: sprite frames failed', error);
         markBadgeDone();
       });
     return () => {
@@ -62,14 +59,19 @@ export default function Badge(props: BadgeProps) {
     };
   }, []);
 
+  const recolorFilter = React.useMemo(() => getRecolorFilter(DEFAULT_COLOR, props.color), [props.color])
+
   return (
     <BadgeFrame ref={rootRef}>
-      <BadgePart side="left">
-        <span>{props.left}</span>
-      </BadgePart>
-      <BadgePart side="right">
-        <span>{props.right}</span>
-      </BadgePart>
+      <div className='texture-rect back' style={{ ...({ '--frame-data': `var(--frame-data-back)` }), filter: recolorFilter} as React.CSSProperties}>
+
+      </div>
+      <div className='texture-rect front' style={{ ...({ '--frame-data': `var(--frame-data-front)` }), filter: recolorFilter} as React.CSSProperties}>
+
+      </div>
+      <div className='text'>
+        {props.text}
+      </div>
     </BadgeFrame>
   );
 }

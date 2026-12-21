@@ -8,6 +8,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "build:watch": "node scripts/build.mjs --watch",
+    "build:sprites": "node scripts/build-sprite-sheet.ts",
     "dev": "node scripts/build.mjs --watch",
     "test": "vitest run",
     "check-types": "tsc --noEmit -p tsconfig.json"

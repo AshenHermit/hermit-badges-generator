@@ -26,7 +26,7 @@ export function BadgeFrame({
 }
 
 export type BadgePartProps = {
-  side: 'left' | 'right' | "main";
+  side: string;
   frameVar?: string;
   children: React.ReactNode;
   style?: Record<string, any>;

@@ -34,18 +34,33 @@ function authoredFrameResolver(
   fps: number,
   frameCount: number,
 ): AuthoredFrameResolver | undefined {
-  const sequence = profile.authoredFrames;
-  if (!sequence) return undefined;
+  const declared = profile.authoredFrames;
+  if (!declared) return undefined;
+  const sequences = Array.isArray(declared) ? declared : [declared];
+  if (sequences.length === 0) return undefined;
 
-  const start = sequence.startIndex ?? 1;
-  const pad = sequence.pad ?? 4;
-  const dir = path.join(template.assetDir, sequence.dir);
+  const readers = sequences.map((sequence) => {
+    const start = sequence.startIndex ?? 1;
+    const pad = sequence.pad ?? 4;
+    const dir = path.join(template.assetDir, sequence.dir);
+    return (index: number) => {
+      const number = String(start + index).padStart(pad, '0');
+      const name = sequence.filePattern.replaceAll('{index}', number);
+      return fs.readFileSync(path.join(dir, name));
+    };
+  });
+
+  if (readers.length === 1) {
+    const read = readers[0];
+    return (time: number) => {
+      const index = Math.round(time / (1000 / fps)) % frameCount;
+      return read(index);
+    };
+  }
 
   return (time: number) => {
     const index = Math.round(time / (1000 / fps)) % frameCount;
-    const number = String(start + index).padStart(pad, '0');
-    const name = sequence.filePattern.replaceAll('{index}', number);
-    return fs.readFileSync(path.join(dir, name));
+    return readers.map((read) => read(index));
   };
 }
 

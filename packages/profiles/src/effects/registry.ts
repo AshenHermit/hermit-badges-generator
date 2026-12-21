@@ -47,22 +47,28 @@ function syncApplyHook(): void {
   }
 
   const ordered = orderedSources();
-  window.__badgeEffectApply = (t, sourceDataUrl) => {
+  window.__badgeEffectApply = (t, sourceDataUrl, sourceDataUrls) => {
     for (const source of ordered) {
-      source.apply(t, sourceDataUrl);
+      if (sourceDataUrls === undefined) source.apply(t, sourceDataUrl);
+      else source.apply(t, sourceDataUrl, sourceDataUrls);
     }
   };
   const css = ordered.filter((source) => sourceOrder(source) === 0);
-  window.__badgeApplyCssFrame = (t, sourceDataUrl) => {
+  window.__badgeApplyCssFrame = (t, sourceDataUrl, sourceDataUrls) => {
     for (const source of css) {
-      source.apply(t, sourceDataUrl);
+      if (sourceDataUrls === undefined) source.apply(t, sourceDataUrl);
+      else source.apply(t, sourceDataUrl, sourceDataUrls);
     }
   };
 }
 
 /** Apply only DOM/CSS sources, so a host can capture a clean shader texture. */
-export function applyCssFrame(t: number, sourceDataUrl?: string): void {
-  window.__badgeApplyCssFrame?.(t, sourceDataUrl);
+export function applyCssFrame(
+  t: number,
+  sourceDataUrl?: string,
+  sourceDataUrls?: string[],
+): void {
+  window.__badgeApplyCssFrame?.(t, sourceDataUrl, sourceDataUrls);
 }
 
 /** Add an effect to the host frame pipeline; returns its detach function. */

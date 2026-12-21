@@ -11,15 +11,24 @@ declare global {
     /** True once the effect has irrecoverably failed to initialize. */
     __badgeEffectFailed: boolean;
     /** Installed by the controller; applies one frame at a given time in ms. */
-    __badgeEffectApply: ((t: number, sourceDataUrl?: string) => void) | null;
+    __badgeEffectApply:
+      | ((t: number, sourceDataUrl?: string, sourceDataUrls?: string[]) => void)
+      | null;
     /** Applies only CSS/DOM sources; hosts use it before capturing a shader texture. */
-    __badgeApplyCssFrame?: ((t: number, sourceDataUrl?: string) => void) | null;
+    __badgeApplyCssFrame?:
+      | ((t: number, sourceDataUrl?: string, sourceDataUrls?: string[]) => void)
+      | null;
     /** Set by the host bootstrap when a live (in-browser) preview is active. */
     __badgeLivePreview: boolean;
     /** Offscreen canvas that mirrors the DOM target for shader sampling. */
     __liveBadgeSource: HTMLCanvasElement | null;
     /** Public host hook: reports animation time for a given slug. */
-    setBadgeTime: (t: number, slug: string, sourceDataUrl?: string) => Promise<void>;
+    setBadgeTime: (
+      t: number,
+      slug: string,
+      sourceDataUrl?: string,
+      sourceDataUrls?: string[],
+    ) => Promise<void>;
     /** Debug: which texture mode the profile picked ('live' | 'offscreen'). */
     __badgeEffectMode?: string;
     /** Debug: profile init progress / failure reason. */

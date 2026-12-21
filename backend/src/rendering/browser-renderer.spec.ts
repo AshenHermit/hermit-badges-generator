@@ -444,6 +444,38 @@ describe('BrowserRenderer.renderFrames', () => {
     });
   });
 
+  it('forwards multiple authored frame sources in order', async () => {
+    const { page, evaluate } = fakeFramePage(true);
+    const injected = {
+      newPage: jest.fn().mockResolvedValue(page),
+      close: jest.fn().mockResolvedValue(undefined),
+    } as unknown as BrowserLike;
+    const templates = { prepare: jest.fn().mockReturnValue(TEMP_HTML) } as unknown as TemplateService;
+    const back = Buffer.from('back-png');
+    const front = Buffer.from('front-png');
+
+    await new BrowserRenderer(templates, injected).renderFrames({
+      template: sourceDefinition,
+      values,
+      frames: [{ time: 41, slug: 'source-effect' }],
+      authoredFrame: () => [back, front],
+    });
+
+    const sourceCall = evaluate.mock.calls.find(
+      ([fn, arg]) =>
+        String(fn).includes('setBadgeTime') &&
+        !String(fn).includes('typeof') &&
+        (arg as { sources?: string[] } | undefined)?.sources !== undefined,
+    );
+    expect(sourceCall?.[1]).toMatchObject({
+      source: `data:image/png;base64,${back.toString('base64')}`,
+      sources: [
+        `data:image/png;base64,${back.toString('base64')}`,
+        `data:image/png;base64,${front.toString('base64')}`,
+      ],
+    });
+  });
+
   it('awaits the setBadgeTime hook result before each screenshot', async () => {
     let resolveHook!: () => void;
     const hookPromise = new Promise<void>((resolve) => {

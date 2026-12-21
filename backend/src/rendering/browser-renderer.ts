@@ -37,10 +37,17 @@ export interface RenderFrame {
   slug?: string;
 }
 
-/** Supplies an authored PNG for a frame, bypassing DOM source capture. */
+/**
+ * Supplies authored PNGs for a frame, bypassing DOM source capture. Returns a
+ * single buffer for one authored set or an ordered array for multiple sets.
+ */
 export type AuthoredFrameResolver = (
   time: number,
-) => Promise<Buffer | undefined> | Buffer | undefined;
+) =>
+  | Promise<Buffer | Buffer[] | undefined>
+  | Buffer
+  | Buffer[]
+  | undefined;
 
 export interface RenderFramesInput extends RenderInput {
   /** Optional authored frame source (crab badge sprite frames). */
@@ -220,20 +227,24 @@ export class BrowserRenderer implements Renderer, OnModuleDestroy {
         const slug = frame.slug;
         if (slug !== undefined) {
           const authored = await input.authoredFrame?.(frame.time);
-          const sourceData = authored
-            ? `data:image/png;base64,${authored.toString('base64')}`
-            : sourceSlugs.has(slug)
-              ? domSources[index]
-              : undefined;
+          const authoredSources = authored
+            ? (Array.isArray(authored) ? authored : [authored]).map(
+                (png) => `data:image/png;base64,${png.toString('base64')}`,
+              )
+            : undefined;
+          const sourceData = authoredSources?.[0] ??
+            (sourceSlugs.has(slug) ? domSources[index] : undefined);
           await page.evaluate(
             ({
               t,
               slug: profile,
               source: sourceData,
+              sources: authoredSources,
             }: {
               t: number;
               slug: string;
               source?: string;
+              sources?: string[];
             }) => {
               return (
                 window as unknown as {
@@ -241,11 +252,12 @@ export class BrowserRenderer implements Renderer, OnModuleDestroy {
                     t: number,
                     slug: string,
                     source?: string,
+                    sources?: string[],
                   ): void | Promise<void>;
                 }
-              ).setBadgeTime(t, profile, sourceData);
+              ).setBadgeTime(t, profile, sourceData, authoredSources);
             },
-            { t: frame.time, slug, source: sourceData },
+            { t: frame.time, slug, source: sourceData, sources: authoredSources },
           );
         }
         await waitForPaint();

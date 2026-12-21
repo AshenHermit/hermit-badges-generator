@@ -1,38 +1,29 @@
 import { defineProfile } from '../define-profile.js';
 
 export const manifest = defineProfile({
-  id: 'crab-badge',
+  id: 'dna-badge',
   version: '1.0.0',
   resizeKernel: 'nearest',
   variables: [
     {
-      name: 'left',
+      name: 'text',
       type: 'string',
       required: true,
       maxLength: 32,
-      pattern: '^[^\\p{Cc}\\p{Cf}]+$',
-      description: 'Text for the left half',
-    },
-    {
-      name: 'right',
-      type: 'string',
-      required: true,
-      maxLength: 32,
-      pattern: '^[^\\p{Cc}\\p{Cf}]+$',
-      description: 'Text for the right half',
+      description: 'Text for the badge',
     },
     {
       name: 'color',
       type: 'color',
       required: false,
-      default: '#7EC17E',
-      description: 'Frame outline color',
+      default: '#99C9CF',
+      description: 'Frame color',
     },
     {
       name: 'textColor',
       type: 'color',
       required: false,
-      default: '#a64604',
+      default: '#fff',
       description: 'Badge text color',
     },
   ],
@@ -41,13 +32,23 @@ export const manifest = defineProfile({
     {
       slug: 'idle',
       fps: 24,
-      durationMs: Math.round((1 / 24) * 1000 * 50),
+      durationMs: Math.round((1 / 24) * 1000 * 48),
       livePreview: true,
       sourceFromDom: true,
-      authoredFrames: {
-        dir: 'frame_1/frames',
-        filePattern: 'frame{index}.png',
-      },
+      authoredFrames: [
+        {
+          dir: 'frames',
+          filePattern: 'back{index}.png',
+          startIndex: 0,
+          pad: 4,
+        },
+        {
+          dir: 'frames',
+          filePattern: 'front{index}.png',
+          startIndex: 0,
+          pad: 4,
+        },
+      ],
     },
   ],
 });

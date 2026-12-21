@@ -1,12 +1,12 @@
 /** CSS frame helpers for the crab badge's animated border images. */
 
-export const CRAB_FRAME_COUNT = 50;
-export const CRAB_FRAME_WIDTH = 480;
-export const CRAB_FRAME_HEIGHT = 198;
-export const CRAB_FRAME_HALF_WIDTH = CRAB_FRAME_WIDTH / 2;
-export const CRAB_SPRITE_URL = './frame_1/sprite.png';
+export const FRAME_COUNT = 48;
+export const FRAME_WIDTH = 384;
+export const FRAME_HEIGHT = 184;
+export const FRONT_SPRITE_URL = './frames/front-sprite.png';
+export const BACK_SPRITE_URL = './frames/back-sprite.png';
 
-export type FrameData = { left: string; right: string };
+export type FrameData = { front: string; back: string };
 
 /** Wrap a PNG data URL for use as a CSS `url()`. */
 export function frameCssValue(dataUrl: string): string {
@@ -15,8 +15,8 @@ export function frameCssValue(dataUrl: string): string {
 
 /** Write the current left/right GIF frame images onto the badge root. */
 export function applyFrameData(root: HTMLElement, frames: FrameData): void {
-  root.style.setProperty('--frame-data-left', frameCssValue(frames.left));
-  root.style.setProperty('--frame-data-right', frameCssValue(frames.right));
+  root.style.setProperty('--frame-data-front', frameCssValue(frames.front));
+  root.style.setProperty('--frame-data-back', frameCssValue(frames.back));
 }
 
 /** Select the authored frame for a time in an fps-timed animation. */
@@ -42,43 +42,44 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 
 /** Crop every sprite frame into the two border-image sources used by CSS. */
 export async function loadSpriteFrames(): Promise<FrameData[]> {
-  const image = await loadImage(CRAB_SPRITE_URL);
+  const image_front = await loadImage(FRONT_SPRITE_URL);
+  const image_back = await loadImage(BACK_SPRITE_URL);
   const canvas = document.createElement('canvas');
-  canvas.width = CRAB_FRAME_HALF_WIDTH;
-  canvas.height = CRAB_FRAME_HEIGHT;
+  canvas.width = FRAME_WIDTH;
+  canvas.height = FRAME_HEIGHT;
   const context = canvas.getContext('2d');
   if (!context) throw new Error('2D canvas context is unavailable');
 
   const frames: FrameData[] = [];
-  for (let index = 0; index < CRAB_FRAME_COUNT; index += 1) {
-    const sourceY = index * CRAB_FRAME_HEIGHT;
-    context.clearRect(0, 0, CRAB_FRAME_HALF_WIDTH, CRAB_FRAME_HEIGHT);
+  for (let index = 0; index < FRAME_COUNT; index += 1) {
+    const sourceY = index * FRAME_HEIGHT;
+    context.clearRect(0, 0, FRAME_WIDTH, FRAME_HEIGHT);
     context.drawImage(
-      image,
+      image_front,
       0,
       sourceY,
-      CRAB_FRAME_HALF_WIDTH,
-      CRAB_FRAME_HEIGHT,
+      FRAME_WIDTH,
+      FRAME_HEIGHT,
       0,
       0,
-      CRAB_FRAME_HALF_WIDTH,
-      CRAB_FRAME_HEIGHT,
+      FRAME_WIDTH,
+      FRAME_HEIGHT,
     );
-    const left = canvas.toDataURL('image/png');
-    context.clearRect(0, 0, CRAB_FRAME_HALF_WIDTH, CRAB_FRAME_HEIGHT);
+    const front = canvas.toDataURL('image/png');
+    context.clearRect(0, 0, FRAME_WIDTH, FRAME_HEIGHT);
     context.drawImage(
-      image,
-      CRAB_FRAME_HALF_WIDTH,
+      image_back,
+      0,
       sourceY,
-      CRAB_FRAME_HALF_WIDTH,
-      CRAB_FRAME_HEIGHT,
+      FRAME_WIDTH,
+      FRAME_HEIGHT,
       0,
       0,
-      CRAB_FRAME_HALF_WIDTH,
-      CRAB_FRAME_HEIGHT,
+      FRAME_WIDTH,
+      FRAME_HEIGHT,
     );
-    const right = canvas.toDataURL('image/png');
-    frames.push({ left, right });
+    const back = canvas.toDataURL('image/png');
+    frames.push({ front, back });
   }
   return frames;
 }

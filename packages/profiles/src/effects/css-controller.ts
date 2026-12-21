@@ -23,6 +23,7 @@ export type CssEffectConfig = {
     timeSeconds: number,
     target: HTMLElement,
     sourceDataUrl?: string,
+    sourceDataUrls?: string[],
   ) => void;
   /**
    * Apply one static frame immediately, before any `setBadgeTime` call. Static
@@ -35,7 +36,7 @@ export type CssEffectHandle = {
   /** Frame pipeline order; CSS writes must run before shader sampling. */
   frameOrder?: number;
   /** Render one frame at the given animation time (ms) and optional source. */
-  apply(timeMs: number, sourceDataUrl?: string): void;
+  apply(timeMs: number, sourceDataUrl?: string, sourceDataUrls?: string[]): void;
   /** Restore nothing but drop the callback; styles are left as-is. */
   destroy(): void;
 };
@@ -44,14 +45,22 @@ export type CssEffectHandle = {
 export function startCssEffect(config: CssEffectConfig): CssEffectHandle {
   let disposed = false;
 
-  function apply(timeMs: number, sourceDataUrl?: string): void {
+  function apply(
+    timeMs: number,
+    sourceDataUrl?: string,
+    sourceDataUrls?: string[],
+  ): void {
     if (disposed || !Number.isFinite(timeMs)) return;
-    config.onFrame(timeMs / 1000, config.target, sourceDataUrl);
+    config.onFrame(timeMs / 1000, config.target, sourceDataUrl, sourceDataUrls);
   }
 
   config.applyInitial?.();
   // Keep the shared host hook in sync (same contract as the shader controller).
-  const ownedApply = (t: number, sourceDataUrl?: string) => apply(t, sourceDataUrl);
+  const ownedApply = (
+    t: number,
+    sourceDataUrl?: string,
+    sourceDataUrls?: string[],
+  ) => apply(t, sourceDataUrl, sourceDataUrls);
   window.__badgeEffectApply = ownedApply;
 
   return {

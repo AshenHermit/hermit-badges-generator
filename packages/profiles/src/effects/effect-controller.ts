@@ -58,7 +58,7 @@ export type ShaderEffectHandle = {
   /** Frame pipeline order; shader must sample after CSS writes. */
   frameOrder?: number;
   /** Render one frame at the given animation time (ms). */
-  apply(timeMs: number, sourceDataUrl?: string): void;
+  apply(timeMs: number, sourceDataUrl?: string, sourceDataUrls?: string[]): void;
   /** Tear down the app and detach the host hook. */
   destroy(): void;
 };

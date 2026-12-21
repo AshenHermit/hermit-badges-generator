@@ -210,6 +210,36 @@ describe('GifRenderer', () => {
     );
   });
 
+  it('reads every authored frame set in manifest order', async () => {
+    const { renderer, browser } = fakeRenderer();
+    stubFileSystem();
+    const read = jest.spyOn(fs, 'readFileSync').mockReturnValue(PNG);
+    const profile: AnimationProfile = {
+      slug: 'hue',
+      fps: 24,
+      durationMs: 2083,
+      authoredFrames: [
+        { dir: 'frames/back', filePattern: 'back{index}.png', startIndex: 0, pad: 2 },
+        { dir: 'frames/front', filePattern: 'front{index}.png' },
+      ],
+    };
+
+    await renderer.render({
+      template: definition,
+      values,
+      profile,
+      height: HEIGHT,
+    });
+
+    const input = browser.renderFrames.mock.calls[0][0] as RenderFramesInput;
+    const authoredFrame = input.authoredFrame as (time: number) => Buffer[];
+    expect(authoredFrame(input.frames[0].time)).toEqual([PNG, PNG]);
+    expect(read.mock.calls.slice(0, 2).map(([file]) => path.relative(definition.assetDir, String(file)))).toEqual([
+      path.join('frames', 'back', 'back00.png'),
+      path.join('frames', 'front', 'front0001.png'),
+    ]);
+  });
+
   it('synthesizes a single hook-free frame for the none profile', async () => {
     const { renderer, browser, ffmpeg } = fakeRenderer();
     stubFileSystem();
