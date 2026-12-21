@@ -1,7 +1,52 @@
 const TRUTHY_VALUES = ['1', 'true', 'yes'];
+const FALSY_VALUES = ['0', 'false', 'no'];
 
 export function isTruthyEnv(name: string): boolean {
   return TRUTHY_VALUES.includes((process.env[name] ?? '').trim().toLowerCase());
+}
+
+export interface WebpEncodingOptions {
+  /** 0-100, sharp quality and ffmpeg -quality. */
+  quality: number;
+  /** Preserve all colour/alpha detail; ffmpeg -lossless, sharp lossless. */
+  lossless: boolean;
+  /** 0-6, sharp effort and ffmpeg -compression_level. */
+  compressionLevel: number;
+}
+
+function parseWebpInt(name: string, raw: string | undefined, min: number, max: number, fallback: number): number {
+  if (raw === undefined || raw.trim() === '') return fallback;
+  const value = Number(raw.trim());
+  if (!Number.isInteger(value)) {
+    throw new Error(`${name}: must be an integer 0-${max}`);
+  }
+  if (value < min || value > max) {
+    throw new Error(`${name}: must be in range ${min}-${max}`);
+  }
+  return value;
+}
+
+function parseWebpBoolean(name: string, raw: string | undefined, fallback: boolean): boolean {
+  if (raw === undefined || raw.trim() === '') return fallback;
+  const value = raw.trim().toLowerCase();
+  if (TRUTHY_VALUES.includes(value)) return true;
+  if (FALSY_VALUES.includes(value)) return false;
+  throw new Error(`${name}: must be a boolean (1/true/yes or 0/false/no)`);
+}
+
+/** WebP encoding knobs are operator settings, not request parameters. */
+export function getWebpEncodingOptions(): WebpEncodingOptions {
+  return {
+    quality: parseWebpInt('WEBP_QUALITY', process.env.WEBP_QUALITY, 0, 100, 90),
+    lossless: parseWebpBoolean('WEBP_LOSSLESS', process.env.WEBP_LOSSLESS, true),
+    compressionLevel: parseWebpInt(
+      'WEBP_COMPRESSION_LEVEL',
+      process.env.WEBP_COMPRESSION_LEVEL,
+      0,
+      6,
+      4,
+    ),
+  };
 }
 
 /** WATCH short-circuits both bypass flags; existing env flags stay authoritative when it is off. */

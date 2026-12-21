@@ -4,6 +4,20 @@ import { ImageTransformer } from './image-transformer';
 describe('ImageTransformer', () => {
   let source: Buffer;
   let checkerboard: Buffer;
+  const originalWebpEnv = {
+    quality: process.env.WEBP_QUALITY,
+    lossless: process.env.WEBP_LOSSLESS,
+    compressionLevel: process.env.WEBP_COMPRESSION_LEVEL,
+  };
+
+  afterEach(() => {
+    for (const [key, value] of Object.entries(originalWebpEnv)) {
+      const name = `WEBP_${key.toUpperCase()}`;
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+    jest.restoreAllMocks();
+  });
 
   beforeAll(async () => {
     source = await sharp({
@@ -91,5 +105,23 @@ describe('ImageTransformer', () => {
 
     expect(midTones(nearest)).toBe(0);
     expect(midTones(smooth)).toBeGreaterThan(10);
+  });
+
+  it('uses WEBP_* env overrides for static webp encoding', async () => {
+    process.env.WEBP_QUALITY = '70';
+    process.env.WEBP_LOSSLESS = 'false';
+    process.env.WEBP_COMPRESSION_LEVEL = '6';
+    const webp = jest.spyOn(
+      Object.getPrototypeOf(sharp(checkerboard)),
+      'webp',
+    );
+
+    await transformer.transform(checkerboard, 'webp', 4);
+
+    expect(webp).toHaveBeenCalledWith({
+      quality: 70,
+      lossless: false,
+      effort: 6,
+    });
   });
 });

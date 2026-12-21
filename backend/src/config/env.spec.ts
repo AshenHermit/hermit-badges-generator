@@ -1,59 +1,45 @@
-import { isCacheDisabled, isFreshTemplate, isTruthyEnv, isWatchMode } from './env';
+import { getWebpEncodingOptions } from './env';
 
-describe('env helpers', () => {
-  const KEYS = ['WATCH', 'CACHE_DISABLED', 'FRESH_TEMPLATE', 'FRESH_MANIFEST'] as const;
-  const originals = new Map<string, string | undefined>();
-
-  beforeEach(() => {
-    for (const key of KEYS) {
-      originals.set(key, process.env[key]);
-      delete process.env[key];
-    }
-  });
+describe('getWebpEncodingOptions', () => {
+  const original = { ...process.env };
 
   afterEach(() => {
-    for (const key of KEYS) {
-      const value = originals.get(key);
-      if (value === undefined) {
-        delete process.env[key];
-      } else {
-        process.env[key] = value;
-      }
-    }
+    process.env = { ...original };
   });
 
-  it('WATCH=1 makes cache disabled and fresh template true even when legacy flags are false', () => {
-    process.env.WATCH = '1';
-    process.env.CACHE_DISABLED = 'false';
-    process.env.FRESH_TEMPLATE = 'false';
-    process.env.FRESH_MANIFEST = 'false';
-    expect(isWatchMode()).toBe(true);
-    expect(isCacheDisabled()).toBe(true);
-    expect(isFreshTemplate()).toBe(true);
+  it('returns the documented defaults', () => {
+    delete process.env.WEBP_QUALITY;
+    delete process.env.WEBP_LOSSLESS;
+    delete process.env.WEBP_COMPRESSION_LEVEL;
+
+    expect(getWebpEncodingOptions()).toEqual({
+      quality: 90,
+      lossless: true,
+      compressionLevel: 4,
+    });
   });
 
-  it('legacy flags still work without WATCH', () => {
-    process.env.CACHE_DISABLED = 'YeS';
-    process.env.FRESH_MANIFEST = 'true';
-    expect(isWatchMode()).toBe(false);
-    expect(isCacheDisabled()).toBe(true);
-    expect(isFreshTemplate()).toBe(true);
+  it('parses valid overrides', () => {
+    process.env.WEBP_QUALITY = '70';
+    process.env.WEBP_LOSSLESS = 'false';
+    process.env.WEBP_COMPRESSION_LEVEL = '6';
+
+    expect(getWebpEncodingOptions()).toEqual({
+      quality: 70,
+      lossless: false,
+      compressionLevel: 6,
+    });
   });
 
-  it('FRESH_TEMPLATE wins over FRESH_MANIFEST when both set', () => {
-    process.env.FRESH_TEMPLATE = 'false';
-    process.env.FRESH_MANIFEST = 'true';
-    expect(isFreshTemplate()).toBe(false);
-  });
+  it.each([
+    ['WEBP_QUALITY', '101', '0-100'],
+    ['WEBP_QUALITY', 'nope', 'integer'],
+    ['WEBP_COMPRESSION_LEVEL', '9', '0-6'],
+    ['WEBP_LOSSLESS', 'maybe', 'boolean'],
+  ])('rejects invalid %s=%s', (name, value, hint) => {
+    process.env[name] = value;
 
-  it('all flags unset means neither bypass', () => {
-    expect(isCacheDisabled()).toBe(false);
-    expect(isFreshTemplate()).toBe(false);
-  });
-
-  it('isTruthyEnv trims and lowercases before matching', () => {
-    process.env.WATCH = ' TRUE ';
-    expect(isTruthyEnv('WATCH')).toBe(true);
-    expect(isTruthyEnv('MISSING_FLAG')).toBe(false);
+    expect(() => getWebpEncodingOptions()).toThrow(name);
+    expect(() => getWebpEncodingOptions()).toThrow(hint);
   });
 });
