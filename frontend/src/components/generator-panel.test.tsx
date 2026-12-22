@@ -6,6 +6,7 @@ import { GeneratorPanel } from "@/components/generator-panel";
 import type { GeneratorApi } from "@/hooks/use-generator";
 import { useGenerator } from "@/hooks/use-generator";
 import { listTemplates } from "@/lib/api";
+import type { ParsedBadgeLink } from "@/lib/url-parser";
 import type { TemplateMetadata } from "@/types/template";
 
 // Radix Select calls scrollIntoView, which jsdom does not implement.
@@ -109,12 +110,16 @@ describe("GeneratorPanel", () => {
     vi.clearAllMocks();
   });
 
-  test("Presets button opens a dialog and loads a preset into the generator", async () => {
+  test("Presets button opens a dialog and applies a preset through the shared parsed-link handler", async () => {
     const loadParsed = vi.fn();
+    const onOpenParsed = vi.fn<(_parsed: ParsedBadgeLink) => string | null>(
+      () => null,
+    );
     render(
       <GeneratorPanel
         template={animatedTemplate}
         generator={stubGenerator({ loadParsed })}
+        onOpenParsed={onOpenParsed}
       />,
     );
 
@@ -123,12 +128,29 @@ describe("GeneratorPanel", () => {
     expect(dialog).toHaveTextContent("Hue Preset");
 
     fireEvent.click(screen.getByRole("button", { name: "Load" }));
-    expect(loadParsed).toHaveBeenCalledTimes(1);
-    const applied = loadParsed.mock.calls[0][0];
+    expect(onOpenParsed).toHaveBeenCalledTimes(1);
+    const applied = onOpenParsed.mock.calls[0][0];
+    expect(applied.template).toBe(animatedTemplate.id);
     expect(applied.values).toMatchObject({ left: "FromPreset" });
     expect(applied.animation).toBe("hue");
-    expect(applied).not.toHaveProperty("template");
+    expect(loadParsed).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  test("presets show the error returned by the shared parsed-link handler", async () => {
+    render(
+      <GeneratorPanel
+        template={animatedTemplate}
+        generator={stubGenerator()}
+        onOpenParsed={vi.fn(() => "Template not found")}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Presets" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Load" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Template not found");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
   test("renders format, height and one control per parameter", () => {

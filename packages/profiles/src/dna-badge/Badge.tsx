@@ -62,16 +62,35 @@ export default function Badge(props: BadgeProps) {
   const recolorFilter = React.useMemo(() => getRecolorFilter(DEFAULT_COLOR, props.color), [props.color])
 
   return (
-    <BadgeFrame ref={rootRef}>
-      <div className='texture-rect back' style={{ ...({ '--frame-data': `var(--frame-data-back)` }), filter: recolorFilter} as React.CSSProperties}>
+    <>
+      <svg width="0" height="0" style={{ "position": "absolute" }} aria-hidden="true">
+        <filter id="tint" x="0" y="0" width="100%" height="100%"
+                color-interpolation-filters="sRGB">
+          <feImage result="grad" preserveAspectRatio="none"
+            href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1' preserveAspectRatio='none'><linearGradient id='g'><stop offset='0' stop-color='%23fcf3c4'/><stop offset='0.5' stop-color='%23f962a0'/><stop offset='1' stop-color='%23aa96f9'/></linearGradient><rect width='1' height='1' fill='url(%23g)'/></svg>"/>
 
-      </div>
-      <div className='texture-rect front' style={{ ...({ '--frame-data': `var(--frame-data-front)` }), filter: recolorFilter} as React.CSSProperties}>
+          <feColorMatrix in="SourceGraphic" result="opaque" type="matrix"
+            values="1 0 0 0 0
+                    0 1 0 0 0
+                    0 0 1 0 0
+                    0 0 0 0 1"/>
 
-      </div>
-      <div className='text'>
-        {props.text}
-      </div>
-    </BadgeFrame>
+          <feBlend in="grad" in2="opaque" mode="color" result="blended"/>
+
+          <feComposite in="blended" in2="SourceAlpha" operator="in"/>
+        </filter>
+      </svg>
+      <BadgeFrame ref={rootRef}>
+        <div className='full-rect texture-rect back' style={{"opacity": props.opacity, ...({ '--frame-data': `var(--frame-data-back)` }), filter: recolorFilter} as React.CSSProperties}>
+
+        </div>
+        <div className='full-rect texture-rect front' style={{"opacity": props.opacity, ...({ '--frame-data': `var(--frame-data-front)` }), filter: recolorFilter} as React.CSSProperties}>
+
+        </div>
+        <div className='text'>
+          {props.text}
+        </div>
+      </BadgeFrame>
+    </>
   );
 }

@@ -22,10 +22,12 @@ function SelectedGenerator({
   template,
   initialState,
   parseErrors,
+  onOpenParsed,
 }: {
   template: TemplateMetadata | null;
   initialState?: GeneratorInitialState;
   parseErrors?: string[];
+  onOpenParsed: (parsed: ParsedBadgeLink) => string | null;
 }) {
   const generator = useGenerator(template, initialState);
   return (
@@ -33,6 +35,7 @@ function SelectedGenerator({
       template={template}
       generator={generator}
       parseErrors={parseErrors}
+      onOpenParsed={onOpenParsed}
     />
   );
 }
@@ -182,6 +185,7 @@ function HomeContent() {
         template={selected}
         initialState={activePending?.state}
         parseErrors={parseErrors}
+        onOpenParsed={handleOpenParsed}
       />
     </main>
   );

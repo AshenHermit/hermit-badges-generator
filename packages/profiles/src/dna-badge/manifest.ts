@@ -63,11 +63,6 @@ export const manifest = defineProfile({
     },
   ],
   presets: [
-    {
-      name: 'Idle Glow',
-      slug: 'idle-glow',
-      description: 'Idle animation with neon frame',
-      params: 'animation=idle&color=%2399C9CF&template=mglaroute-badge',
-    },
+
   ],
 });

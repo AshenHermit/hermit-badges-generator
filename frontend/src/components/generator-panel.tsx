@@ -44,16 +44,19 @@ import { ParamsProcessorPanel } from "@/components/params-processor-panel";
 import { PresetsDialog } from "@/components/presets-dialog";
 import {
   parseGenerateUrl,
-  validateParsedLink,
+  type ParsedBadgeLink,
 } from "@/lib/url-parser";
 import { declareNames } from "@/lib/params-evaluator";
 import { buildEditorLink, isEditorLinkTooLong } from "@/lib/url-parser";
 import { Link } from "@animate-ui/react/primitives/radix-ui/navigation-menu";
+import { cn } from "cn";
 
 export interface GeneratorPanelProps {
   template: TemplateMetadata | null;
   generator: GeneratorApi;
   parseErrors?: string[];
+  /** Same handler used by Parse URL; applies a parsed link to the selected template. */
+  onOpenParsed?: (parsed: ParsedBadgeLink) => string | null;
 }
 
 const TAB_TRIGGER_CLASS =
@@ -63,6 +66,7 @@ export function GeneratorPanel({
   template,
   generator,
   parseErrors = [],
+  onOpenParsed,
 }: GeneratorPanelProps) {
   const profile = template?.animations?.find(
     (item) => item.slug === generator.animation,
@@ -79,19 +83,11 @@ export function GeneratorPanel({
   const [presetsOpen, setPresetsOpen] = useState(false);
   const handleLoadPreset = (preset: { params: string }): string | null => {
     if (!template) return "No template selected";
+    if (!onOpenParsed) return "Template opening is unavailable";
     const parsed = parseGenerateUrl(`/api/v1/generate?${preset.params}`);
     parsed.template = template.id;
     if (parsed.errors.length > 0) return parsed.errors.join("; ");
-    const validated = validateParsedLink(parsed, template);
-    if (validated.errors.length > 0) return validated.errors.join("; ");
-    generator.loadParsed({
-      values: validated.values,
-      format: parsed.format,
-      height: parsed.height,
-      animation: validated.animation,
-      processorConfig: validated.processorConfig,
-    });
-    return null;
+    return onOpenParsed(parsed);
   };
 
   const [datasources, setDatasources] = useState<DatasourceMap>({});
@@ -179,9 +175,11 @@ export function GeneratorPanel({
   return (
     <GlassPanel className="min-w-0 px-2.5 sm:px-3.5 py-5 sm:py-7 h-full w-full gap-4 grid grid-rows-[auto_1fr]">
       <div>
-        <h1 className="text-center text-lg font-medium tracking-wide">
-          {template?.id ?? "No template selected"}
-        </h1>
+        <div className="flex justify-center">
+          <h1 className="text-center text-lg font-medium tracking-wide bg-muted/40 rounded-xl px-4 py-1">
+            {template?.id ?? "No template selected"}
+          </h1>
+        </div>
 
         <PresetsDialog
           open={presetsOpen}
@@ -213,10 +211,12 @@ export function GeneratorPanel({
               <TabsTrigger value="iframe" className={TAB_TRIGGER_CLASS}>
                 IFrame
               </TabsTrigger>
-          </TabsList>
+            </TabsList>
+          <div className="flex items-center gap-1">
           <Button
             type="button"
             variant="outline"
+            className="!bg-muted"
             onClick={() => setPresetsOpen(true)}
             disabled={!template}
           >
@@ -240,7 +240,7 @@ export function GeneratorPanel({
                     ? "Copy editor link"
                     : "No template selected"
               }
-              className={buttonVariants({ variant: "outline", size: "icon" })}
+              className={cn(buttonVariants({ variant: "outline", size: "icon" }), "!bg-muted")}
             >
               <CopyButtonIcon
                 icon={<Copy className="size-4" />}
@@ -248,7 +248,8 @@ export function GeneratorPanel({
               />
             </CopyButton>
           );
-        })()}
+              })()}
+            </div>
         </div>
 
         <div className="flex min-h-48 w-full items-center justify-center rounded-xl border border-white/10 bg-black/20 p-4">
