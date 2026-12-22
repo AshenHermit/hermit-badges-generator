@@ -1,0 +1,49 @@
+---
+title: Profile Development
+description: Author, build, and register badge profiles in @badges/profiles.
+---
+
+A **profile** is one badge template in `@badges/profiles`. It combines metadata (parameters, animations, presets, rendering options) with a browser-side React component that draws the badge. The backend loads the compiled profile bundle, renders the profile's HTML shell in a headless browser, and captures screenshots for PNG, animated WebP, or animated GIF output.
+
+## Profile anatomy
+
+Every profile lives in `packages/profiles/src/<id>/`:
+
+| File | Role |
+| --- | --- |
+| `manifest.ts` | `defineProfile(...)` configuration: `id`, `version`, `variables`, `animations`, `presets`, `captureSelector`, `resizeKernel`. Validated at bundle load. |
+| `client-script.ts` | Type stub imported by `src/index.ts`. The esbuild plugin replaces it with the bundled `client.tsx` at build time. |
+| `client.tsx` | Browser entry. Calls `mountBadge({ Badge })`. |
+| `Badge.tsx` | React component receiving string-typed props described by `Values<typeof manifest>`. |
+| `badge.css` | Styles compiled through Tailwind v4 and inlined into the HTML shell. |
+| `assets/` | Optional frame images or other files copied to `backend/assets/templates/<id>/`. |
+
+Registration happens in `packages/profiles/src/index.ts`: import the manifest, CSS, and client-script stub, then push a `Profile` entry with a `render` function built by `renderShell`.
+
+## Documentation
+
+**Tutorial**
+
+- [Creating a profile](/docs/profiles/creating-a-profile) — build a minimal profile from scratch and see it in the editor.
+
+**How-to guides**
+
+- [Adding animations](/docs/profiles/adding-animations) — animation slugs, animation-scoped variables, CSS-frame vs shader effects.
+- [Using authored frames](/docs/profiles/using-authored-frames) — pre-rendered PNG frame sequences, layering, asset paths, resize kernels.
+- [Adding shader effects](/docs/profiles/adding-shader-effects) — PIXI post-processing, live preview vs generate mode, init globals.
+
+**Reference**
+
+- [Manifest reference](/docs/profiles/manifest-reference) — `defineProfile`, variable types, validation rules, constants.
+- [Client reference](/docs/profiles/client-reference) — HTML shell contract, shared hooks, `window.__badge*` globals.
+- [Build and assets](/docs/profiles/build-and-assets) — build scripts, watch mode, Tailwind compilation, asset copying, registry loading.
+
+## Runtime flow
+
+1. `defineProfile` validates the manifest when `dist/index.cjs` is loaded.
+2. `ProfilesRegistry` in the backend maps each `Profile` to a `TemplateDefinition` with `assetDir = backend/assets/templates/<id>`.
+3. `GET /api/v1/templates` exposes the manifest to the web editor; `GET /api/v1/generate?template=<id>&...` calls `profile.render(values, options)`.
+4. `renderShell` emits an HTML document with inlined CSS, a `#badge-props` JSON script, and an inline ESM `<script>` containing the bundled `client.tsx`.
+5. The headless browser loads that document, waits for `window.__badgeInit === 'done'`, drives `window.setBadgeTime(t, slug, sourceDataUrl, sourceDataUrls)` for each frame, and captures the element matched by `captureSelector` (default `.github-badge`).
+
+Nothing in the client talks to the backend. All values arrive as strings in `#badge-props`, and all animation timing comes from `window.setBadgeTime`.

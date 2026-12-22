@@ -87,7 +87,10 @@ export default function Badge(props: BadgeProps) {
         <div className='full-rect texture-rect front' style={{"opacity": props.opacity, ...({ '--frame-data': `var(--frame-data-front)` }), filter: recolorFilter} as React.CSSProperties}>
 
         </div>
-        <div className='text'>
+        <div className='text relative'>
+          <span>
+
+          </span>
           {props.text}
         </div>
       </BadgeFrame>

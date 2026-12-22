@@ -5,12 +5,7 @@ import {
   CopyButton,
   CopyButtonIcon,
 } from "@animate-ui/react/primitives/buttons/copy";
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "./ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
 import { Check, Copy } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
@@ -21,10 +16,7 @@ import {
   fetchDatasource,
 } from "@/lib/params-evaluator";
 import { EMPTY_PROCESSOR_CONFIG } from "@/lib/processor-config";
-import type {
-  DatasourceMap,
-  ProcessorConfig,
-} from "@/types/params-processor";
+import type { DatasourceMap, ProcessorConfig } from "@/types/params-processor";
 import type { BadgeFormat, TemplateMetadata } from "@/types/template";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,14 +34,11 @@ import { GlassPanel } from "@/components/glass-panel";
 import { ParameterField } from "@/components/parameter-field";
 import { ParamsProcessorPanel } from "@/components/params-processor-panel";
 import { PresetsDialog } from "@/components/presets-dialog";
-import {
-  parseGenerateUrl,
-  type ParsedBadgeLink,
-} from "@/lib/url-parser";
+import { parseGenerateUrl, type ParsedBadgeLink } from "@/lib/url-parser";
 import { declareNames } from "@/lib/params-evaluator";
 import { buildEditorLink, isEditorLinkTooLong } from "@/lib/url-parser";
-import { Link } from "@animate-ui/react/primitives/radix-ui/navigation-menu";
 import { cn } from "cn";
+import Link from "next/link";
 
 export interface GeneratorPanelProps {
   template: TemplateMetadata | null;
@@ -75,7 +64,9 @@ export function GeneratorPanel({
   const [config, setConfig] = useState<ProcessorConfig>(
     () => generator.processorConfig,
   );
-  const [heightInput, setHeightInput] = useState(() => String(generator.height));
+  const [heightInput, setHeightInput] = useState(() =>
+    String(generator.height),
+  );
 
   useEffect(() => {
     setHeightInput(String(generator.height));
@@ -91,7 +82,9 @@ export function GeneratorPanel({
   };
 
   const [datasources, setDatasources] = useState<DatasourceMap>({});
-  const [datasourceErrors, setDatasourceErrors] = useState<Record<string, string>>({});
+  const [datasourceErrors, setDatasourceErrors] = useState<
+    Record<string, string>
+  >({});
   const [datasourcesLoading, setDatasourcesLoading] = useState(false);
 
   useEffect(() => {
@@ -128,7 +121,8 @@ export function GeneratorPanel({
     () =>
       buildParameterTypes(
         template?.parameters,
-        profile?.parameters as Array<{ name: string; type: string }> | undefined,
+        profile?.parameters as
+          Array<{ name: string; type: string }> | undefined,
       ),
     [template, profile],
   );
@@ -141,7 +135,13 @@ export function GeneratorPanel({
         datasources,
         parameterTypes,
       ),
-    [config, generator.values, generator.animation, datasources, parameterTypes],
+    [
+      config,
+      generator.values,
+      generator.animation,
+      datasources,
+      parameterTypes,
+    ],
   );
 
   useEffect(() => {
@@ -188,23 +188,23 @@ export function GeneratorPanel({
           onLoad={handleLoadPreset}
         />
 
-      {parseErrors.length > 0 && (
-        <div
-          role="alert"
-          className="mt-3 rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs text-red-200"
-        >
-          <p className="font-medium">Some URL fields could not be applied:</p>
-          <ul className="mt-1 list-disc space-y-0.5 pl-4">
-            {parseErrors.map((error) => (
-              <li key={error}>{error}</li>
-            ))}
-          </ul>
-        </div>
-      )}
+        {parseErrors.length > 0 && (
+          <div
+            role="alert"
+            className="mt-3 rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs text-red-200"
+          >
+            <p className="font-medium">Some URL fields could not be applied:</p>
+            <ul className="mt-1 list-disc space-y-0.5 pl-4">
+              {parseErrors.map((error) => (
+                <li key={error}>{error}</li>
+              ))}
+            </ul>
+          </div>
+        )}
 
-      <Tabs defaultValue="render" className="mt-6 flex w-full flex-col gap-2">
-        <div className="flex items-center justify-between gap-2">
-          <TabsList className="bg-muted text-muted-foreground inline-flex h-9 w-fit items-center justify-center rounded-lg p-[3px]">
+        <Tabs defaultValue="render" className="mt-6 flex w-full flex-col gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <TabsList className="bg-muted text-muted-foreground inline-flex h-9 w-fit items-center justify-center rounded-lg p-[3px]">
               <TabsTrigger value="render" className={TAB_TRIGGER_CLASS}>
                 Render
               </TabsTrigger>
@@ -212,47 +212,51 @@ export function GeneratorPanel({
                 IFrame
               </TabsTrigger>
             </TabsList>
-          <div className="flex items-center gap-1">
-          <Button
-            type="button"
-            variant="outline"
-            className="!bg-muted"
-            onClick={() => setPresetsOpen(true)}
-            disabled={!template}
-          >
-            Presets
-          </Button>
-        {(() => {
-          const editorLink = generator.linkUrl
-            ? buildEditorLink(generator.linkUrl)
-            : "";
-          const tooLong = editorLink !== "" && isEditorLinkTooLong(editorLink);
-          return (
-            <CopyButton
-              type="button"
-              content={editorLink}
-              disabled={!editorLink || tooLong}
-              aria-label="Copy editor link"
-              title={
-                tooLong
-                  ? "Editor link is too long"
-                  : editorLink
-                    ? "Copy editor link"
-                    : "No template selected"
-              }
-              className={cn(buttonVariants({ variant: "outline", size: "icon" }), "!bg-muted")}
-            >
-              <CopyButtonIcon
-                icon={<Copy className="size-4" />}
-                copiedIcon={<Check className="size-4" />}
-              />
-            </CopyButton>
-          );
+            <div className="flex items-center gap-1">
+              <Button
+                type="button"
+                variant="outline"
+                className="!bg-muted"
+                onClick={() => setPresetsOpen(true)}
+                disabled={!template}
+              >
+                Presets
+              </Button>
+              {(() => {
+                const editorLink = generator.linkUrl
+                  ? buildEditorLink(generator.linkUrl)
+                  : "";
+                const tooLong =
+                  editorLink !== "" && isEditorLinkTooLong(editorLink);
+                return (
+                  <CopyButton
+                    type="button"
+                    content={editorLink}
+                    disabled={!editorLink || tooLong}
+                    aria-label="Copy editor link"
+                    title={
+                      tooLong
+                        ? "Editor link is too long"
+                        : editorLink
+                          ? "Copy editor link"
+                          : "No template selected"
+                    }
+                    className={cn(
+                      buttonVariants({ variant: "outline", size: "icon" }),
+                      "!bg-muted",
+                    )}
+                  >
+                    <CopyButtonIcon
+                      icon={<Copy className="size-4" />}
+                      copiedIcon={<Check className="size-4" />}
+                    />
+                  </CopyButton>
+                );
               })()}
             </div>
-        </div>
+          </div>
 
-        <div className="flex min-h-48 w-full items-center justify-center rounded-xl border border-white/10 bg-black/20 p-4">
+          <div className="flex min-h-48 w-full items-center justify-center rounded-xl border border-white/10 bg-black/20 p-4">
             <TabsContent
               value="render"
               className="outline-none flex min-h-48 w-full items-center justify-center"
@@ -286,75 +290,101 @@ export function GeneratorPanel({
                 </p>
               )}
             </TabsContent>
-        </div>
-      </Tabs>
-      <div className="mt-5 flex gap-2">
-        <Label htmlFor="generated-link" className="sr-only">
-          Generated link
-        </Label>
-          {generator.previewUrl &&
-          <>
-            <Input
-              id="generated-link"
-              aria-label="Generated link"
-              readOnly
-              value={generator.linkUrl}
-              className="min-w-0 flex-1 font-mono text-xs"
-            />
-            <CopyButton
-              type="button"
-              content={generator.linkUrl}
-              aria-label="Copy"
-              className={buttonVariants()}
-            >
-              <CopyButtonIcon
-                icon={<Copy className="size-4" />}
-                copiedIcon={<Check className="size-4" />}
-              />
-            </CopyButton>
-            <Button
-              type="button"
-              onClick={generator.apply}
-              aria-label="Apply"
-              data-dirty={generator.dirty}
-              className={
-                generator.dirty || generator.watch
-                  ? "ring-2 ring-fuchsia-400/70 shadow-[0_0_18px_rgba(232,121,249,0.65)]"
-                  : "opacity-60"
-              }
-            >
-              <Check className="size-4" />
-              Apply
-            </Button>
-          </>
-        }
-      </div>
-      </div>
-
-
-    <div className="flex-1 relative">
-      <div className="overflow-auto absolute w-full h-full flex-1 px-2.5 sm:px-3.5 rounded-xl border border-white/10 bg-black/20 p-4">
-          {!generator.previewUrl ?
+          </div>
+        </Tabs>
+        <div className="mt-5 flex gap-2">
+          <Label htmlFor="generated-link" className="sr-only">
+            Generated link
+          </Label>
+          {generator.previewUrl && (
             <>
-              <div className="w-full h-full flex items-center justify-center">
-                <a href="https://github.com/AshenHermit/hermit-badges-generator" target="_blank">
-                  <Button variant={"secondary"} className="h-fit gap-4 rounded-2xl">
-                    <img src="/stickers/github-drawing.png" width={64} height={64} />
-                    <div className="">
-                      AshenHermit/hermit-badges-generator
-                    </div>
-                  </Button>
-                </a>
+              <Input
+                id="generated-link"
+                aria-label="Generated link"
+                readOnly
+                value={generator.linkUrl}
+                className="min-w-0 flex-1 font-mono text-xs"
+              />
+              <CopyButton
+                type="button"
+                content={generator.linkUrl}
+                aria-label="Copy"
+                className={buttonVariants()}
+              >
+                <CopyButtonIcon
+                  icon={<Copy className="size-4" />}
+                  copiedIcon={<Check className="size-4" />}
+                />
+              </CopyButton>
+              <Button
+                type="button"
+                onClick={generator.apply}
+                aria-label="Apply"
+                data-dirty={generator.dirty}
+                className={
+                  generator.dirty || generator.watch
+                    ? "ring-2 ring-fuchsia-400/70 shadow-[0_0_18px_rgba(232,121,249,0.65)]"
+                    : "opacity-60"
+                }
+              >
+                <Check className="size-4" />
+                Apply
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
+
+      <div className="flex-1 relative">
+        <div className="overflow-auto absolute w-full h-full flex-1 px-2.5 sm:px-3.5 rounded-xl border border-white/10 bg-black/20 p-4">
+          {!generator.previewUrl ? (
+            <>
+              <div className="w-full h-full flex items-center justify-center flex-col gap-4">
+                <div className="grid grid-rows-2 gap-4">
+                  <Link href="/docs" target="_blank">
+                    <Button
+                      variant={"secondary"}
+                      className="h-fit gap-4 rounded-2xl bg-neutral-950 w-full justify-start"
+                    >
+                      <img
+                        src="/stickers/docs-drawing.png"
+                        width={64}
+                        height={64}
+                      />
+                      Docs
+                    </Button>
+                  </Link>
+                  <a
+                    href="https://github.com/AshenHermit/hermit-badges-generator"
+                    target="_blank"
+                  >
+                    <Button
+                      variant={"secondary"}
+                      className="h-fit gap-4 rounded-2xl bg-neutral-950 w-full justify-start"
+                    >
+                      <img
+                        src="/stickers/github-drawing.png"
+                        width={64}
+                        height={64}
+                      />
+                      <div className="">
+                        AshenHermit/hermit-badges-generator
+                      </div>
+                    </Button>
+                  </a>
+                </div>
               </div>
             </>
-            :
+          ) : (
             <>
               <div className="mt-6 grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="format">format</Label>
                   <Select
                     value={generator.format}
-                    onValueChange={(value) => generator.setFormat(value as BadgeFormat)}
+                    onValueChange={(value) =>
+                      generator.setFormat(value as BadgeFormat)
+                    }
                   >
                     <SelectTrigger id="format" className="w-full">
                       <SelectValue />
@@ -468,7 +498,9 @@ export function GeneratorPanel({
                       key={parameter.name}
                       parameter={parameter}
                       value={generator.values[parameter.name] ?? ""}
-                      onChange={(value) => generator.setParam(parameter.name, value)}
+                      onChange={(value) =>
+                        generator.setParam(parameter.name, value)
+                      }
                       {...fieldProps(parameter.name)}
                     />
                   ))}
@@ -486,13 +518,15 @@ export function GeneratorPanel({
                         key={parameter.name}
                         parameter={parameter}
                         value={generator.values[parameter.name] ?? ""}
-                        onChange={(value) => generator.setParam(parameter.name, value)}
+                        onChange={(value) =>
+                          generator.setParam(parameter.name, value)
+                        }
                         {...fieldProps(parameter.name)}
                       />
                     ))}
                   </div>
                 </section>
-                  ) : null}
+              ) : null}
 
               {template ? (
                 <div className="mt-6">
@@ -504,10 +538,9 @@ export function GeneratorPanel({
                   />
                 </div>
               ) : null}
-
-        </>
-        }
-      </div>
+            </>
+          )}
+        </div>
       </div>
     </GlassPanel>
   );

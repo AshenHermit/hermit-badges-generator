@@ -1,0 +1,109 @@
+---
+title: Adding Shader Effects
+description: Use the shared PIXI post-processing pipeline and frame registry in a profile.
+---
+
+The `effects/` directory provides an effect-agnostic shader pipeline shared by all profiles. A profile supplies its fragment shader, initial uniforms, and an `onFrame` callback that updates uniforms over time; the shared controller owns the PIXI application, texture loading, live-preview mirror, and `window.setBadgeTime` hook.
+
+## Public surface
+
+`effects/index.ts` exports:
+
+| Export | Purpose |
+| --- | --- |
+| `prepareEffectPage()` | Initialize `__badgeEffect*` globals. Called by `mountBadge`. |
+| `installSetBadgeTime()` | Install `window.setBadgeTime`. Called by `mountBadge`. |
+| `startShaderEffect(config)` | Create a PIXI shader effect handle. |
+| `startCssEffect(config)` | Create a CSS-frame effect handle. |
+| `registerFrameSource(source)` / `unregisterFrameSource(source)` | Attach/detach a handle to the frame registry. |
+| `createShaderApp`, `createShaderFilter`, `startLivePreview` | Lower-level shader primitives. |
+| `defaultVertex`, `defaultFragment`, `hueRotationShader`, `hueRotationMatrix`, `ShaderUniformValue` | Reusable GLSL and uniform types. |
+| `requestOverlayCanvas()` | Obtain the overlay canvas for the shader. |
+| `PostProcessContainer` | React container for post-processed content. |
+
+## Shader source modes
+
+`startShaderEffect` supports two texture modes:
+
+- **livePreview** (`window.__badgeLivePreview === true`): the target badge DOM is mirrored into `__liveBadgeSource` and sampled live each frame. Used in the frontend iframe preview. This mode ignores `sourceDataUrl`.
+- **default (generate mode)**: the host passes a PNG data URL of the rendered badge (or authored frames) on the first `setBadgeTime` call; it becomes the shader texture. For GIF/WebP export, the controller can replace the texture per frame when `sourceDataUrl` changes.
+
+The PIXI app is initialized lazily on the first frame with the source image's natural dimensions; the source is rasterized onto a 2x backing canvas and the shader canvas fills its container (`width/height: 100%`). Mixing target-rect dimensions and source dimensions stretches or crops the badge.
+
+## Typical wiring
+
+Use `useBadgeRuntime()` in the badge component, start the shader effect once the target mounts, register it, and call `markBadgeDone()` once everything is installed:
+
+```tsx
+import * as React from 'react';
+import { startShaderEffect, registerFrameSource, unregisterFrameSource } from '../effects/index.js';
+import { markBadgeDone, useBadgeRuntime } from '../client/use-badge-runtime.js';
+import { useBadgeAssets } from '../client/use-badge-assets.js';
+import { loadBrowserLibs } from '../client/browser-libs.js';
+import { BadgeFrame } from '../client/BadgeFrame.js';
+import type { Values } from '../define-profile.js';
+import { manifest } from './manifest.js';
+
+export default function Badge(props: Values<typeof manifest>) {
+  useBadgeRuntime();
+  const targetRef = React.useRef<HTMLDivElement>(null);
+  const assets = useBadgeAssets(() => loadBrowserLibs());
+
+  React.useEffect(() => {
+    const target = targetRef.current;
+    if (assets.status !== 'ready' || !target) return;
+
+    const effect = startShaderEffect({
+      target,
+      livePreview: window.__badgeLivePreview === true,
+      fragment: /* glsl */ `
+        precision mediump float;
+        uniform sampler2D uSampler;
+        uniform float uTime;
+        varying vec2 vTextureCoord;
+        void main(void) {
+          gl_FragColor = texture2D(uSampler, vTextureCoord);
+        }
+      `,
+      uniforms: { uTime: 0 },
+      onFrame: (timeSeconds, uniforms) => {
+        uniforms.uTime = timeSeconds;
+      },
+    });
+    const detach = registerFrameSource(effect);
+
+    markBadgeDone();
+    return () => {
+      detach();
+      unregisterFrameSource(effect);
+      effect.destroy();
+    };
+  }, [assets.status]);
+
+  return <BadgeFrame ref={targetRef}>{props.text}</BadgeFrame>;
+}
+```
+
+`startShaderEffect` sets `window.__badgeEffectApply`, so `window.setBadgeTime` (installed by `mountBadge`) forwards frames to it. `effect.ready` resolves after the first rendered frame; **do not await `effect.ready` before `markBadgeDone()`** — in generate mode the host only sends the first frame after `done`, so awaiting it deadlocks.
+
+## Frame registry order
+
+`effects/registry.ts` calls every registered source in order on each frame. CSS sources have `frameOrder: 0`, so they run before shader effects. This lets a profile animate DOM positions or colors via `useCssEffect` and then apply a shader post-process sampled from the updated DOM in the same frame.
+
+`registerFrameSource` returns a detach function; `unregisterFrameSource` removes all registrations for that handle. Clean up on unmount with `effect.destroy()`.
+
+## Init and failure globals
+
+`prepareEffectPage()` resets `__badgeEffectReady = false`, `__badgeEffectFailed = false`, `__badgeEffectApply = null`, `__badgeApplyCssFrame = null`, and `__liveBadgeSource = null`, while preserving `__badgeLivePreview` set by the host bootstrap.
+
+On unrecoverable errors, call `markBadgeFailed(error)` or let the shader controller's failure path set `__badgeEffectFailed = true` and `__badgeEffectReady = false`. The backend checks `window.__badgeEffectFailed` and throws `badge effect failed` on the next `setBadgeTime` call; `waitForBadgeClient` fails fast on `__badgeInit = 'failed: <message>'`.
+
+## Shared browser libraries
+
+`src/browser-libs.ts` is bundled by `scripts/build.mjs` into `backend/assets/js/browser-libs.mjs` as an external ESM chunk. Client code imports it through `loadBrowserLibs()` for `Jimp` and `Color` (colorjs.io). `pixi.js` is used by the effects controller itself; keep the generated HTML shell self-contained by avoiding Node-only APIs in client code.
+
+## See also
+
+- [Client reference](/docs/profiles/client-reference) for the full `window.__badge*` table.
+- [Adding animations](/docs/profiles/adding-animations) for `livePreview` and `sourceFromDom` capabilities.
+- [Using authored frames](/docs/profiles/using-authored-frames) for `sourceDataUrls` layers.

@@ -1,0 +1,164 @@
+---
+title: Params processor
+description: Reference for datasources, code, expressions, URL encoding, limits, and caching.
+---
+
+The **Params processor** is a panel at the bottom of the generator. It lets you compute parameter values and the animation slug **on the backend during badge generation**. Datasources and code run on every `/api/v1/generate` request; the URL carries only the processor configuration, never the computed values.
+
+The editor also runs code and expressions locally to display errors under fields. Those local results are not stored in the URL.
+
+## Configuration shape
+
+A processor configuration is a JSON object with `version: 1`:
+
+```json
+{
+  "version": 1,
+  "datasources": [
+    { "name": "named_shields_io_source", "url": "https://img.shields.io/..." }
+  ],
+  "code": "let indicatorColor = '#A6FF7D';",
+  "expressionMode": { "borderColor": true, "animation": true },
+  "expressions": {
+    "borderColor": "indicatorColor",
+    "animation": "animation"
+  }
+}
+```
+
+| Field | Type | Purpose |
+| --- | --- | --- |
+| `version` | `1` | Configuration schema version. |
+| `datasources` | array of `{ name, url }` | Named external SVG/XML sources fetched by the backend. |
+| `code` | string | JavaScript run once per request; `let`/`const`/`var` declarations become variables for expressions. |
+| `expressionMode` | map of name → boolean | Enables expression mode for each parameter and for `animation`. |
+| `expressions` | map of name → string | JavaScript expression for each enabled field. |
+
+## Datasources
+
+A datasource is a named external SVG/XML source. Click **Add datasource** to add a row with two fields:
+
+| Field | Rule |
+| --- | --- |
+| `name` | Must match `/^[A-Za-z_][A-Za-z0-9_]*$/`; used as the key in `datasources`. |
+| `url` | Public `http:` or `https:` URL returning SVG/XML. |
+
+After loading, a source is available in **Code** as `datasources["<name>"]` (or `datasources.<name>`). Its `root` property is the parsed document:
+
+```js
+datasources.named_shields_io_source.root.getElementsByTagName("text")[1].textContent
+```
+
+The `root` node supports:
+
+- `getElementsByTagName(tag)` — returns descendant elements with that exact tag name.
+- `textContent` — concatenated text of the node's descendants.
+- `children` and `name` — child nodes and the node/tag name.
+
+The backend uses a lightweight XML parser and applies the same `root` API as the browser's `DOMParser` check in the editor. Browser-side fetches may fail with a CORS error; that only affects the editor's error display, not backend generation.
+
+Backend fetching rules:
+
+- Up to 5 redirects; 5-second timeout per request.
+- Only `http:` and `https:` URLs; private, loopback, link-local, and metadata IP addresses are rejected, including on redirects.
+
+## Code
+
+The **Code** editor runs once per generation request in an isolated worker with `node:vm`, with a 1000 ms timeout. The sandbox exposes basic globals (`Object`, `Array`, `String`, `Number`, `Boolean`, `Math`, `JSON`, `Date`) and no `process`, `require`, `fetch`, or `Buffer`.
+
+Available names:
+
+- `datasources` — map of loaded datasources.
+- Every variable declared with `let`, `const`, or `var` in the code block.
+
+Declarations are collected by pattern (`/\b(?:let|const|var)\s+([A-Za-z_$][\w$]*)/g`) and returned to the expression scope. If the code throws or times out, expression fields are not evaluated and literal values are used instead.
+
+### Example: derive a color and animation from shields.io
+
+Datasource:
+
+- `name`: `named_shields_io_source`
+- `url`: `https://img.shields.io/github/actions/workflow/status/AshenHermit/hermit-badges-generator/deploy.yml?style=flat-square&label=deploy`
+
+Code:
+
+```js
+let deployState = datasources.named_shields_io_source.root.getElementsByTagName("text")[1].textContent;
+let animation;
+let indicatorColor;
+
+if (deployState == "passing") {
+  animation = "wheel-spin";
+  indicatorColor = "#A6FF7D";
+} else if (deployState == "failing") {
+  animation = "wheel-spin-glitch";
+  indicatorColor = "#C8A875";
+} else if (deployState == "running" || deployState == "pending") {
+  animation = "wheel-spin-fast";
+  indicatorColor = "#FFE457";
+} else if (deployState == "cancelled" || deployState == "skipped" || deployState == "unknown") {
+  animation = "wheel-still";
+  indicatorColor = "#555";
+}
+```
+
+Then enable the **expression** switch on the color parameter and enter `indicatorColor`, and on `animation` enter `animation`. When the generated badge is requested, the backend fetches the shields.io SVG, computes the values, and renders the badge.
+
+## Expression fields
+
+The **expression** switch appears next to every template parameter, every animation parameter, and the `animation` field. Turning it on replaces the literal control with a code editor; turning it off restores the previous literal value.
+
+An expression is a **complete JavaScript expression**, not a `{{ ... }}` template. It is evaluated as `(<expression>)` with the code variables and `datasources` in scope:
+
+```js
+indicatorColor
+animation
+deployState === "passing" ? "#A6FF7D" : "#C8A875"
+```
+
+Result conversion:
+
+- `null` and `undefined` become an empty string; other values are converted with `String(value)`.
+- For `boolean` parameters, the normalized result must be `true` or `false` (case-insensitive, trimmed); an empty string is kept as is, other values raise an error.
+- A blank expression field is not an error: the literal value is used.
+- A broken expression or a thrown error reports an error under the field in the editor and falls back to the literal value on the backend.
+
+## URL format
+
+The configuration is encoded into the `_processor` query parameter as base64url-encoded UTF-8 JSON (no padding):
+
+```text
+/api/v1/generate?template=hermit-frame&left=Hello&_processor=eyJ2ZXJzaW9uIjoxLC...
+```
+
+The URL contains:
+
+- Literal parameter values, plus `template`, `format`, `height`, and `animation`.
+- `_processor` with `datasources`, `code`, `expressionMode`, and `expressions`.
+
+The URL does **not** contain computed expression values; they are recalculated on every request. Reserved keys (`template`, `format`, `height`, `animation`, `_`, `_processor`) are not treated as template parameters.
+
+### Limits
+
+| Limit | Value |
+| --- | --- |
+| Datasources | 8 |
+| `code` length | 8 KB (8192 characters) |
+| Each expression length | 2 KB (2048 characters) |
+| Decoded `_processor` JSON | 16 KB (16384 bytes) |
+| Editor link (`?url=...`) | 8192 characters |
+
+Configurations that exceed these limits are rejected. An editor link over 8192 characters disables **Copy editor link**.
+
+## Caching and failure behavior
+
+| Situation | Behavior |
+| --- | --- |
+| Datasource content changes | Its SHA-256 fingerprint changes the cache key, so a new badge is rendered. |
+| Datasource fails, times out, or returns invalid XML | Fallback to literal values; cache key uses a per-minute `fallback:` bucket (at most one minute of stale fallback). |
+| Code throws or times out on the backend | Expression fields are not evaluated; literal values are used. |
+| Expression is empty | No error; literal value is used. |
+| Expression throws | Error shown in the editor; literal value is used on the backend. |
+| Page reload or template switch | Params processor state is not kept; use **Copy editor link** to preserve it. |
+
+The backend executes code in a separate worker thread sandbox (`node:vm`) with no access to the server process. In the editor, code still runs via `new Function` solely to surface errors during editing.

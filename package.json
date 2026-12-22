@@ -15,10 +15,12 @@
     "frontend:build": "pnpm nx run frontend:build",
     "frontend:serve": "pnpm nx run frontend:serve",
     "frontend:test": "pnpm nx run frontend:test",
-    "frontend:check-types": "pnpm nx run frontend:check-types"
+    "frontend:check-types": "pnpm nx run frontend:check-types",
+    "icons": "node scripts/generate-icons.mjs"
   },
   "devDependencies": {
     "nx": "24.0.7",
+    "sharp": "0.35.5",
     "typescript": "5.9.3"
   }
 }

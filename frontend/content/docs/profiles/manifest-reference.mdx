@@ -1,0 +1,111 @@
+---
+title: Manifest Reference
+description: defineProfile configuration, variable types, animations, presets, and validation rules.
+---
+
+Manifests live in `packages/profiles/src/<id>/manifest.ts` and are wrapped in `defineProfile(config)`. The function validates the entire configuration at module load and returns it unchanged so TypeScript preserves literal variable names and defaults for `Values<typeof manifest>`. Validation errors have the form `Invalid profile manifest: <reason>`.
+
+## ProfileConfig
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string` | Yes | Non-empty profile id; used as `template=<id>` and as the asset directory name. |
+| `version` | `string` | Yes | Semver `major.minor.patch`. Part of the generation cache key (`_v`); bump when rendering output changes. |
+| `variables` | `TemplateVariable[]` | Yes | Non-empty array of base parameters. |
+| `animations` | `AnimationProfile[]` | No | Available animation slugs and their capabilities. |
+| `presets` | `ProfilePreset[]` | No | Named query-string settings shown in the editor. |
+| `resizeKernel` | `ResizeKernel` | No | Kernel used when scaling output (`height` param or animated WebP resize). |
+| `captureSelector` | `string` | No | CSS selector whose `ClientRect` defines the screenshot capture area. Defaults to `.github-badge`. |
+
+## TemplateVariable
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | Matches `/^[a-z][A-Za-z0-9]*$/`, unique across base and animation-scoped variables, not in `RESERVED_PARAMS`. |
+| `type` | `TemplateVariableType` | One of `string`, `color`, `integer`, `float`, `boolean`, `select`. |
+| `required` | `boolean` | Must be declared explicitly on every variable. |
+| `default` | `string \| number` | Required when `required: false`; forbidden when `required: true`. |
+| `description` | `string` | Optional label shown in the editor. |
+| `maxLength` | `number` | `string` only; integer >= 1. |
+| `pattern` | `string` | `string` only; regex source used to validate values. |
+| `min`, `max` | `number` | `integer` and `float`; `min <= max`. |
+| `step` | `number` | `float` only; finite and > 0. |
+| `ui` | `'input' \| 'slider'` | `float` only. |
+| `options` | `SelectOption[]` | `select` only; non-empty, `{ value: string, label: string }`, unique non-empty values. |
+
+### Type-specific rules
+
+- **`color`**: default must be `#RGB`, `#RRGGBB`, or `rgb(r, g, b)` with channels 0–255. `defineProfile` normalizes valid hex defaults to `rgb(r, g, b)` internally.
+- **`integer`**: `min`/`max` must be integers; `min <= max`.
+- **`float`**: `min`/`max`/`step` must be finite numbers; `step > 0`; `min <= max`; default must fall within `min`/`max` when declared; `ui` must be `'input'` or `'slider'`.
+- **`boolean`**: cannot declare `min`, `max`, `step`, or `ui`. Default must be boolean `true`/`false` or the string `'true'`/`'false'`, stored as `'true'`/`'false'`.
+- **`select`**: requires a non-empty `options` array; default must equal one of the option `value`s. Other variable types cannot declare `options`.
+- Any variable other than `float` cannot declare `ui`.
+
+### Reserved names
+
+`RESERVED_PARAMS = ['template', 'format', 'height', 'animation']`. These query parameters are handled by the backend and cannot be declared as variables. `format`, `height`, and `animation` are forwarded to the client props as inert string values.
+
+A typical text variable uses `maxLength: 32` and `pattern: '^[^\\p{Cc}\\p{Cf}]+$'` to exclude control and format characters.
+
+## AnimationProfile
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `slug` | `string` | Matches `/^[a-z0-9-]+$/`, unique within the profile. `none` is the static slug. |
+| `fps` | `number` | Required for animated slugs; integer 1–60. Forbidden on `none`. |
+| `durationMs` | `number` | Required for animated slugs; integer 1–10000. Forbidden on `none`. |
+| `variables` | `TemplateVariable[]` | Optional variables activated when this animation is selected. Names must not collide with base variables or other animations. |
+| `livePreview` | `boolean` | Host should install the live-preview bootstrap when this animation is selected. |
+| `sourceFromDom` | `boolean` | Host should capture the first frame from the rendered DOM for this animation. |
+| `authoredFrames` | `AuthoredFrames \| AuthoredFrames[]` | One or more authored frame sequences used instead of DOM-captured source frames. Forbidden on `none`. |
+
+Animated slugs must satisfy `Math.round(fps * durationMs / 1000) <= 600` frames. The `none` profile may declare `variables` and capabilities but not `fps`, `durationMs`, or `authoredFrames`.
+
+### AuthoredFrames
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `dir` | `string` | — | Relative directory inside `backend/assets/templates/<id>/`; cannot be absolute or contain `..`. |
+| `filePattern` | `string` | — | Filename pattern containing `{index}`, replaced with the zero-padded frame number. |
+| `startIndex` | `number` | `1` | Non-negative integer first frame number. |
+| `pad` | `number` | `4` | Minimum zero-padding width, integer 1–12. |
+
+An array of `AuthoredFrames` supplies ordered layers to the badge client; see [Using authored frames](/docs/profiles/using-authored-frames).
+
+## ProfilePreset
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | Non-empty display name. |
+| `slug` | `string` | Matches `/^[a-z0-9-]+$/`, unique within the profile. |
+| `description` | `string` | Description string (may be empty). |
+| `params` | `string` | Non-empty query string without leading `?`, `/`, scheme, or `#`, with no duplicate keys. Keys must be declared variables or one of `format`, `height`, `animation`, `_processor`, `_`, `template`. |
+
+`params` is a query string fragment like `left=Hello&right=World&animation=idle`. A `template` key inside `params` is ignored by the editor.
+
+## ResizeKernel and constants
+
+`RESIZE_KERNELS = ['nearest', 'cubic', 'mitchell', 'lanczos2', 'lanczos3']`. `ResizeKernel` is the union of those literals. Use `'nearest'` for pixel art.
+
+Exported constants from `@badges/profiles`:
+
+| Export | Value |
+| --- | --- |
+| `NO_ANIMATION` | `'none'` |
+| `RESERVED_PARAMS` | `['template', 'format', 'height', 'animation'] as const` |
+| `RESIZE_KERNELS` | `['nearest', 'cubic', 'mitchell', 'lanczos2', 'lanczos3'] as const` |
+| `ANIMATION_SLUG_PATTERN` | `/^[a-z0-9-]+$/` |
+
+## Types and helpers
+
+```ts
+import { defineProfile, scriptJson, type Values } from '@badges/profiles';
+```
+
+- `Values<C>` maps a manifest config to a React props type: base variables are always required `string` props (even with a default), animation-scoped variables are optional only when they declare a default, plus optional `format`, `height`, and `animation`.
+- `scriptJson(value)` returns a JSON string safe for inline `<script>` bodies: no raw `<`, U+2028, or U+2029. `renderShell` uses it to write `#badge-props`.
+
+## How the manifest reaches the backend
+
+`src/index.ts` pushes `{ ...manifest, render }` into the `profiles` registry. `ProfilesRegistry` converts each `Profile` into a `TemplateDefinition` with `assetDir = backend/assets/templates/<id>`. The editor reads `GET /api/v1/templates/:id` for parameter and animation metadata; generation reads the cached definition for validation and rendering.

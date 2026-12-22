@@ -1,0 +1,197 @@
+---
+title: Creating a Profile
+description: Build a minimal badge profile and register it in @badges/profiles.
+---
+
+This walkthrough creates a static profile `hello-badge` with two required text parameters and one optional color. At the end you can select it in the editor and generate a PNG.
+
+## Prerequisites
+
+- `pnpm install` completed at the repository root.
+- `pnpm profiles:build` succeeds once before you start.
+
+## 1. Create the profile directory
+
+Create `packages/profiles/src/hello-badge/` with five files: `manifest.ts`, `client-script.ts`, `client.tsx`, `Badge.tsx`, and `badge.css`.
+
+## 2. Declare the manifest
+
+`packages/profiles/src/hello-badge/manifest.ts`:
+
+```ts
+import { defineProfile } from '../define-profile.js';
+
+export const manifest = defineProfile({
+  id: 'hello-badge',
+  version: '1.0.0',
+  variables: [
+    {
+      name: 'left',
+      type: 'string',
+      required: true,
+      maxLength: 32,
+      pattern: '^[^\\p{Cc}\\p{Cf}]+$',
+      description: 'Left label',
+    },
+    {
+      name: 'right',
+      type: 'string',
+      required: true,
+      maxLength: 32,
+      pattern: '^[^\\p{Cc}\\p{Cf}]+$',
+      description: 'Right label',
+    },
+    {
+      name: 'textColor',
+      type: 'color',
+      required: false,
+      default: '#ffffff',
+      description: 'Text color',
+    },
+  ],
+  animations: [{ slug: 'none' }],
+});
+```
+
+Rules enforced by `defineProfile`:
+
+- `id` must be a non-empty string; `version` must be `major.minor.patch`.
+- `variables` must be a non-empty array. Names match `/^[a-z][A-Za-z0-9]*$/` and cannot be `template`, `format`, `height`, or `animation`.
+- Required variables cannot have `default`; optional variables must have `default`.
+- Color defaults accept `#RGB`, `#RRGGBB`, or `rgb(r, g, b)`.
+
+See [Manifest reference](/docs/profiles/manifest-reference) for all fields.
+
+## 3. Add the client-script stub
+
+`packages/profiles/src/hello-badge/client-script.ts`:
+
+```ts
+// Type stub for the virtual client-script.ts module. The esbuild
+// `profiles-client-script` plugin intercepts this import at build time.
+export default "";
+```
+
+Do not remove this file: `src/index.ts` imports it so TypeScript can see the client bundle as a string, while `scripts/build.mjs` swaps it for the bundled `client.tsx`.
+
+## 4. Write the React badge
+
+`packages/profiles/src/hello-badge/client.tsx`:
+
+```tsx
+import { mountBadge } from '../client/mount-badge.js';
+import Badge from './Badge.js';
+
+mountBadge({ Badge });
+```
+
+`packages/profiles/src/hello-badge/Badge.tsx`:
+
+```tsx
+import * as React from 'react';
+import { BadgeFrame, BadgePart } from '../client/BadgeFrame.js';
+import { markBadgeDone, useBadgeRuntime } from '../client/use-badge-runtime.js';
+import type { Values } from '../define-profile.js';
+import { manifest } from './manifest.js';
+
+export type BadgeProps = Values<typeof manifest>;
+
+export default function Badge(props: BadgeProps) {
+  useBadgeRuntime();
+
+  React.useEffect(() => {
+    markBadgeDone();
+  }, []);
+
+  return (
+    <BadgeFrame style={{ color: props.textColor }}>
+      <BadgePart side="left">{props.left}</BadgePart>
+      <BadgePart side="right">{props.right}</BadgePart>
+    </BadgeFrame>
+  );
+}
+```
+
+`BadgeFrame` renders `<div class="github-badge">`, the default capture target. `useBadgeRuntime()` sets `window.__badgeInit = 'loading'`, and `markBadgeDone()` sets it to `'done'` once assets and effects are ready. The backend waits for `'done'` before taking a screenshot; never leave `__badgeInit` unset.
+
+All props are strings at runtime, even for numeric, boolean, or color variables. `Values<typeof manifest>` keeps prop names type-safe: base variables are required, animation-scoped variables with a default are optional.
+
+## 5. Style the badge
+
+`packages/profiles/src/hello-badge/badge.css`:
+
+```css
+body {
+  margin: 0;
+  font-size: 32px;
+  font-family: sans-serif;
+}
+
+.github-badge {
+  display: flex;
+  width: fit-content;
+  overflow: hidden;
+  border: 2px solid #555;
+  border-radius: 6px;
+}
+
+.badge-left-part {
+  padding: 8px 16px;
+  background: #35343e;
+}
+
+.badge-right-part {
+  padding: 8px 16px;
+  background: #8c3065;
+}
+```
+
+`badge.css` is compiled through Tailwind v4. Theme and utilities are imported automatically; `@source` globs scan this directory plus `../client/**/*.{ts,tsx}` and `../effects/**/*.{ts,tsx}`, so Tailwind utility classes used in TSX are generated too. No preflight reset is added.
+
+## 6. Register the profile
+
+Add imports and one `registry.push` entry in `packages/profiles/src/index.ts`:
+
+```ts
+import { manifest as helloBadgeManifest } from './hello-badge/manifest.js';
+import helloBadgeCss from './hello-badge/badge.css';
+import helloBadgeScript from './hello-badge/client-script.ts';
+```
+
+```ts
+registry.push({
+  ...helloBadgeManifest,
+  render: (values, options) =>
+    renderShell({
+      title: 'Hello Badge',
+      css: helloBadgeCss,
+      script: helloBadgeScript,
+      props: shellProps(values, options),
+      bodyColor: values.textColor,
+    }),
+});
+```
+
+`shellProps` forwards `format`, `height`, and `animation` from `RenderOptions` into the props payload as inert client props. `bodyColor` sets the `<body>` inline `color`.
+
+## 7. Build and verify
+
+```bash
+pnpm profiles:build
+```
+
+This bundles `dist/index.cjs` + declarations, rebuilds `backend/assets/js/browser-libs.mjs`, regenerates sprite sheets, and copies `src/<id>/assets/` and `src/fonts/` into `backend/assets/`.
+
+Start the backend and frontend (`pnpm dev` runs backend and profiles watch together; `pnpm frontend:dev` runs the editor on port 3001). Open `/` in the editor, choose **hello-badge**, fill in `left` and `right`, and check the preview. A generation link looks like:
+
+```
+/api/v1/generate?template=hello-badge&left=Hello&right=World&textColor=white
+```
+
+If the badge stays blank or the request times out, check for `Invalid profile manifest` at bundle load and `window.__badgeInit` in the browser console. For fast iteration use `pnpm profiles:dev` (watch mode) so edits to TSX, CSS, or assets are picked up without restarting the backend.
+
+## Next steps
+
+- [Adding animations](/docs/profiles/adding-animations) for animated slugs and frame callbacks.
+- [Using authored frames](/docs/profiles/using-authored-frames) for pre-rendered PNG sequences.
+- [Client reference](/docs/profiles/client-reference) for all shared hooks and globals.

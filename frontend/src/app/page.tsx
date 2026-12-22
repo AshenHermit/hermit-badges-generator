@@ -17,6 +17,8 @@ import {
 } from "@/lib/url-parser";
 import type { TemplateMetadata } from "@/types/template";
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { DocsButton } from "@/components/docs-button";
 
 function SelectedGenerator({
   template,
@@ -157,8 +159,8 @@ function HomeContent() {
   return (
     <main className="relative z-10 mx-auto  min-h-screen max-h-screen w-full max-w-6xl  px-4 py-10 grid grid-cols-1 items-start gap-6 sm:grid-cols-[22rem_1fr]">
       <div className="grid grid-rows-[auto_1fr] gap-8 h-full">
-        <div className="flex items-center justify-center">
-          <Link href={"/"}>
+        <div className="flex items-center justify-center relative">
+          <Link href={"/"} aria-label="Home">
             <video width="200" height="200" autoPlay loop muted playsInline>
               <source
                 src="/stickers/garisson_the_badge_cat_sticker.webm"
@@ -166,6 +168,7 @@ function HomeContent() {
               />
             </video>
           </Link>
+          <DocsButton/>
         </div>
         <div className="relative h-full">
           <TemplateList

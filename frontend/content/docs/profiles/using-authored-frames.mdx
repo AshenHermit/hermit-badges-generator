@@ -1,0 +1,116 @@
+---
+title: Using Authored Frames
+description: Declare pre-rendered PNG frame sequences, layered sets, and asset paths.
+---
+
+`authoredFrames` replaces DOM-captured source frames with PNG files shipped inside the profile's `assets/` directory. The backend resolves frames relative to `backend/assets/templates/<id>/`, encodes them as PNG data URLs, and passes them to `window.setBadgeTime(t, slug, sourceDataUrl, sourceDataUrls)`.
+
+## 1. Place frame files
+
+Put frames in `packages/profiles/src/<id>/assets/`. On every build, `scripts/build.mjs` copies `src/<id>/assets/` recursively to `backend/assets/templates/<id>/`.
+
+For a single sequence with `dir: 'frames'` and `filePattern: 'frame{index}.png'`, the layout is:
+
+```
+packages/profiles/src/my-badge/
+  manifest.ts
+  assets/
+    frames/
+      frame0001.png
+      frame0002.png
+      ...
+```
+
+`{index}` is replaced with `startIndex + frameNumber`, zero-padded to `pad` digits. With defaults `startIndex: 1` and `pad: 4`, the first filename is `frame0001.png`.
+
+## 2. Declare one sequence
+
+```ts
+import { defineProfile } from '../define-profile.js';
+
+export const manifest = defineProfile({
+  id: 'my-badge',
+  version: '1.0.0',
+  variables: [/* ... */],
+  animations: [
+    { slug: 'none' },
+    {
+      slug: 'idle',
+      fps: 24,
+      durationMs: Math.round((1 / 24) * 1000 * 50),
+      livePreview: true,
+      sourceFromDom: true,
+      authoredFrames: {
+        dir: 'frame_1/frames',
+        filePattern: 'frame{index}.png',
+      },
+    },
+  ],
+});
+```
+
+This is the pattern used by `crab-badge`: 24 fps, 50 frames (~2083 ms), `frame0001.png` … `frame0050.png` under `assets/frame_1/frames/`.
+
+## 3. Declare ordered layers
+
+An array of `AuthoredFrames` supplies multiple frame sets to the client. `dna-badge` layers a back and front frame sequence:
+
+```ts
+authoredFrames: [
+  { dir: 'frames', filePattern: 'back{index}.png', startIndex: 0, pad: 4 },
+  { dir: 'frames', filePattern: 'front{index}.png', startIndex: 0, pad: 4 },
+],
+```
+
+Here `startIndex: 0` makes the first file `back0000.png` / `front0000.png`. The backend sends all sets in order as `sourceDataUrls` (and the first as `sourceDataUrl`). A shader effect can use `sourceDataUrls` to composite layers; with a single sequence it contains one entry.
+
+## AuthoredFrames fields
+
+| Field | Type | Default | Validation |
+| --- | --- | --- | --- |
+| `dir` | `string` | — | Relative path inside the profile assets; must not be absolute, start with a drive letter, or contain `..`. |
+| `filePattern` | `string` | — | Must contain `{index}`. |
+| `startIndex` | `number` | `1` | Non-negative integer. |
+| `pad` | `number` | `4` | Integer 1–12. |
+
+An array must not be empty. `authoredFrames` is forbidden on the `none` animation profile.
+
+## 4. Choose a resize kernel
+
+Pixel-art frame sequences usually need crisp scaling. Set `resizeKernel: 'nearest'` at the profile root:
+
+```ts
+export const manifest = defineProfile({
+  id: 'my-badge',
+  version: '1.0.0',
+  resizeKernel: 'nearest',
+  // ...
+});
+```
+
+`RESIZE_KERNELS` contains `'nearest'`, `'cubic'`, `'mitchell'`, `'lanczos2'`, `'lanczos3'`. The kernel applies to output height scaling and animated WebP resizing.
+
+## 5. Capture area
+
+By default the backend captures the bounding box of `.github-badge`. If the rendered DOM includes padding or helper elements outside the desired badge bounds, set `captureSelector` to a more specific element:
+
+```ts
+captureSelector: '.character',
+```
+
+`captureSelector` must be a non-empty CSS selector string. It applies to both static and frame captures.
+
+## 6. Sprite sheets
+
+`pnpm --filter @badges/profiles build:sprites` (`scripts/build-sprite-sheet.ts`) generates sprite-sheet PNGs from authored frame sequences for browser-side frame loading. The profiles build also runs this script at startup. See `packages/profiles/scripts/build-sprite-sheet.ts` for its options (profile, prefix, output, halves).
+
+## Watch mode assets
+
+New or modified PNG files are not part of esbuild's module graph. In watch mode (`pnpm profiles:dev`), `watchAssetDirs` watches `src/` and recopies `src/<id>/assets/` and `src/fonts/` on changes, so frame edits appear without restarting the backend.
+
+## Troubleshooting
+
+- Missing frame or blank render in generated GIF/WebP — verify the resolved filename under `backend/assets/templates/<id>/<dir>/` matches `filePattern` with `{index}` replaced by a zero-padded `startIndex + n`.
+- `authoredFrames.dir must be a relative path` — `dir` cannot be absolute or contain `..`.
+- `authoredFrames.filePattern must contain {index}` — add the `{index}` placeholder.
+- Output blurry after scaling — set `resizeKernel: 'nearest'` for pixel art.

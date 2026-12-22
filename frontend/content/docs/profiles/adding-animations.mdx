@@ -1,0 +1,105 @@
+---
+title: Adding Animations
+description: Declare animation slugs, scoped variables, and frame effects for a profile.
+---
+
+Animations are declared in `manifest.ts` under `animations`. Each animated slug needs `fps` and `durationMs`; the static slug is `none`. The backend uses these values to build a deterministic frame plan (`Math.round(fps * durationMs / 1000)` frames) and to drive `window.setBadgeTime` for GIF and animated WebP export.
+
+## 1. Declare slugs
+
+```ts
+animations: [
+  { slug: 'none' },
+  {
+    slug: 'idle',
+    fps: 24,
+    durationMs: 2000,
+    variables: [
+      {
+        name: 'hueShift',
+        type: 'integer',
+        required: false,
+        default: 0,
+        min: 0,
+        max: 360,
+      },
+    ],
+  },
+];
+```
+
+- Slugs match `/^[a-z0-9-]+$/` and must be unique. Use `NO_ANIMATION` (`'none'`) for the static option.
+- `fps` is an integer 1–60; `durationMs` an integer 1–10000; total frames must not exceed 600.
+- `none` cannot declare `fps`, `durationMs`, or `authoredFrames`.
+- Animation-scoped `variables` are active only while that animation is selected. Their names cannot collide with base variables or variables of other animations. Optional scoped variables (with `default`) are optional props in `Values<typeof manifest>`; scoped variables without a default are required props.
+
+## 2. Choose an effect strategy
+
+The host always calls `window.setBadgeTime(t, slug, sourceDataUrl?, sourceDataUrls?)`; `t` is elapsed milliseconds since the loop start. A profile can use either or both strategies:
+
+### CSS-frame effect
+
+For cheap compositor-friendly changes (hue rotation, transforms, opacity, CSS variables), use `useCssEffect`:
+
+```tsx
+import * as React from 'react';
+import { BadgeFrame } from '../client/BadgeFrame.js';
+import { useBadgeRuntime, markBadgeDone } from '../client/use-badge-runtime.js';
+import { useCssEffect } from '../client/use-css-effect.js';
+import type { Values } from '../define-profile.js';
+import { manifest } from './manifest.js';
+
+export default function Badge(props: Values<typeof manifest>) {
+  useBadgeRuntime();
+  const frameRef = React.useRef<HTMLDivElement>(null);
+  const shift = Number(props.hueShift ?? 0) || 0;
+
+  useCssEffect({
+    targetRef: frameRef,
+    applyInitial: () => {
+      if (shift !== 0) {
+        document.querySelector('.github-badge')?.setAttribute('style', `filter: hue-rotate(${shift}deg)`);
+      }
+    },
+    onFrame: (timeSeconds, target) => {
+      target.style.filter = `hue-rotate(${(shift + timeSeconds * 90) % 360}deg)`;
+    },
+  });
+
+  React.useEffect(() => {
+    markBadgeDone();
+  }, []);
+
+  return <BadgeFrame ref={frameRef}>{props.left}</BadgeFrame>;
+}
+```
+
+`useCssEffect` calls `startCssEffect` and `registerFrameSource`, so `window.__badgeApplyCssFrame` and `window.__badgeEffectApply` are wired automatically. `applyInitial` applies the static appearance before the first frame; `onFrame` receives `timeSeconds` (not milliseconds).
+
+### Shader post-processing
+
+For per-pixel effects, use `startShaderEffect` from `effects/` with a PIXI fragment shader. See [Adding shader effects](/docs/profiles/adding-shader-effects).
+
+Both strategies can coexist in one badge: CSS sources have `frameOrder: 0` and run before shader sources in the same frame, so a shader sampling the DOM sees the updated CSS state.
+
+## 3. Set capabilities
+
+| capability | Effect |
+| --- | --- |
+| `livePreview: true` | In watch mode, the HTML preview injects `window.__badgeLivePreview = true` and a `requestAnimationFrame` loop calling `setBadgeTime`. Without it, the preview shows the static frame. |
+| `sourceFromDom: true` | In generate mode, the backend captures the rendered DOM as PNG data URLs before invoking shader frames, passing them as `sourceDataUrl` / `sourceDataUrls`. |
+| `authoredFrames` | Supplies pre-rendered PNG frames instead of DOM captures. See [Using authored frames](/docs/profiles/using-authored-frames). |
+
+Capabilities are optional booleans (or `AuthoredFrames` for frame sets) declared per animation profile, not globally.
+
+## 4. Timing and caching
+
+- The backend frame plan computes `time = Math.round((n * durationMs) / frameCount)` for `n = 0 .. frameCount - 1`.
+- `animation` is a reserved query parameter; `GET /api/v1/generate?template=<id>&animation=idle&format=gif` renders the animated output. Static `png` ignores animation frames; `webp` animates only when `fps` and `durationMs` are present.
+- `version` is part of the generation cache key. Bump `version` whenever a manifest or client change alters rendered output, otherwise cached images may be served for the old design.
+
+## Troubleshooting
+
+- `template: does not support animation (window.setBadgeTime is missing)` — the client did not call `mountBadge` (which installs `setBadgeTime`), or it returned early before mounting.
+- `badge client did not initialise (__badgeInit !== done)` — `markBadgeDone()` was never called, or init failed; check `window.__badgeInit` for `failed: <message>` in the browser console.
+- Animation never progresses in the editor preview — check `livePreview: true` and watch mode (`pnpm profiles:dev`).

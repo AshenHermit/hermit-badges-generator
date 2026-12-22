@@ -1,0 +1,13 @@
+{
+  "title": "Profile Development",
+  "pages": [
+    "index",
+    "creating-a-profile",
+    "manifest-reference",
+    "client-reference",
+    "adding-animations",
+    "using-authored-frames",
+    "adding-shader-effects",
+    "build-and-assets"
+  ]
+}

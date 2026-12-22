@@ -1,0 +1,106 @@
+---
+title: Build and Assets
+description: Build scripts, watch mode, esbuild plugins, asset copying, and registry loading.
+---
+
+`@badges/profiles` compiles into a single CommonJS bundle `packages/profiles/dist/index.cjs` with TypeScript declarations in `dist/index.d.ts`. The backend loads this bundle at runtime via Node's CJS loader.
+
+## Commands
+
+Run from the repository root:
+
+| Command | Effect |
+| --- | --- |
+| `pnpm profiles:build` | One-shot build: declarations, bundle, sprite sheets, browser-libs chunk, asset/font copy. |
+| `pnpm profiles:dev` | `profiles:build` followed by `pnpm nx run profiles:dev` (esbuild watch). |
+| `pnpm dev` | Runs `dev` targets for `backend` and `profiles` in parallel — the normal development setup. |
+| `pnpm --filter @badges/profiles build:sprites` | Regenerate sprite sheets from authored frame PNGs. |
+| `pnpm --filter @badges/profiles test` | Vitest unit tests. |
+| `pnpm --filter @badges/profiles check-types` | `tsc --noEmit -p tsconfig.json`. |
+
+Inside `packages/profiles`, `package.json#scripts` exposes `build`, `build:watch`, `build:sprites`, `dev`, `test`, and `check-types`.
+
+## Build pipeline
+
+`scripts/build.mjs` uses esbuild with `entryPoints: ['src/index.ts']`, `platform: 'node'`, `format: 'cjs'`, `target: 'node20'`, `jsx: 'automatic'`, `external: ['react', 'react-dom']`, `sourcemap: true`, and `write: false`. Output is published atomically via `<target>.tmp` → `renameSync`.
+
+Three plugins do the profile-specific work:
+
+### `profiles-client-script`
+
+On resolving any import matching `/client-script\.ts$/`, `resolveClientScriptEntry` replaces `client-script.ts` with the sibling `client.tsx`. `bundleClientScriptWithDeps` then bundles that browser entry with esbuild (`platform: 'browser'`, `format: 'esm'`, React bundled) into a self-contained ESM string and emits `export default <JSON string>;`. Nested esbuild inputs (`client.tsx`, `Badge.tsx`, shared helpers) are registered as `watchFiles` so watch mode rebuilds when any of them change.
+
+The `client-script.ts` stub file in each profile directory exists only for TypeScript's declaration pass; it is never emitted or executed.
+
+### `profiles-tailwind-css`
+
+`scripts/tailwind-css.mjs` (`compileProfileCss`) compiles each profile's `badge.css` through Tailwind v4 (`@tailwindcss/node` + `@tailwindcss/oxide`). It prepends:
+
+```css
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+```
+
+No preflight reset is included. Default `@source` globs are `./**/*.{ts,tsx}`, `../client/**/*.{ts,tsx}`, and `../effects/**/*.{ts,tsx}` relative to the profile directory, so utility classes in TSX are generated on every rebuild. `shouldRewriteUrls: false` keeps relative URLs in CSS untouched because the result is inlined into the badge HTML.
+
+### `profiles-publish`
+
+On `onEnd`, copies profile assets and fonts, then publishes in-memory outputs. Always run at startup (including `--watch-only`): `build-sprite-sheet.ts` and `buildBrowserLibs()`.
+
+## Output paths
+
+| Source | Copied/built to |
+| --- | --- |
+| `src/<id>/assets/` | `backend/assets/templates/<id>/` |
+| `src/fonts/` | `backend/assets/fonts/` |
+| `src/browser-libs.ts` | `backend/assets/js/browser-libs.mjs` |
+| `src/index.ts` | `packages/profiles/dist/index.cjs` + `dist/index.d.ts` |
+
+Only `src/<id>/` directories that contain an `assets` folder are copied. `browser-libs.mjs` exports `Jimp` and `Color` (colorjs.io) as an external chunk shared by client scripts via `client/browser-libs.ts` (`loadBrowserLibs()`).
+
+## Watch mode
+
+`pnpm profiles:dev` starts `ctx.watch()` plus two `watchAssetDirs` watchers (`src/` and `src/fonts/`). New or deleted PNG/font files are not in esbuild's module graph, so the explicit watchers rerun `copyProfileAssets()` and `copyFonts()`.
+
+`ProfilesRegistry` in `backend/src/templates/profiles-registry.ts` detects watch mode via `isWatchMode()`. On every read it computes a signature of `dist/index.cjs` and, when changed, re-evaluates the bundle through Node's own CJS loader (`createRequire` + `Module._cache` drop) so edits to manifests, CSS, or client scripts appear without restarting the backend. Atomic `.tmp` → final rename prevents reading a partially written bundle.
+
+## Registering a profile
+
+`src/index.ts` owns the registry:
+
+```ts
+import { manifest as myBadgeManifest } from './my-badge/manifest.js';
+import myBadgeCss from './my-badge/badge.css';
+import myBadgeScript from './my-badge/client-script.ts';
+
+registry.push({
+  ...myBadgeManifest,
+  render: (values, options) =>
+    renderShell({
+      title: 'My Badge',
+      css: myBadgeCss,
+      script: myBadgeScript,
+      props: shellProps(values, options),
+      bodyColor: values.textColor,
+    }),
+});
+```
+
+`profiles` is the readonly export; `getProfile(id)` and `renderProfile(id, values, options)` look up entries. `shellProps` copies `format`, `height`, and `animation` from `RenderOptions` into the props payload (excluding `template`).
+
+The backend's `ProfilesRegistry.toDefinition` adds `assetDir: path.resolve(TEMPLATES_DIR, profile.id)` where `TEMPLATES_DIR = <backend cwd>/assets/templates`.
+
+## Caching and versioning
+
+`GenerationService` builds its cache key from `template`, `format`, `height`, `animation`, all resolved variables, `_ds` (params-processor fingerprint), and `_v: definition.version`. Bump `manifest.version` whenever a profile change alters rendered output; otherwise cached images for previous builds can be returned.
+
+## Common build errors
+
+| Error | Cause / fix |
+| --- | --- |
+| `Invalid profile manifest: ...` | `defineProfile` validation failed at bundle load; fix the manifest and rebuild. |
+| `client-script bundle failed for ...` | esbuild could not bundle the profile's `client.tsx`; check imports and TSX syntax. |
+| `client-script bundle ... is empty` | `client.tsx` produced no JS; ensure it calls `mountBadge` or exports code. |
+| `Run 'pnpm profiles:build' before starting watch-only mode` | `dist/index.cjs` missing; run a one-shot build first. |
+| `Lipstick Rage font failed to load from the badge template` | Backend render requires the font at `backend/assets/fonts/`; check `src/fonts/` and asset copy. |
+| `badge client did not initialise (__badgeInit !== done)` | Client did not call `markBadgeDone()`; see [Client reference](/docs/profiles/client-reference). |

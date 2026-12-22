@@ -1,0 +1,128 @@
+---
+title: Client Reference
+description: HTML shell contract, shared React hooks, frame sources, and window globals.
+---
+
+A profile's browser client is a self-contained ESM bundle inlined into the generated HTML document. It has no backend API access; all inputs arrive as strings in `#badge-props`, and all animation timing comes from `window.setBadgeTime`.
+
+## HTML shell
+
+`renderShell(options)` in `src/client/render-shell.ts` builds the document:
+
+```ts
+renderShell({
+  title: 'My Badge',
+  css: compiledCss,
+  script: bundledClientScript,
+  props: shellProps(values, options),
+  bodyColor: values.textColor,
+});
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `title` | — | `<title>` contents. |
+| `css` | — | Compiled `badge.css` string inlined in `<style>`. |
+| `script` | — | Bundled client ESM string inlined in `<script type="module">`. |
+| `props` | — | `Record<string, string>` serialized into `#badge-props`. |
+| `bodyColor` | — | Optional inline `color` on `<body>`. |
+| `documentStyle` | `width: fit-content; height: fit-content` | Inline `style` on `<html>`. |
+| `rootId` | `badge-root` | Empty mount element id. |
+
+Emitted structure:
+
+```html
+<!doctype html>
+<html style="width: fit-content; height: fit-content">
+  <head><title>...</title><style>...</style></head>
+  <body>
+    <div id="badge-root"></div>
+    <script id="badge-props" type="application/json">"{\"left\":\"Hi\"}"</script>
+    <script type="module">...</script>
+  </body>
+</html>
+```
+
+`#badge-props` is **double-encoded**: `scriptJson(JSON.stringify(props))`. `readBadgeProps(document, 'badge-props')` / `readBadgeConfig` decodes both layers. `scriptJson` escapes `<`, U+2028, and U+2029 so user-supplied text cannot break out of the script tag.
+
+## Mounting
+
+`mount-badge.tsx` is shared by every client entry:
+
+```tsx
+import { mountBadge } from '../client/mount-badge.js';
+import Badge from './Badge.js';
+
+mountBadge({ Badge });
+```
+
+`mountBadge` guards against double mounting, reads `#badge-props`, calls `prepareEffectPage()` and `installSetBadgeTime()` synchronously, then renders `<Badge {...props} />` into `#badge-root` with `createRoot`. Optional `rootId` and `propsId` override the default ids. If props parsing fails or the root is missing, it logs a warning and returns without setting `__badgeInit`.
+
+## Shared React hooks and components
+
+| Export | Path | Purpose |
+| --- | --- | --- |
+| `BadgeFrame` | `client/BadgeFrame.tsx` | Root `<div class="github-badge">`, accepts `ref`, `className`, `style`. Default capture target. |
+| `BadgePart` | `client/BadgeFrame.tsx` | `<div class="badge-<side>-part">`. `frameVar` binds `--frame-data: var(<frameVar>)` for border-image frames. |
+| `useBadgeRuntime()` | `client/use-badge-runtime.ts` | Calls `markBadgeLoading()` during render and returns `{ livePreview }` from `window.__badgeLivePreview`. |
+| `markBadgeLoading()` | `client/use-badge-runtime.ts` | Sets `window.__badgeInit = 'loading'` unless already `'done'` or `'failed: ...'`. |
+| `markBadgeDone()` | `client/use-badge-runtime.ts` | Sets `window.__badgeInit = 'done'`. Call once assets, CSS effects, and `setBadgeTime` are installed. |
+| `markBadgeFailed(error)` | `client/use-badge-runtime.ts` | Sets `window.__badgeInit = 'failed: <message>'` and `window.__badgeEffectFailed = true`. |
+| `useBadgeAssets(loader)` | `client/use-badge-assets.ts` | Runs an async browser-only loader once on mount; returns `{ status, data, error }` and calls `markBadgeFailed` on rejection. |
+| `useCssEffect(options, deps?)` | `client/use-css-effect.ts` | Starts a CSS-frame effect via `startCssEffect`, registers it with the frame registry, and tears it down on unmount. |
+| `readBadgeProps` | `client/read-badge-props.ts` | Decodes `#badge-props`. |
+| `loadBrowserLibs()` | `client/browser-libs.ts` | Lazy-imports `../../js/browser-libs.mjs` for `Jimp` and `Color`. |
+| `recolorImage`, `svgFrame` | `client/recolor-image.ts`, `client/svg-frame.ts` | Helpers for frame recoloring and SVG frames. |
+
+`useCssEffect` accepts `{ targetRef, applyInitial?, onFrame, activeWhile? }`. `onFrame(timeSeconds, target, sourceDataUrl?, sourceDataUrls?)` mutates styles or CSS custom properties. `activeWhile` can defer effect creation until assets are ready; pass `deps` to recreate the effect when inputs change.
+
+## Init contract
+
+The backend waits for `window.__badgeInit === 'done'` before taking any screenshot, and fails immediately on `failed: ...`. A `done` state requires: assets applied, CSS effect created, and `setBadgeTime` installed. **Never wait on `effect.ready` before calling `markBadgeDone()`** — in generate mode the host only sends the first frame after `done`, so waiting deadlocks.
+
+Use `useBadgeRuntime()` + `useBadgeAssets()` together:
+
+```tsx
+const { livePreview } = useBadgeRuntime();
+const assets = useBadgeAssets(() => loadAssets());
+React.useEffect(() => {
+  if (assets.status === 'ready') markBadgeDone();
+}, [assets.status]);
+```
+
+## Frame pipeline and globals
+
+`prepareEffectPage()` (`effects/prepare-page.ts`) resets `__badgeEffectReady`, `__badgeEffectFailed`, `__badgeEffectApply`, `__badgeApplyCssFrame`, and `__liveBadgeSource`, preserving `__badgeLivePreview` if the host set it before the client module ran.
+
+`installSetBadgeTime()` (`effects/set-badge-time.ts`) installs:
+
+```ts
+window.setBadgeTime = async function setBadgeTime(
+  t: number,
+  slug: string,
+  sourceDataUrl?: string,
+  sourceDataUrls?: string[],
+): Promise<void>;
+```
+
+The `slug` is an opaque label. The hook forwards `t` (milliseconds) to `window.__badgeEffectApply` and awaits a microtask so callers can screenshot after it resolves. `window.__badgeApplyCssFrame` is the CSS-only variant used by the backend to capture DOM sources before a shader overlay mounts.
+
+| Global | Set by | Meaning |
+| --- | --- | --- |
+| `__badgeInit` | `use-badge-runtime` | `'loading'`, `'done'`, or `'failed: <message>'`. |
+| `__badgeLivePreview` | Host bootstrap (watch mode) | `true` when an in-browser live preview drives the animation clock. |
+| `__badgeEffectReady` | `prepareEffectPage` / shader controller | `true` once the shader controller has rendered its first frame. |
+| `__badgeEffectFailed` | `prepareEffectPage` / failure paths | `true` on irrecoverable effect failure. |
+| `__badgeEffectApply` | `startCssEffect` / `startShaderEffect` | Applies one frame at time `t`. |
+| `__badgeApplyCssFrame` | `installSetBadgeTime` | Applies only CSS/DOM sources (used before shader texture capture). |
+| `__liveBadgeSource` | Shader controller | Offscreen canvas mirroring the DOM target for live preview. |
+| `__badgeEffectMode` | Shader controller | Debug: `'live'` or `'offscreen'`. |
+| `__liveBadgeFrame` | Live preview | Called after each painted frame to refresh the mirror. |
+
+Frame sources (CSS and shader) register in `effects/registry.ts` via `registerFrameSource(source)` and are called in registration order via `applyCssFrame(t, sourceDataUrl, sourceDataUrls)`. CSS sources have `frameOrder: 0`, so they run before shader post-processing in the same frame. Each registration owns its detach function; `unregisterFrameSource` removes all registrations for a source.
+
+## Host animation loop
+
+In watch mode, `generateHtml` injects `window.__badgeLivePreview = true` when the selected animation has `livePreview: true`, plus a `requestAnimationFrame` loop calling `window.setBadgeTime((now - badgeStart) % durationMs, slug)`.
+
+In generate mode, the backend drives frames deterministically: it calls `__badgeApplyCssFrame(t)` for `sourceFromDom` animations, captures DOM sources or loads `authoredFrames` PNGs, then calls `setBadgeTime(t, slug, sourceDataUrl, authoredSources)` for each frame and captures the result.

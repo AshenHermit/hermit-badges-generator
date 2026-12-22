@@ -1,0 +1,72 @@
+---
+title: Using the Editor
+description: Step-by-step walkthrough from choosing a template to sharing a badge link.
+---
+
+The editor has two main areas: the **Templates** panel on the left and the generator panel on the right. Every badge is identified by a generation URL of the form `/api/v1/generate?template=...`, and that URL is the only thing you need to share or embed the badge.
+
+## Before you start
+
+Open the editor at `/`. Templates are loaded from the backend on page load. If loading fails, use **Retry** in the Templates panel. `/docs` opens this documentation.
+
+## 1. Choose a template
+
+Each entry in the **Templates** panel shows a thumbnail and a **Use** button. Select a template to load its parameter set into the generator panel. The template name appears at the top of the generator panel.
+
+Until a template is selected, the preview shows a link to the project repository instead of a badge.
+
+## 2. Set the output options
+
+Once a template is selected, the generator controls appear below the preview:
+
+| Control | Values | Effect |
+| --- | --- | --- |
+| `format` | `png`, `webp`, `gif` | Output image format. Use `gif` for animated badges. |
+| `height` | integer `1`–`1000`, default `60` | Scales the badge height. |
+| `animation` | slugs declared by the template | Selects the animation profile and its extra parameter section. |
+
+If the template declares animation profiles, choosing one adds an **Animation: `<slug>`** section below the main parameters with that profile's own fields.
+
+## 3. Fill in parameters
+
+Parameters from `template.parameters` appear in a grid, followed by any animation-specific parameters. The control depends on the parameter type:
+
+- `string` — text input (with `maxLength` when set by the template).
+- `color` — hex color picker.
+- `select` — dropdown with the template's options.
+- `boolean` — on/off switch (`true` / `false`).
+- `integer`, `float` — number input; a `float` with `ui: "slider"` shows a slider plus a numeric input.
+
+A description under a field, when present, comes from the template. The preview updates as you edit, and the **Generated link** field always shows the current URL.
+
+## 4. Preview and apply
+
+The preview area has two tabs:
+
+- **Render** — the badge image itself (`format` and `height` are applied).
+- **IFrame** — the HTML page that embeds the badge, including animation scripts for timed profiles.
+
+Changes are staged until you confirm them:
+
+1. Click **Apply** to commit the current URL for the preview, **Generated link**, and IFrame. The button is highlighted when there are unapplied changes.
+2. Copy the value from **Generated link** with the **Copy** button to get the badge URL.
+3. Use **Copy editor link** (the copy icon next to **Presets**) to get a link back to the editor with `?url=<generated URL>` preloaded. This button is disabled if the resulting editor link is longer than 8192 characters.
+
+## 5. Load presets or an existing URL
+
+**Presets** (next to the preview tabs) lists named configurations shipped with the template. Select **Load** on a preset to open its parameters in the editor; any parse errors are shown in the alert above the preview.
+
+To open a badge URL manually, click **Parse URL** in the Templates panel header, paste a `/api/v1/generate?...` link, review the parsed summary (template, format, height, animation, params, datasources, code, expressions), and click **Open**. You can also open the editor directly with `?url=<encoded generate URL>`; the editor parses it once templates finish loading.
+
+If a URL contains unknown parameters or an unknown animation slug, those fields are reported in the error alert and skipped; known fields are still applied.
+
+## 6. Make values dynamic
+
+Every parameter field and the `animation` field have an **expression** switch. When enabled, the field becomes a JavaScript expression editor instead of a literal input. Combined with **Params processor** (datasources + code) at the bottom of the generator panel, this lets the backend compute values each time the badge is requested — for example, a color or animation that follows a CI status.
+
+For a complete walkthrough and the rules for datasources, code, expressions, URL encoding, and caching, see [Params processor](/docs/user-guide/params-processor).
+
+## Notes
+
+- The editor validates code and expressions in the browser to show errors under the fields. The generated URL stores only the configuration; the backend evaluates it when rendering the badge.
+- Reloading the page or switching templates resets the Params processor panel. Use **Copy editor link** to keep a processor configuration.
