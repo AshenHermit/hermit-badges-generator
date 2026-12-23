@@ -30,13 +30,13 @@ export interface SpriteSheetOptions {
 }
 
 export interface ProfileSpriteSheetOptions {
-  /** Profile directory name under `src/`, e.g. `dna-badge`. */
+  /** Badge profile directory name under `src/badges/`, e.g. `dna-badge`. */
   profile: string;
   /** Only build sequences whose pattern starts with this prefix. */
   prefix?: string;
   /** Override output path (relative to package root or absolute). */
   output?: string;
-  /** Absolute root containing `src/<profile>/assets`. */
+  /** Absolute root containing `src/badges/<profile>/assets`. */
   root?: string;
   /** Also write `<prefix>_left.png` / `<prefix>_right.png` crops of frame 0 (default: true for single-sequence profiles). */
   halves?: boolean;
@@ -204,7 +204,7 @@ export async function buildProfileSpriteSheets(
   options: ProfileSpriteSheetOptions,
 ): Promise<string[]> {
   const root = options.root ?? packageRoot;
-  const profileRoot = resolve(root, 'src', options.profile);
+  const profileRoot = resolve(root, 'src', 'badges', options.profile);
   const assetsRoot = resolve(profileRoot, 'assets');
   const manifestPath = resolve(profileRoot, 'manifest.ts');
   if (!existsSync(manifestPath)) {
@@ -249,15 +249,15 @@ export async function buildProfileSpriteSheets(
   return outputs;
 }
 
-/** Discover every profile under `src/` that declares authored frames. */
+/** Discover every badge profile under `src/badges/` that declares authored frames. */
 export async function discoverProfiles(root: string = packageRoot): Promise<string[]> {
   const { readdirSync } = await import('node:fs');
-  const srcDir = resolve(root, 'src');
-  if (!existsSync(srcDir)) return [];
+  const badgesDir = resolve(root, 'src', 'badges');
+  if (!existsSync(badgesDir)) return [];
   const profiles: string[] = [];
-  for (const entry of readdirSync(srcDir, { withFileTypes: true })) {
+  for (const entry of readdirSync(badgesDir, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
-    const manifestPath = resolve(srcDir, entry.name, 'manifest.ts');
+    const manifestPath = resolve(badgesDir, entry.name, 'manifest.ts');
     if (!existsSync(manifestPath)) continue;
     try {
       const manifest = await loadManifest(manifestPath);

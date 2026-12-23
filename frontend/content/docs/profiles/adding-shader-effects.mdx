@@ -36,12 +36,12 @@ Use `useBadgeRuntime()` in the badge component, start the shader effect once the
 
 ```tsx
 import * as React from 'react';
-import { startShaderEffect, registerFrameSource, unregisterFrameSource } from '../effects/index.js';
-import { markBadgeDone, useBadgeRuntime } from '../client/use-badge-runtime.js';
-import { useBadgeAssets } from '../client/use-badge-assets.js';
-import { loadBrowserLibs } from '../client/browser-libs.js';
-import { BadgeFrame } from '../client/BadgeFrame.js';
-import type { Values } from '../define-profile.js';
+import { startShaderEffect, registerFrameSource, unregisterFrameSource } from '../../effects/index.js';
+import { markBadgeDone, useBadgeRuntime } from '../../client/use-badge-runtime.js';
+import { useBadgeAssets } from '../../client/use-badge-assets.js';
+import { loadBrowserLibs } from '../../client/browser-libs.js';
+import { BadgeFrame } from '../../client/BadgeFrame.js';
+import type { Values } from '../../define-profile.js';
 import { manifest } from './manifest.js';
 
 export default function Badge(props: Values<typeof manifest>) {

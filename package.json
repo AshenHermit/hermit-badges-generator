@@ -7,6 +7,7 @@
     "backend:build": "pnpm nx run backend:build",
     "backend:test": "pnpm nx run backend:test",
     "backend:test:e2e": "pnpm nx run backend:test:e2e",
+    "backend:test:smoke": "pnpm nx run backend:test:smoke",
     "backend:serve": "pnpm nx run backend:serve",
     "profiles:build": "pnpm nx run profiles:build",
     "profiles:dev": "pnpm nx run profiles:build && pnpm nx run profiles:dev",

@@ -30,6 +30,9 @@ COPY --from=builder /app/backend/assets /app/backend/assets
 COPY --from=builder /app/backend/package.json /app/backend/package.json
 COPY --from=builder /app/packages/profiles/package.json /app/packages/profiles/package.json
 COPY --from=builder /app/packages/profiles/dist /app/packages/profiles/dist
+COPY --from=builder /app/packages/badge-url/package.json /app/packages/badge-url/package.json
+COPY --from=builder /app/packages/badge-url/dist /app/packages/badge-url/dist
+RUN node -e "require.resolve('@badges/badge-url'); require.resolve('@badges/profiles')"
 EXPOSE 3000
 CMD ["node", "dist/main.js"]
 

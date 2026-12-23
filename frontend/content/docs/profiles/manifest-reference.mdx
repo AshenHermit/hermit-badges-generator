@@ -3,7 +3,7 @@ title: Manifest Reference
 description: defineProfile configuration, variable types, animations, presets, and validation rules.
 ---
 
-Manifests live in `packages/profiles/src/<id>/manifest.ts` and are wrapped in `defineProfile(config)`. The function validates the entire configuration at module load and returns it unchanged so TypeScript preserves literal variable names and defaults for `Values<typeof manifest>`. Validation errors have the form `Invalid profile manifest: <reason>`.
+Manifests live in `packages/profiles/src/badges/<id>/manifest.ts` and are wrapped in `defineProfile(config)`. The function validates the entire configuration at module load and returns it unchanged so TypeScript preserves literal variable names and defaults for `Values<typeof manifest>`. Validation errors have the form `Invalid profile manifest: <reason>`.
 
 ## ProfileConfig
 

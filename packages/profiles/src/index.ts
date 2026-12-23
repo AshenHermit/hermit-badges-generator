@@ -1,33 +1,33 @@
 import { defineProfile, scriptJson } from './define-profile.js';
 import { renderShell } from './client/render-shell.js';
 
-import { manifest as mglarouteBadgeManifest } from './mglaroute-badge/manifest.js';
-import mglarouteCss from './mglaroute-badge/badge.css';
-import mglarouteScript from './mglaroute-badge/client-script.ts';
+import { manifest as mglarouteBadgeManifest } from './badges/mglaroute-badge/manifest.js';
+import mglarouteCss from './badges/mglaroute-badge/badge.css';
+import mglarouteScript from './badges/mglaroute-badge/client-script.ts';
 
-import { manifest as garrisonCatBadgeManifest } from './garrison-cat-badge/manifest.js';
-import garrisonCss from './garrison-cat-badge/badge.css';
-import garrisonScript from './garrison-cat-badge/client-script.ts';
+import { manifest as garrisonCatBadgeManifest } from './badges/garrison-cat-badge/manifest.js';
+import garrisonCss from './badges/garrison-cat-badge/badge.css';
+import garrisonScript from './badges/garrison-cat-badge/client-script.ts';
 
-import { manifest as washingMachineBadgeManifest } from './washing-machine-badge/manifest.js';
-import washingMachineCss from './washing-machine-badge/badge.css';
-import washingMachineScript from './washing-machine-badge/client-script.ts';
+import { manifest as washingMachineBadgeManifest } from './badges/washing-machine-badge/manifest.js';
+import washingMachineCss from './badges/washing-machine-badge/badge.css';
+import washingMachineScript from './badges/washing-machine-badge/client-script.ts';
 
-import { manifest as crabBadgeManifest } from './crab-badge/manifest.js';
-import crabBadgeCss from './crab-badge/badge.css';
-import crabBadgeScript from './crab-badge/client-script.ts';
+import { manifest as crabBadgeManifest } from './badges/crab-badge/manifest.js';
+import crabBadgeCss from './badges/crab-badge/badge.css';
+import crabBadgeScript from './badges/crab-badge/client-script.ts';
 
-import { manifest as dnaBadgeManifest } from './dna-badge/manifest.js';
-import dnaBadgeCss from './dna-badge/badge.css';
-import dnaBadgeScript from './dna-badge/client-script.ts';
+import { manifest as dnaBadgeManifest } from './badges/dna-badge/manifest.js';
+import dnaBadgeCss from './badges/dna-badge/badge.css';
+import dnaBadgeScript from './badges/dna-badge/client-script.ts';
 
-import { manifest as berserkBadgeManifest } from './berserk/manifest.js';
-import berserkBadgeCss from './berserk/badge.css';
-import berserkBadgeScript from './berserk/client-script.ts';
+import { manifest as berserkBadgeManifest } from './badges/berserk/manifest.js';
+import berserkBadgeCss from './badges/berserk/badge.css';
+import berserkBadgeScript from './badges/berserk/client-script.ts';
 
-import { manifest as e2eFixtureManifest } from './e2e-fixture/manifest.js';
-import e2eFixtureCss from './e2e-fixture/badge.css';
-import e2eFixtureScript from './e2e-fixture/client-script.ts';
+import { manifest as e2eFixtureManifest } from './badges/e2e-fixture/manifest.js';
+import e2eFixtureCss from './badges/e2e-fixture/badge.css';
+import e2eFixtureScript from './badges/e2e-fixture/client-script.ts';
 
 import {
   RESERVED_PARAMS,

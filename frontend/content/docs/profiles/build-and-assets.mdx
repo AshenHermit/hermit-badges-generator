@@ -41,7 +41,7 @@ The `client-script.ts` stub file in each profile directory exists only for TypeS
 @import "tailwindcss/utilities.css" layer(utilities);
 ```
 
-No preflight reset is included. Default `@source` globs are `./**/*.{ts,tsx}`, `../client/**/*.{ts,tsx}`, and `../effects/**/*.{ts,tsx}` relative to the profile directory, so utility classes in TSX are generated on every rebuild. `shouldRewriteUrls: false` keeps relative URLs in CSS untouched because the result is inlined into the badge HTML.
+No preflight reset is included. Default `@source` globs are `./**/*.{ts,tsx}`, `../../client/**/*.{ts,tsx}`, and `../../effects/**/*.{ts,tsx}` relative to the profile directory (`src/badges/<id>/`), so utility classes in TSX are generated on every rebuild. `shouldRewriteUrls: false` keeps relative URLs in CSS untouched because the result is inlined into the badge HTML.
 
 ### `profiles-publish`
 
@@ -51,12 +51,12 @@ On `onEnd`, copies profile assets and fonts, then publishes in-memory outputs. A
 
 | Source | Copied/built to |
 | --- | --- |
-| `src/<id>/assets/` | `backend/assets/templates/<id>/` |
+| `src/badges/<id>/assets/` | `backend/assets/templates/<id>/` |
 | `src/fonts/` | `backend/assets/fonts/` |
 | `src/browser-libs.ts` | `backend/assets/js/browser-libs.mjs` |
 | `src/index.ts` | `packages/profiles/dist/index.cjs` + `dist/index.d.ts` |
 
-Only `src/<id>/` directories that contain an `assets` folder are copied. `browser-libs.mjs` exports `PIXI`, `Jimp`, and `Color` (colorjs.io) as an external chunk shared by client scripts via `client/browser-libs.ts` (`loadBrowserLibs()`).
+Only `src/badges/<id>/` directories that contain an `assets` folder are copied. `browser-libs.mjs` exports `PIXI`, `Jimp`, and `Color` (colorjs.io) as an external chunk shared by client scripts via `client/browser-libs.ts` (`loadBrowserLibs()`).
 
 ## Watch mode
 
@@ -69,9 +69,9 @@ Only `src/<id>/` directories that contain an `assets` folder are copied. `browse
 `src/index.ts` owns the registry:
 
 ```ts
-import { manifest as myBadgeManifest } from './my-badge/manifest.js';
-import myBadgeCss from './my-badge/badge.css';
-import myBadgeScript from './my-badge/client-script.ts';
+import { manifest as myBadgeManifest } from './badges/my-badge/manifest.js';
+import myBadgeCss from './badges/my-badge/badge.css';
+import myBadgeScript from './badges/my-badge/client-script.ts';
 import { renderShell } from './client/render-shell.js';
 
 registry.push({

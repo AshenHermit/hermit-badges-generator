@@ -39,6 +39,14 @@
         "cwd": "backend"
       }
     },
+    "test:smoke": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["profiles:build", "@badges/badge-url:build"],
+      "options": {
+        "command": "pnpm run test:smoke",
+        "cwd": "backend"
+      }
+    },
     "serve": {
       "executor": "nx:run-commands",
       "dependsOn": ["profiles:build", "@badges/badge-url:build"],

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getProfile, renderProfile } from './index.js';
-import clientScript from './mglaroute-badge/client-script.ts';
+import clientScript from './badges/mglaroute-badge/client-script.ts';
 
 const values = {
   left: 'Hello',

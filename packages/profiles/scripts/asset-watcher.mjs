@@ -1,13 +1,13 @@
 import { watch } from 'node:fs';
 
 /**
- * Only `src/<slug>/assets/**` and `src/fonts/**` changes affect copied backend
- * assets; source/bundle edits are handled by esbuild's own watcher.
+ * Only `src/badges/<slug>/assets/**` and `src/fonts/**` changes affect copied
+ * backend assets; source/bundle edits are handled by esbuild's own watcher.
  */
 export function isAssetChange(relativePath) {
   const parts = String(relativePath).split(/[\\/]+/).filter(Boolean);
   if (parts[0] === 'fonts') return parts.length >= 2;
-  return parts.length >= 2 && parts[1] === 'assets';
+  return parts.length >= 3 && parts[0] === 'badges' && parts[2] === 'assets';
 }
 
 /**

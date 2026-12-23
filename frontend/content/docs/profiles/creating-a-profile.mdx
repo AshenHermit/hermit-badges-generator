@@ -12,14 +12,14 @@ This walkthrough creates a static profile `hello-badge` with two required text p
 
 ## 1. Create the profile directory
 
-Create `packages/profiles/src/hello-badge/` with five files: `manifest.ts`, `client-script.ts`, `client.tsx`, `Badge.tsx`, and `badge.css`.
+Create `packages/profiles/src/badges/hello-badge/` with five files: `manifest.ts`, `client-script.ts`, `client.tsx`, `Badge.tsx`, and `badge.css`. Badge profiles live under `src/badges/`; other profile kinds will get their own folders under `src/`.
 
 ## 2. Declare the manifest
 
-`packages/profiles/src/hello-badge/manifest.ts`:
+`packages/profiles/src/badges/hello-badge/manifest.ts`:
 
 ```ts
-import { defineProfile } from '../define-profile.js';
+import { defineProfile } from '../../define-profile.js';
 
 export const manifest = defineProfile({
   id: 'hello-badge',
@@ -64,7 +64,7 @@ See [Manifest reference](/docs/profiles/manifest-reference) for all fields.
 
 ## 3. Add the client-script stub
 
-`packages/profiles/src/hello-badge/client-script.ts`:
+`packages/profiles/src/badges/hello-badge/client-script.ts`:
 
 ```ts
 // Type stub for the virtual client-script.ts module. The esbuild
@@ -76,22 +76,22 @@ Do not remove this file: `src/index.ts` imports it so TypeScript can see the cli
 
 ## 4. Write the React badge
 
-`packages/profiles/src/hello-badge/client.tsx`:
+`packages/profiles/src/badges/hello-badge/client.tsx`:
 
 ```tsx
-import { mountBadge } from '../client/mount-badge.js';
+import { mountBadge } from '../../client/mount-badge.js';
 import Badge from './Badge.js';
 
 mountBadge({ Badge });
 ```
 
-`packages/profiles/src/hello-badge/Badge.tsx`:
+`packages/profiles/src/badges/hello-badge/Badge.tsx`:
 
 ```tsx
 import * as React from 'react';
-import { BadgeFrame, BadgePart } from '../client/BadgeFrame.js';
-import { markBadgeDone, useBadgeRuntime } from '../client/use-badge-runtime.js';
-import type { Values } from '../define-profile.js';
+import { BadgeFrame, BadgePart } from '../../client/BadgeFrame.js';
+import { markBadgeDone, useBadgeRuntime } from '../../client/use-badge-runtime.js';
+import type { Values } from '../../define-profile.js';
 import { manifest } from './manifest.js';
 
 export type BadgeProps = Values<typeof manifest>;
@@ -118,7 +118,7 @@ All props are strings at runtime, even for numeric, boolean, or color variables.
 
 ## 5. Style the badge
 
-`packages/profiles/src/hello-badge/badge.css`:
+`packages/profiles/src/badges/hello-badge/badge.css`:
 
 ```css
 body {
@@ -153,9 +153,9 @@ body {
 Add imports and one `registry.push` entry in `packages/profiles/src/index.ts`:
 
 ```ts
-import { manifest as helloBadgeManifest } from './hello-badge/manifest.js';
-import helloBadgeCss from './hello-badge/badge.css';
-import helloBadgeScript from './hello-badge/client-script.ts';
+import { manifest as helloBadgeManifest } from './badges/hello-badge/manifest.js';
+import helloBadgeCss from './badges/hello-badge/badge.css';
+import helloBadgeScript from './badges/hello-badge/client-script.ts';
 import { renderShell } from './client/render-shell.js';
 
 registry.push({
@@ -179,7 +179,7 @@ registry.push({
 pnpm profiles:build
 ```
 
-This bundles `dist/index.cjs` + declarations, rebuilds `backend/assets/js/browser-libs.mjs`, regenerates sprite sheets, and copies `src/<id>/assets/` and `src/fonts/` into `backend/assets/`.
+This bundles `dist/index.cjs` + declarations, rebuilds `backend/assets/js/browser-libs.mjs`, regenerates sprite sheets, and copies `src/badges/<id>/assets/` and `src/fonts/` into `backend/assets/`.
 
 Start the backend and profiles watch (`pnpm dev`) plus the frontend editor (`pnpm frontend:dev`, port 3001). Open `/` in the editor, choose **hello-badge**, fill in `left`, `right`, and `textColor` (hex or `rgb(...)`), and check the preview. A generation link looks like:
 

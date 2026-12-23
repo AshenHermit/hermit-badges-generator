@@ -50,7 +50,7 @@ Emitted structure:
 `mount-badge.tsx` is shared by every client entry:
 
 ```tsx
-import { mountBadge } from '../client/mount-badge.js';
+import { mountBadge } from '../../client/mount-badge.js';
 import Badge from './Badge.js';
 
 mountBadge({ Badge });
@@ -84,7 +84,7 @@ Use `useBadgeRuntime()` + `useBadgeAssets()` together:
 
 ```tsx
 import * as React from 'react';
-import { markBadgeDone, useBadgeAssets } from '../client/use-badge-runtime.js';
+import { markBadgeDone, useBadgeAssets } from '../../client/use-badge-runtime.js';
 
 function Badge() {
   const assets = useBadgeAssets(() => loadAssets());

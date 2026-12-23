@@ -20,6 +20,7 @@ const require = createRequire(import.meta.url);
 const scriptsDir = dirname(fileURLToPath(import.meta.url));
 const packageRoot = resolve(scriptsDir, '..');
 const srcDir = resolve(packageRoot, 'src');
+const badgesDir = resolve(srcDir, 'badges');
 const fontDir = resolve(srcDir, 'fonts');
 const backendAssetsDir = resolve(packageRoot, '../../backend/assets/templates');
 const backendFontsDir = resolve(packageRoot, '../../backend/assets/fonts');
@@ -29,14 +30,14 @@ const watchOnly = process.argv.includes('--watch-only');
 const watch = watchOnly || process.argv.includes('--watch');
 
 /**
- * Copy each profile's `src/<slug>/assets/` tree into the backend asset
- * directory. Only directories that actually declare an `assets` folder are
- * touched, so the empty foundation build is a no-op.
+ * Copy each badge profile's `src/badges/<slug>/assets/` tree into the backend
+ * asset directory. Only directories that actually declare an `assets` folder
+ * are touched, so the empty foundation build is a no-op.
  */
 function copyProfileAssets() {
-  if (!existsSync(srcDir)) return;
-  for (const slug of readdirSync(srcDir)) {
-    const assetSource = resolve(srcDir, slug, 'assets');
+  if (!existsSync(badgesDir)) return;
+  for (const slug of readdirSync(badgesDir)) {
+    const assetSource = resolve(badgesDir, slug, 'assets');
     if (!existsSync(assetSource)) continue;
     const target = resolve(backendAssetsDir, slug);
     mkdirSync(target, { recursive: true });

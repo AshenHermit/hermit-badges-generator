@@ -5,8 +5,8 @@ import { Scanner } from '@tailwindcss/oxide';
 
 const DEFAULT_SOURCE_GLOBS = [
   './**/*.{ts,tsx}',
-  '../client/**/*.{ts,tsx}',
-  '../effects/**/*.{ts,tsx}',
+  '../../client/**/*.{ts,tsx}',
+  '../../effects/**/*.{ts,tsx}',
 ];
 
 /**

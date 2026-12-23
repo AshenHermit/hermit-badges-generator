@@ -44,10 +44,10 @@ For cheap compositor-friendly changes (hue rotation, transforms, opacity, CSS va
 
 ```tsx
 import * as React from 'react';
-import { BadgeFrame } from '../client/BadgeFrame.js';
-import { useBadgeRuntime, markBadgeDone } from '../client/use-badge-runtime.js';
-import { useCssEffect } from '../client/use-css-effect.js';
-import type { Values } from '../define-profile.js';
+import { BadgeFrame } from '../../client/BadgeFrame.js';
+import { useBadgeRuntime, markBadgeDone } from '../../client/use-badge-runtime.js';
+import { useCssEffect } from '../../client/use-css-effect.js';
+import type { Values } from '../../define-profile.js';
 import { manifest } from './manifest.js';
 
 export default function Badge(props: Values<typeof manifest>) {

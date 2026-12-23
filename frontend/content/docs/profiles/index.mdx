@@ -5,9 +5,22 @@ description: Author, build, and register badge profiles in @badges/profiles.
 
 A **profile** is one badge template in `@badges/profiles`. It combines metadata (parameters, animations, presets, rendering options) with a browser-side React component that draws the badge. The backend loads the compiled profile bundle, renders the profile's HTML shell in a headless browser, and captures screenshots for PNG, animated WebP, or animated GIF output.
 
+## Directory layout
+
+Sort profiles by purpose under `packages/profiles/src/`:
+
+| Directory | Purpose |
+| --- | --- |
+| `src/badges/<id>/` | Badge profiles, one directory per badge template. |
+| `src/fonts/` | Shared font files copied to `backend/assets/fonts/`. |
+| `src/client/`, `src/effects/` | Shared client/effect runtime code. |
+| `src/` root | `index.ts` registry, `define-profile.ts`, `types.ts`, `browser-libs.ts`, shared tests. |
+
+Sort profiles by purpose folder: badge profiles go in `src/badges/<id>/`. Other profile kinds (later: statistics rendering, etc.) get their own sibling folders under `src/` (for example `src/statistics/<id>/`) — do not place profile directories directly at the root of `src/`.
+
 ## Profile anatomy
 
-Every profile lives in `packages/profiles/src/<id>/`:
+Every badge profile lives in `packages/profiles/src/badges/<id>/`:
 
 | File | Role |
 | --- | --- |

@@ -7,12 +7,12 @@ description: Declare pre-rendered PNG frame sequences, layered sets, and asset p
 
 ## 1. Place frame files
 
-Put frames in `packages/profiles/src/<id>/assets/`. On every build, `scripts/build.mjs` copies `src/<id>/assets/` recursively to `backend/assets/templates/<id>/`.
+Put frames in `packages/profiles/src/badges/<id>/assets/`. On every build, `scripts/build.mjs` copies `src/badges/<id>/assets/` recursively to `backend/assets/templates/<id>/`.
 
 For a single sequence with `dir: 'frames'` and `filePattern: 'frame{index}.png'`, the layout is:
 
 ```text
-packages/profiles/src/my-badge/
+packages/profiles/src/badges/my-badge/
   manifest.ts
   assets/
     frames/
@@ -26,7 +26,7 @@ packages/profiles/src/my-badge/
 ## 2. Declare one sequence
 
 ```ts
-import { defineProfile } from '../define-profile.js';
+import { defineProfile } from '../../define-profile.js';
 
 
 export const manifest = defineProfile({
@@ -106,7 +106,7 @@ captureSelector: '.character',
 
 ## Watch mode assets
 
-New or modified PNG files are not part of esbuild's module graph. In watch mode (`pnpm profiles:dev`), `watchAssetDirs` watches `src/` and recopies `src/<id>/assets/` and `src/fonts/` on changes, so frame edits appear without restarting the backend.
+New or modified PNG files are not part of esbuild's module graph. In watch mode (`pnpm profiles:dev`), `watchAssetDirs` watches `src/` and recopies `src/badges/<id>/assets/` and `src/fonts/` on changes, so frame edits appear without restarting the backend.
 
 ## Troubleshooting
 

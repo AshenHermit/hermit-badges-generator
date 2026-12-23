@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getProfile, renderProfile } from './index.js';
-import clientScript from './garrison-cat-badge/client-script.ts';
+import clientScript from './badges/garrison-cat-badge/client-script.ts';
 
 const values = {
   left: 'LEFT',
