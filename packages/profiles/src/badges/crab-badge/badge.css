@@ -1,6 +1,8 @@
 @font-face {
     font-family: "CustomFont";
     src: url("../../fonts/Qilka-Bold.ttf") format("truetype");
+    ascent-override: 87%;
+    descent-override: 0%;
 }
 
 .font-probe {
