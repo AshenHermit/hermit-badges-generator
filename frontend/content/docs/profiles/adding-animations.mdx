@@ -32,10 +32,11 @@ animations: [
 - `fps` is an integer 1–60; `durationMs` an integer 1–10000; total frames must not exceed 600.
 - `none` cannot declare `fps`, `durationMs`, or `authoredFrames`.
 - Animation-scoped `variables` are active only while that animation is selected. Their names cannot collide with base variables or variables of other animations. Optional scoped variables (with `default`) are optional props in `Values<typeof manifest>`; scoped variables without a default are required props.
+- `presets[].params` may also include animation-scoped variable names.
 
 ## 2. Choose an effect strategy
 
-The host always calls `window.setBadgeTime(t, slug, sourceDataUrl?, sourceDataUrls?)`; `t` is elapsed milliseconds since the loop start. A profile can use either or both strategies:
+For animated frames, the host calls `window.setBadgeTime(t, slug, sourceDataUrl?, sourceDataUrls?)`; `t` is elapsed milliseconds since the loop start (static renders do not call it). A profile can use either or both strategies:
 
 ### CSS-frame effect
 
@@ -74,17 +75,17 @@ export default function Badge(props: Values<typeof manifest>) {
 }
 ```
 
-`useCssEffect` calls `startCssEffect` and `registerFrameSource`, so `window.__badgeApplyCssFrame` and `window.__badgeEffectApply` are wired automatically. `applyInitial` applies the static appearance before the first frame; `onFrame` receives `timeSeconds` (not milliseconds).
+`useCssEffect` calls `startCssEffect` and `registerFrameSource`. `installSetBadgeTime()` (installed by `mountBadge`) wires `window.__badgeApplyCssFrame`, while `startCssEffect` writes the single `window.__badgeEffectApply` slot. If a shader effect also starts, it overwrites that slot (last writer wins). `applyInitial` applies the static appearance before the first frame; `onFrame` receives `timeSeconds` (not milliseconds).
 
 ### Shader post-processing
 
 For per-pixel effects, use `startShaderEffect` from `effects/` with a PIXI fragment shader. See [Adding shader effects](/docs/profiles/adding-shader-effects).
 
-Both strategies can coexist in one badge: CSS sources have `frameOrder: 0` and run before shader sources in the same frame, so a shader sampling the DOM sees the updated CSS state.
+Both strategies can coexist in one badge: CSS sources have `frameOrder: 0` and run before shader sources in the `applyCssFrame` registry, so a shader sampling the DOM sees the updated CSS state. Note that `__badgeEffectApply` is a single slot, so the two `start*Effect` controllers overwrite each other there; see [Client reference](/docs/profiles/client-reference).
 
 ## 3. Set capabilities
 
-| capability | Effect |
+| Capability | Effect |
 | --- | --- |
 | `livePreview: true` | In watch mode, the HTML preview injects `window.__badgeLivePreview = true` and a `requestAnimationFrame` loop calling `setBadgeTime`. Without it, the preview shows the static frame. |
 | `sourceFromDom: true` | In generate mode, the backend captures the rendered DOM as PNG data URLs before invoking shader frames, passing them as `sourceDataUrl` / `sourceDataUrls`. |

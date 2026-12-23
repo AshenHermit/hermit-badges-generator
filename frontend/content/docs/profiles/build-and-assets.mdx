@@ -56,7 +56,7 @@ On `onEnd`, copies profile assets and fonts, then publishes in-memory outputs. A
 | `src/browser-libs.ts` | `backend/assets/js/browser-libs.mjs` |
 | `src/index.ts` | `packages/profiles/dist/index.cjs` + `dist/index.d.ts` |
 
-Only `src/<id>/` directories that contain an `assets` folder are copied. `browser-libs.mjs` exports `Jimp` and `Color` (colorjs.io) as an external chunk shared by client scripts via `client/browser-libs.ts` (`loadBrowserLibs()`).
+Only `src/<id>/` directories that contain an `assets` folder are copied. `browser-libs.mjs` exports `PIXI`, `Jimp`, and `Color` (colorjs.io) as an external chunk shared by client scripts via `client/browser-libs.ts` (`loadBrowserLibs()`).
 
 ## Watch mode
 
@@ -72,6 +72,7 @@ Only `src/<id>/` directories that contain an `assets` folder are copied. `browse
 import { manifest as myBadgeManifest } from './my-badge/manifest.js';
 import myBadgeCss from './my-badge/badge.css';
 import myBadgeScript from './my-badge/client-script.ts';
+import { renderShell } from './client/render-shell.js';
 
 registry.push({
   ...myBadgeManifest,
@@ -80,13 +81,13 @@ registry.push({
       title: 'My Badge',
       css: myBadgeCss,
       script: myBadgeScript,
-      props: shellProps(values, options),
+      props: { ...values, ...options },
       bodyColor: values.textColor,
     }),
 });
 ```
 
-`profiles` is the readonly export; `getProfile(id)` and `renderProfile(id, values, options)` look up entries. `shellProps` copies `format`, `height`, and `animation` from `RenderOptions` into the props payload (excluding `template`).
+`profiles` is the readonly export; `getProfile(id)` and `renderProfile(id, values, options)` look up entries. `shellProps` is a private helper in `src/index.ts` (not exported): it builds the props payload from `values` and `RenderOptions` (`format`, `height`, `animation`), excluding `template`.
 
 The backend's `ProfilesRegistry.toDefinition` adds `assetDir: path.resolve(TEMPLATES_DIR, profile.id)` where `TEMPLATES_DIR = <backend cwd>/assets/templates`.
 

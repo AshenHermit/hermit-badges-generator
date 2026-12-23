@@ -36,8 +36,6 @@ body {
     white-space: nowrap;
 
     image-rendering: pixelated;
-
-    filter: url(#tint);
 }
 
 .texture-rect{

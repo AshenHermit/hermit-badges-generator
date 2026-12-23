@@ -71,7 +71,7 @@ Available names:
 - `datasources` — map of loaded datasources.
 - Every variable declared with `let`, `const`, or `var` in the code block.
 
-Declarations are collected by pattern (`/\b(?:let|const|var)\s+([A-Za-z_$][\w$]*)/g`) and returned to the expression scope. If the code throws or times out, expression fields are not evaluated and literal values are used instead.
+Declarations are collected by pattern (`/\b(?:let|const|var)\s+([A-Za-z_$][\w$]*)/g`) and returned to the expression scope. On the backend, if the code throws or times out, expression fields are not evaluated and literal values are used instead. In the editor's local evaluation, expressions are still run with empty variables and may show additional errors.
 
 ### Example: derive a color and animation from shields.io
 
@@ -148,7 +148,7 @@ The URL does **not** contain computed expression values; they are recalculated o
 | Decoded `_processor` JSON | 16 KB (16384 bytes) |
 | Editor link (`?url=...`) | 8192 characters |
 
-Configurations that exceed these limits are rejected. An editor link over 8192 characters disables **Copy editor link**.
+Configurations that exceed these limits are rejected when the `_processor` parameter is decoded (by the editor or the backend), so an oversized configuration produces an invalid generated URL. An editor link over 8192 characters (or empty) disables **Copy editor link**.
 
 ## Caching and failure behavior
 
@@ -156,9 +156,10 @@ Configurations that exceed these limits are rejected. An editor link over 8192 c
 | --- | --- |
 | Datasource content changes | Its SHA-256 fingerprint changes the cache key, so a new badge is rendered. |
 | Datasource fails, times out, or returns invalid XML | Fallback to literal values; cache key uses a per-minute `fallback:` bucket (at most one minute of stale fallback). |
-| Code throws or times out on the backend | Expression fields are not evaluated; literal values are used. |
 | Expression is empty | No error; literal value is used. |
-| Expression throws | Error shown in the editor; literal value is used on the backend. |
+| Code throws | Error shown under **Code** in the editor; on the backend expression fields are not evaluated and literal values are used. In the editor's local preview, expressions are still evaluated with empty variables and may report additional errors. |
+| Code times out on the backend | Expression fields are not evaluated; literal values are used (1000 ms worker timeout). |
+| Expression throws or times out | Error shown in the editor; literal value is used on the backend (800 ms per expression). |
 | Page reload or template switch | Params processor state is not kept; use **Copy editor link** to preserve it. |
 
 The backend executes code in a separate worker thread sandbox (`node:vm`) with no access to the server process. In the editor, code still runs via `new Function` solely to surface errors during editing.

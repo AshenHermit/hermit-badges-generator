@@ -3,7 +3,7 @@ title: Adding Shader Effects
 description: Use the shared PIXI post-processing pipeline and frame registry in a profile.
 ---
 
-The `effects/` directory provides an effect-agnostic shader pipeline shared by all profiles. A profile supplies its fragment shader, initial uniforms, and an `onFrame` callback that updates uniforms over time; the shared controller owns the PIXI application, texture loading, live-preview mirror, and `window.setBadgeTime` hook.
+The `effects/` directory provides an effect-agnostic shader pipeline shared by all profiles. A profile supplies its fragment shader, initial uniforms, and an `onFrame` callback that updates uniforms over time; the shared controller owns the PIXI application, texture loading, live-preview mirror, and writes the `window.__badgeEffectApply` frame hook. `window.setBadgeTime` itself is installed by `mountBadge` (`installSetBadgeTime`).
 
 ## Public surface
 
@@ -25,10 +25,10 @@ The `effects/` directory provides an effect-agnostic shader pipeline shared by a
 
 `startShaderEffect` supports two texture modes:
 
-- **livePreview** (`window.__badgeLivePreview === true`): the target badge DOM is mirrored into `__liveBadgeSource` and sampled live each frame. Used in the frontend iframe preview. This mode ignores `sourceDataUrl`.
-- **default (generate mode)**: the host passes a PNG data URL of the rendered badge (or authored frames) on the first `setBadgeTime` call; it becomes the shader texture. For GIF/WebP export, the controller can replace the texture per frame when `sourceDataUrl` changes.
+- **livePreview** (`config.livePreview: true`; watch mode sets `window.__badgeLivePreview = true`): the target badge DOM is mirrored into a live canvas and sampled each frame. Used in the frontend iframe preview. This mode ignores `sourceDataUrl`; `config.livePreview` must be set to `true` for the controller to enter this mode.
+- **default (generate mode)**: the host passes a PNG data URL of the rendered badge (or the first authored frame) on the first `setBadgeTime` call; it becomes the shader texture. Without `sourceDataUrl`, the controller returns early and `effect.ready` never resolves (`__badgeEffectReady` stays `false`). For GIF/WebP export, the controller can replace the texture per frame when `sourceDataUrl` changes; `sourceDataUrls` layers are only passed to CSS frame sources.
 
-The PIXI app is initialized lazily on the first frame with the source image's natural dimensions; the source is rasterized onto a 2x backing canvas and the shader canvas fills its container (`width/height: 100%`). Mixing target-rect dimensions and source dimensions stretches or crops the badge.
+The PIXI app is initialized lazily on the first frame with the source image's natural dimensions; the source is rasterized onto a 2x backing canvas. In generate mode the shader canvas fills its container (`width/height: 100%`); in live mode it uses pixel dimensions matching the badge target. Mixing target-rect dimensions and source dimensions stretches or crops the badge.
 
 ## Typical wiring
 
@@ -75,7 +75,6 @@ export default function Badge(props: Values<typeof manifest>) {
     markBadgeDone();
     return () => {
       detach();
-      unregisterFrameSource(effect);
       effect.destroy();
     };
   }, [assets.status]);
@@ -96,11 +95,11 @@ export default function Badge(props: Values<typeof manifest>) {
 
 `prepareEffectPage()` resets `__badgeEffectReady = false`, `__badgeEffectFailed = false`, `__badgeEffectApply = null`, `__badgeApplyCssFrame = null`, and `__liveBadgeSource = null`, while preserving `__badgeLivePreview` set by the host bootstrap.
 
-On unrecoverable errors, call `markBadgeFailed(error)` or let the shader controller's failure path set `__badgeEffectFailed = true` and `__badgeEffectReady = false`. The backend checks `window.__badgeEffectFailed` and throws `badge effect failed` on the next `setBadgeTime` call; `waitForBadgeClient` fails fast on `__badgeInit = 'failed: <message>'`.
+On unrecoverable errors, call `markBadgeFailed(error)` (sets `__badgeInit = 'failed: <message>'` and `__badgeEffectFailed = true` irreversibly) or let the shader controller's `fail()` path set `__badgeEffectFailed = true` and `__badgeEffectReady = false` and clear `__badgeEffectApply`. The client-side `setBadgeTime` throws `badge effect failed` when `__badgeEffectFailed` is set; `waitForBadgeClient` fails fast on `__badgeInit = 'failed: <message>'`, but `fail()` alone does not set `__badgeInit`, so waiting can run until timeout.
 
 ## Shared browser libraries
 
-`src/browser-libs.ts` is bundled by `scripts/build.mjs` into `backend/assets/js/browser-libs.mjs` as an external ESM chunk. Client code imports it through `loadBrowserLibs()` for `Jimp` and `Color` (colorjs.io). `pixi.js` is used by the effects controller itself; keep the generated HTML shell self-contained by avoiding Node-only APIs in client code.
+`src/browser-libs.ts` is bundled by `scripts/build.mjs` into `backend/assets/js/browser-libs.mjs` as an external ESM chunk exporting `PIXI`, `Jimp`, and `Color` (colorjs.io). Client code imports it through `loadBrowserLibs()` when needed; the effects controller imports `pixi.js` directly, so a shader effect does not need `loadBrowserLibs()`. Keep the generated HTML shell self-contained by avoiding Node-only APIs in client code.
 
 ## See also
 

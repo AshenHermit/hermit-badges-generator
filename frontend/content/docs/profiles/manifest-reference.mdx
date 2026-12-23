@@ -24,23 +24,24 @@ Manifests live in `packages/profiles/src/<id>/manifest.ts` and are wrapped in `d
 | `name` | `string` | Matches `/^[a-z][A-Za-z0-9]*$/`, unique across base and animation-scoped variables, not in `RESERVED_PARAMS`. |
 | `type` | `TemplateVariableType` | One of `string`, `color`, `integer`, `float`, `boolean`, `select`. |
 | `required` | `boolean` | Must be declared explicitly on every variable. |
-| `default` | `string \| number` | Required when `required: false`; forbidden when `required: true`. |
+| `default` | `string \| number` | Required when `required: false`; forbidden when `required: true`. For `boolean`, use `'true'` or `'false'` (TypeScript type is `string \| number`). |
 | `description` | `string` | Optional label shown in the editor. |
-| `maxLength` | `number` | `string` only; integer >= 1. |
+| `maxLength` | `number` | `string` only; >= 1 (`Number.isInteger` is not enforced). |
 | `pattern` | `string` | `string` only; regex source used to validate values. |
 | `min`, `max` | `number` | `integer` and `float`; `min <= max`. |
 | `step` | `number` | `float` only; finite and > 0. |
 | `ui` | `'input' \| 'slider'` | `float` only. |
-| `options` | `SelectOption[]` | `select` only; non-empty, `{ value: string, label: string }`, unique non-empty values. |
+| `options` | `SelectOption[]` | `select` only; non-empty, `{ value: string, label: string }`, unique non-empty `value` and non-empty `label`. |
 
 ### Type-specific rules
 
-- **`color`**: default must be `#RGB`, `#RRGGBB`, or `rgb(r, g, b)` with channels 0–255. `defineProfile` normalizes valid hex defaults to `rgb(r, g, b)` internally.
-- **`integer`**: `min`/`max` must be integers; `min <= max`.
+- **`color`**: default must be `#RGB`, `#RRGGBB`, or `rgb(r, g, b)` with channels 0–255. The default is validated but kept unchanged in the manifest.
+- **`integer`**: `min`/`max` must be integers; `min <= max`. The default is not checked against `min`/`max`.
 - **`float`**: `min`/`max`/`step` must be finite numbers; `step > 0`; `min <= max`; default must fall within `min`/`max` when declared; `ui` must be `'input'` or `'slider'`.
-- **`boolean`**: cannot declare `min`, `max`, `step`, or `ui`. Default must be boolean `true`/`false` or the string `'true'`/`'false'`, stored as `'true'`/`'false'`.
+- **`boolean`**: cannot declare `min`, `max`, `step`, or `ui`. Default must be `'true'` or `'false'` (stored as that string; runtime also accepts boolean `true`/`false`, but TypeScript's `TemplateVariable.default` type does not).
 - **`select`**: requires a non-empty `options` array; default must equal one of the option `value`s. Other variable types cannot declare `options`.
 - Any variable other than `float` cannot declare `ui`.
+- Constraints that do not apply to a variable's `type` (for example `min` on a `string`, or `maxLength` on an `integer`) are silently ignored rather than rejected.
 
 ### Reserved names
 

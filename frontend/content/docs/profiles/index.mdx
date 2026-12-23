@@ -42,7 +42,7 @@ Registration happens in `packages/profiles/src/index.ts`: import the manifest, C
 
 1. `defineProfile` validates the manifest when `dist/index.cjs` is loaded.
 2. `ProfilesRegistry` in the backend maps each `Profile` to a `TemplateDefinition` with `assetDir = backend/assets/templates/<id>`.
-3. `GET /api/v1/templates` exposes the manifest to the web editor; `GET /api/v1/generate?template=<id>&...` calls `profile.render(values, options)`.
+3. `GET /api/v1/templates` lists template ids and `GET /api/v1/templates/:id` exposes that profile's manifest to the web editor; `GET /api/v1/generate?template=<id>&...` calls `profile.render(values, options)`.
 4. `renderShell` emits an HTML document with inlined CSS, a `#badge-props` JSON script, and an inline ESM `<script>` containing the bundled `client.tsx`.
 5. The headless browser loads that document, waits for `window.__badgeInit === 'done'`, drives `window.setBadgeTime(t, slug, sourceDataUrl, sourceDataUrls)` for each frame, and captures the element matched by `captureSelector` (default `.github-badge`).
 

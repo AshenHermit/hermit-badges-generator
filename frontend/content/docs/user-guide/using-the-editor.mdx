@@ -22,7 +22,7 @@ Once a template is selected, the generator controls appear below the preview:
 | Control | Values | Effect |
 | --- | --- | --- |
 | `format` | `png`, `webp`, `gif` | Output image format. Use `gif` for animated badges. |
-| `height` | integer `1`–`1000`, default `60` | Scales the badge height. |
+| `height` | integer `1`–`1000`, default `60` | Scales the badge height. The number field enforces the range via HTML `min`/`max` constraints on the input. |
 | `animation` | slugs declared by the template | Selects the animation profile and its extra parameter section. |
 
 If the template declares animation profiles, choosing one adds an **Animation: `<slug>`** section below the main parameters with that profile's own fields.
@@ -37,7 +37,7 @@ Parameters from `template.parameters` appear in a grid, followed by any animatio
 - `boolean` — on/off switch (`true` / `false`).
 - `integer`, `float` — number input; a `float` with `ui: "slider"` shows a slider plus a numeric input.
 
-A description under a field, when present, comes from the template. The preview updates as you edit, and the **Generated link** field always shows the current URL.
+A description under a field, when present, comes from the template. Edits are staged: the **Render** preview and **Generated link** field show the applied URL, not unapplied draft changes. Click **Apply** to commit them.
 
 ## 4. Preview and apply
 
@@ -48,7 +48,7 @@ The preview area has two tabs:
 
 Changes are staged until you confirm them:
 
-1. Click **Apply** to commit the current URL for the preview, **Generated link**, and IFrame. The button is highlighted when there are unapplied changes.
+1. Click **Apply** to commit the current URL for the preview, **Generated link**, and IFrame. The button is highlighted when there are unapplied changes (or in watch mode, `NEXT_PUBLIC_WATCH`, where it refreshes the preview).
 2. Copy the value from **Generated link** with the **Copy** button to get the badge URL.
 3. Use **Copy editor link** (the copy icon next to **Presets**) to get a link back to the editor with `?url=<generated URL>` preloaded. This button is disabled if the resulting editor link is longer than 8192 characters.
 

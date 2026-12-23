@@ -37,6 +37,17 @@ export const manifest = defineProfile({
       default: '#fff',
       description: 'Badge text color',
     },
+    {
+      name: 'gradient',
+      type: 'select',
+      required: false,
+      default: 'none',
+      description: 'Gradient of overlay',
+      options: [
+        { value: 'none', label: 'none' },
+        { value: 'Starburst-Night', label: 'Starburst Night' },
+      ],
+    }
   ],
   animations: [
     { slug: 'none' },
@@ -63,6 +74,11 @@ export const manifest = defineProfile({
     },
   ],
   presets: [
-
+    {
+      name: "github tag as version",
+      slug: "github-tag-as-version",
+      description: "",
+      params: "_processor=eyJ2ZXJzaW9uIjoxLCJkYXRhc291cmNlcyI6W3sibmFtZSI6InNoaWVsZHMiLCJ1cmwiOiJodHRwczovL2ltZy5zaGllbGRzLmlvL2dpdGh1Yi92L3RhZy9Bc2hlbkhlcm1pdC9tZ2xhcm91dGUtdnBuLWNsaWVudCJ9XSwiY29kZSI6ImxldCB0YWdOYW1lID0gQXJyYXkuZnJvbShkYXRhc291cmNlc1tcInNoaWVsZHNcIl0ucm9vdC5nZXRFbGVtZW50c0J5VGFnTmFtZShcInRleHRcIikpLnBvcCgpLnRleHRDb250ZW50OyIsImV4cHJlc3Npb25Nb2RlIjp7InRleHQiOnRydWV9LCJleHByZXNzaW9ucyI6eyJ0ZXh0IjoiYHZlcnNpb246ICR7dGFnTmFtZX1gIn19&animation=idle&color=%23ffffff&format=webp&height=60&opacity=1&template=dna-badge&text=text&textColor=%23e9e9e9"
+    }
   ],
 });

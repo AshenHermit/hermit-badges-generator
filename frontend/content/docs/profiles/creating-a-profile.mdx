@@ -156,9 +156,8 @@ Add imports and one `registry.push` entry in `packages/profiles/src/index.ts`:
 import { manifest as helloBadgeManifest } from './hello-badge/manifest.js';
 import helloBadgeCss from './hello-badge/badge.css';
 import helloBadgeScript from './hello-badge/client-script.ts';
-```
+import { renderShell } from './client/render-shell.js';
 
-```ts
 registry.push({
   ...helloBadgeManifest,
   render: (values, options) =>
@@ -172,7 +171,7 @@ registry.push({
 });
 ```
 
-`shellProps` forwards `format`, `height`, and `animation` from `RenderOptions` into the props payload as inert client props. `bodyColor` sets the `<body>` inline `color`.
+`shellProps` is a private helper in `src/index.ts` (not exported): it forwards `format`, `height`, and `animation` from `RenderOptions` into the props payload as inert client props. `bodyColor` sets the `<body>` inline `color`.
 
 ## 7. Build and verify
 
@@ -182,10 +181,10 @@ pnpm profiles:build
 
 This bundles `dist/index.cjs` + declarations, rebuilds `backend/assets/js/browser-libs.mjs`, regenerates sprite sheets, and copies `src/<id>/assets/` and `src/fonts/` into `backend/assets/`.
 
-Start the backend and frontend (`pnpm dev` runs backend and profiles watch together; `pnpm frontend:dev` runs the editor on port 3001). Open `/` in the editor, choose **hello-badge**, fill in `left` and `right`, and check the preview. A generation link looks like:
+Start the backend and profiles watch (`pnpm dev`) plus the frontend editor (`pnpm frontend:dev`, port 3001). Open `/` in the editor, choose **hello-badge**, fill in `left`, `right`, and `textColor` (hex or `rgb(...)`), and check the preview. A generation link looks like:
 
-```
-/api/v1/generate?template=hello-badge&left=Hello&right=World&textColor=white
+```text
+/api/v1/generate?template=hello-badge&left=Hello&right=World&textColor=%23ffffff
 ```
 
 If the badge stays blank or the request times out, check for `Invalid profile manifest` at bundle load and `window.__badgeInit` in the browser console. For fast iteration use `pnpm profiles:dev` (watch mode) so edits to TSX, CSS, or assets are picked up without restarting the backend.

@@ -11,7 +11,7 @@ Put frames in `packages/profiles/src/<id>/assets/`. On every build, `scripts/bui
 
 For a single sequence with `dir: 'frames'` and `filePattern: 'frame{index}.png'`, the layout is:
 
-```
+```text
 packages/profiles/src/my-badge/
   manifest.ts
   assets/
@@ -28,6 +28,7 @@ packages/profiles/src/my-badge/
 ```ts
 import { defineProfile } from '../define-profile.js';
 
+
 export const manifest = defineProfile({
   id: 'my-badge',
   version: '1.0.0',
@@ -39,7 +40,6 @@ export const manifest = defineProfile({
       fps: 24,
       durationMs: Math.round((1 / 24) * 1000 * 50),
       livePreview: true,
-      sourceFromDom: true,
       authoredFrames: {
         dir: 'frame_1/frames',
         filePattern: 'frame{index}.png',
@@ -62,7 +62,7 @@ authoredFrames: [
 ],
 ```
 
-Here `startIndex: 0` makes the first file `back0000.png` / `front0000.png`. The backend sends all sets in order as `sourceDataUrls` (and the first as `sourceDataUrl`). A shader effect can use `sourceDataUrls` to composite layers; with a single sequence it contains one entry.
+Here `startIndex: 0` makes the first file `back0000.png` / `front0000.png`. The backend sends all sets in order as `sourceDataUrls` (and the first as `sourceDataUrl`). Only CSS frame sources (`applyCssFrame` / `__badgeApplyCssFrame`) receive `sourceDataUrls`; the shader controller uses only the single `sourceDataUrl` (the first layer).
 
 ## AuthoredFrames fields
 

@@ -21,6 +21,7 @@ const FPS = manifest.animations?.find((animation) => animation.slug === 'idle')?
 export default function Badge(props: BadgeProps) {
   useBadgeRuntime();
   const rootRef = React.useRef<HTMLDivElement>(null);
+  const textRef = React.useRef<HTMLSpanElement>(null);
   const framesRef = React.useRef<FrameData[] | null>(null);
   const frameIndexRef = React.useRef(0);
 
@@ -63,6 +64,8 @@ export default function Badge(props: BadgeProps) {
 
   return (
     <>
+      {
+        props.gradient != "none" &&
       <svg width="0" height="0" style={{ "position": "absolute" }} aria-hidden="true">
         <filter id="tint" x="0" y="0" width="100%" height="100%"
                 color-interpolation-filters="sRGB">
@@ -80,7 +83,8 @@ export default function Badge(props: BadgeProps) {
           <feComposite in="blended" in2="SourceAlpha" operator="in"/>
         </filter>
       </svg>
-      <BadgeFrame ref={rootRef}>
+      }
+      <BadgeFrame ref={rootRef} style={{ ...(props.gradient != "none" ? { "filter": "url(#tint)" } : {})}}>
         <div className='full-rect texture-rect back' style={{"opacity": props.opacity, ...({ '--frame-data': `var(--frame-data-back)` }), filter: recolorFilter} as React.CSSProperties}>
 
         </div>
@@ -88,10 +92,9 @@ export default function Badge(props: BadgeProps) {
 
         </div>
         <div className='text relative'>
-          <span>
-
-          </span>
-          {props.text}
+          <div className='relative'>
+            <span ref={textRef}>{props.text}</span>
+          </div>
         </div>
       </BadgeFrame>
     </>
