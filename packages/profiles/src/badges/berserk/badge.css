@@ -1,7 +1,7 @@
 @font-face {
   font-family: "CustomFont";
-  src: url("../../fonts/Qilka-Bold.ttf") format("truetype");
-  ascent-override: 87%;
+  src: url("../../fonts/SpecialElite.ttf") format("truetype");
+  ascent-override: 60%;
   descent-override: 0%;
 }
 
@@ -20,7 +20,7 @@ body {
 }
 
 .github-badge {
-    font-family: sans-serif;
+    font-family: "CustomFont", sans-serif;
     font-weight: 600;
     --panel-face: #808080;
     position: relative;

@@ -58,7 +58,7 @@ export function BadgeContentInsert({ children, style, className}: BadgeContentIn
   if (!className) className = "";
   return (
     <div
-      className={`flex items-center gap-2 ${className}`}
+      className={`flex items-center gap-2 whitespace-nowrap ${className}`}
       style={{...style} as CSSProperties}
       dangerouslySetInnerHTML={{ __html: children }}>
 

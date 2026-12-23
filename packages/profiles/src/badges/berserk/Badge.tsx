@@ -37,7 +37,7 @@ export default function Badge(props: BadgeProps) {
         >
           <BadgeFrame>
             <div className='character'>
-              <BadgeContentInsert>{props.text}</BadgeContentInsert>
+              <BadgeContentInsert className='text'>{props.text}</BadgeContentInsert>
             </div>
           </BadgeFrame>
         </PostProcessContainer>
