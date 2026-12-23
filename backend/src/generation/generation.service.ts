@@ -196,7 +196,7 @@ export class GenerationService {
     ) {
       return `${liveBootstrap}${html}`;
     }
-    const script = `${liveBootstrap}<script data-badge-animation="${profile.slug}">\nconst badgeStart = performance.now();\nfunction tick(now) { window.setBadgeTime((now - badgeStart) % ${profile.durationMs}, "${profile.slug}"); requestAnimationFrame(tick); }\nrequestAnimationFrame(tick);\n</script>`;
+    const script = `${liveBootstrap}<script data-badge-animation="${profile.slug}">\nconst badgeStart = performance.now();\nfunction tick(now) { requestAnimationFrame(tick); window.setBadgeTime?.((now - badgeStart) % ${profile.durationMs}, "${profile.slug}"); }\nrequestAnimationFrame(tick);\n</script>`;
     return html.replace(/<\/body>/i, `${script}</body>`);
   }
 
