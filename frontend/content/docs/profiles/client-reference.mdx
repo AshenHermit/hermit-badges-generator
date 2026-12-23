@@ -64,6 +64,7 @@ mountBadge({ Badge });
 | --- | --- | --- |
 | `BadgeFrame` | `client/BadgeFrame.tsx` | Root `<div class="github-badge">`, accepts `ref`, `className`, `style`. Default capture target. |
 | `BadgePart` | `client/BadgeFrame.tsx` | `<div class="badge-<side>-part">`. `frameVar` binds `--frame-data: var(<frameVar>)` for border-image frames. |
+| `BadgeContentInsert` | `client/BadgeFrame.tsx` | `<div class="flex items-center gap-2">` that inserts rendered HTML markup from a string prop via `dangerouslySetInnerHTML`. Accepts `children: string`, `className`, `style`. |
 | `useBadgeRuntime()` | `client/use-badge-runtime.ts` | Calls `markBadgeLoading()` during render and returns `{ livePreview }` from `window.__badgeLivePreview`. |
 | `markBadgeLoading()` | `client/use-badge-runtime.ts` | Sets `window.__badgeInit = 'loading'` unless already `'done'` or `'failed: ...'`. |
 | `markBadgeDone()` | `client/use-badge-runtime.ts` | Sets `window.__badgeInit = 'done'`. Call once assets, CSS effects, and `setBadgeTime` are installed. |
@@ -75,6 +76,29 @@ mountBadge({ Badge });
 | `recolorImage`, `svgFrame` | `client/recolor-image.ts`, `client/svg-frame.ts` | Helpers for frame recoloring and SVG frames. |
 
 `useCssEffect` accepts `{ targetRef, applyInitial?, onFrame, activeWhile? }`. `onFrame(timeSeconds, target, sourceDataUrl?, sourceDataUrls?)` mutates styles or CSS custom properties. `activeWhile` can defer effect creation until assets are ready (it is not reactive — changes to `activeWhile` alone do not recreate the effect); pass `deps` to recreate the effect when inputs change.
+
+### Rendering HTML with `BadgeContentInsert`
+
+`BadgeContentInsert` (`client/BadgeFrame.tsx`) renders a `<div class="flex items-center gap-2">` and writes its `children` string straight into the DOM via `dangerouslySetInnerHTML`. Unlike `BadgePart` (which renders `children` as escaped React text), markup tags in `children` become real HTML elements; this lets a string parameter carry SVG icons, `<img>`, or styled spans produced with the params processor and datasource attributes.
+
+```tsx
+import { BadgeContentInsert, BadgeFrame } from '../../client/BadgeFrame.js';
+
+export default function Badge(props: BadgeProps) {
+  // ...
+  return (
+    <BadgeFrame>
+      <BadgeContentInsert className="badge-label" style={{ color: props.textColor }}>
+        {props.text}
+      </BadgeContentInsert>
+    </BadgeFrame>
+  );
+}
+```
+
+- `children` must be a `string` (not a React node); `className` and `style` are optional and appended to the wrapper `<div>`.
+- `BadgeContentInsert` does not sanitize or escape its input. Do not add `maxLength` to a manifest variable whose values are meant to hold markup, and do not pass untrusted external text as HTML — validate or escape it before inserting.
+- Tailwind utility classes in the inserted markup are picked up by the `@source` globs only if they appear in TSX/CSS files; dynamically generated class names are not scanned. Style inserted elements in `badge.css` or use inline styles.
 
 ## Init contract
 

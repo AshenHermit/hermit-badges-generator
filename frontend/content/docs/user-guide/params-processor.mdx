@@ -52,8 +52,11 @@ datasources.named_shields_io_source.root.getElementsByTagName("text")[1].textCon
 The `root` node supports:
 
 - `getElementsByTagName(tag)` — returns descendant elements with that exact tag name.
+- `getAttribute(name)` — returns an attribute value as a string, or `null` if absent.
+- `attributes` — map of attribute names to values.
 - `textContent` — concatenated text of the node's descendants.
 - `children` and `name` — child nodes and the node/tag name.
+- `href.baseVal` — on `image` elements, the `href` attribute value (parsed from attributes).
 
 The backend uses a lightweight XML parser and applies the same `root` API as the browser's `DOMParser` check in the editor. Browser-side fetches may fail with a CORS error; that only affects the editor's error display, not backend generation.
 
@@ -72,6 +75,18 @@ Available names:
 - Every variable declared with `let`, `const`, or `var` in the code block.
 
 Declarations are collected by pattern (`/\b(?:let|const|var)\s+([A-Za-z_$][\w$]*)/g`) and returned to the expression scope. On the backend, if the code throws or times out, expression fields are not evaluated and literal values are used instead. In the editor's local evaluation, expressions are still run with empty variables and may show additional errors.
+
+### Inspecting datasource objects with `console.log`
+
+In the editor, code and expressions run locally in the browser (via `new Function`). You can put `console.log(...)` in **Code** or an expression to inspect `datasources`, parsed nodes, or intermediate variables — open the browser **DevTools Console** to see the logged objects and expand them.
+
+```js
+console.log(datasources.named_shields_io_source.root);
+let text = datasources.named_shields_io_source.root.getElementsByTagName("text")[1].textContent;
+console.log({ text, datasources });
+```
+
+This is a debugging aid for the editor only. The backend worker sandbox sets `console = undefined`, so `console.log` does nothing during generation (it does not throw or produce output in server logs). Remove debug logs before sharing an editor link.
 
 ### Example: derive a color and animation from shields.io
 
