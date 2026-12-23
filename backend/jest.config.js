@@ -6,6 +6,7 @@ module.exports = {
   testEnvironment: 'node',
   roots: ['<rootDir>/src'],
   testRegex: '\\.spec\\.ts$',
+  setupFiles: ['<rootDir>/jest.setup.js'],
   maxWorkers: 1,
   // The golden PNG is tied to the exact local rendering toolchain; CI sets
   // SKIP_GOLDEN=1 and leaves it to developers running the recorded setup.
