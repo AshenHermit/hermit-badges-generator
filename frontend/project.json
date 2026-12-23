@@ -27,7 +27,7 @@
     "check-types": {
       "executor": "nx:run-commands",
       "dependsOn": ["@badges/badge-url:build"],
-      "options": { "command": "pnpm exec tsc --pretty --noEmit", "cwd": "frontend" }
+      "options": { "command": "pnpm exec next typegen && pnpm exec tsc --pretty --noEmit", "cwd": "frontend" }
     }
   }
 }
