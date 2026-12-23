@@ -13,7 +13,7 @@ type ResponseMock = {
 
 describe('AssetsController', () => {
   const root = path.resolve(process.cwd(), 'assets');
-  const gifRelative = 'templates/crab-badge/frame_1/frame_left.gif';
+  const gifRelative = 'templates/crab-badge/frame_1/frame.gif';
   const gifPath = path.join(root, gifRelative);
 
   function fakeResponse(): ResponseMock {

@@ -5,10 +5,12 @@ RUN npm install -g pnpm@10.12.1
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml nx.json ./
 COPY backend/package.json backend/package.json
 COPY frontend/package.json frontend/package.json
+COPY packages/badge-url/package.json packages/badge-url/package.json
 COPY packages/profiles/package.json packages/profiles/package.json
 RUN pnpm install --frozen-lockfile
 COPY backend backend
 COPY frontend frontend
+COPY packages/badge-url packages/badge-url
 COPY packages/profiles packages/profiles
 RUN pnpm nx run backend:build
 ARG NEXT_PUBLIC_API_BASE_URL=https://api.badges.ashen-hermit.space

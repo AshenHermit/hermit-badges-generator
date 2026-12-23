@@ -6,7 +6,7 @@
   "targets": {
     "dev": {
       "executor": "nx:run-commands",
-      "dependsOn": ["profiles:build"],
+      "dependsOn": ["profiles:build", "@badges/badge-url:build"],
       "options": {
         "command": "pnpm run start:dev",
         "cwd": "backend"
@@ -14,7 +14,7 @@
     },
     "build": {
       "executor": "nx:run-commands",
-      "dependsOn": ["profiles:build"],
+      "dependsOn": ["profiles:build", "@badges/badge-url:build"],
       "outputs": [
         "{projectRoot}/dist"
       ],
@@ -25,7 +25,7 @@
     },
     "test": {
       "executor": "nx:run-commands",
-      "dependsOn": ["profiles:build"],
+      "dependsOn": ["profiles:build", "@badges/badge-url:build"],
       "options": {
         "command": "pnpm run test",
         "cwd": "backend"
@@ -33,7 +33,7 @@
     },
     "test:e2e": {
       "executor": "nx:run-commands",
-      "dependsOn": ["profiles:build"],
+      "dependsOn": ["profiles:build", "@badges/badge-url:build"],
       "options": {
         "command": "pnpm run test:e2e",
         "cwd": "backend"
@@ -41,7 +41,7 @@
     },
     "serve": {
       "executor": "nx:run-commands",
-      "dependsOn": ["profiles:build"],
+      "dependsOn": ["profiles:build", "@badges/badge-url:build"],
       "options": {
         "command": "pnpm run start",
         "cwd": "backend"

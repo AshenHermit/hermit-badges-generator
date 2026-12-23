@@ -5,7 +5,15 @@ import {
   CopyButton,
   CopyButtonIcon,
 } from "@animate-ui/react/primitives/buttons/copy";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
+import {
+  Tabs,
+  TabsContent,
+  TabsContents,
+  TabsHighlight,
+  TabsHighlightItem,
+  TabsList,
+  TabsTrigger,
+} from "@animate-ui/react/primitives/tabs";
 import { Check, Copy } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
@@ -204,14 +212,20 @@ export function GeneratorPanel({
 
         <Tabs defaultValue="render" className="mt-6 flex w-full flex-col gap-2">
           <div className="flex items-center justify-between gap-2">
-            <TabsList className="bg-muted text-muted-foreground inline-flex h-9 w-fit items-center justify-center rounded-lg p-[3px]">
-              <TabsTrigger value="render" className={TAB_TRIGGER_CLASS}>
-                Render
-              </TabsTrigger>
-              <TabsTrigger value="iframe" className={TAB_TRIGGER_CLASS}>
-                IFrame
-              </TabsTrigger>
-            </TabsList>
+            <TabsHighlight className="relative z-0 rounded-md border border-transparent bg-background shadow-sm dark:border-input dark:bg-input/30">
+              <TabsList className="bg-muted text-muted-foreground inline-flex h-9 w-fit items-center justify-center rounded-lg p-[3px]">
+                <TabsHighlightItem value="render" className="flex-1">
+                  <TabsTrigger value="render" className={TAB_TRIGGER_CLASS}>
+                    Render
+                  </TabsTrigger>
+                </TabsHighlightItem>
+                <TabsHighlightItem value="iframe" className="flex-1">
+                  <TabsTrigger value="iframe" className={TAB_TRIGGER_CLASS}>
+                    IFrame
+                  </TabsTrigger>
+                </TabsHighlightItem>
+              </TabsList>
+            </TabsHighlight>
             <div className="flex items-center gap-1">
               <Button
                 type="button"
@@ -257,39 +271,41 @@ export function GeneratorPanel({
           </div>
 
           <div className="flex min-h-48 w-full items-center justify-center rounded-xl border border-white/10 bg-black/20 p-4">
-            <TabsContent
-              value="render"
-              className="outline-none flex min-h-48 w-full items-center justify-center"
-            >
-              {generator.previewUrl ? (
-                <img
-                  src={generator.previewUrl}
-                  alt="Badge preview"
-                  className="max-h-48 w-auto max-w-full object-contain"
-                />
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  Select a template to see a preview
-                </p>
-              )}
-            </TabsContent>
+            <TabsContents className="w-full">
+              <TabsContent
+                value="render"
+                className="outline-none flex min-h-48 w-full items-center justify-center"
+              >
+                {generator.previewUrl ? (
+                  <img
+                    src={generator.previewUrl}
+                    alt="Badge preview"
+                    className="max-h-48 w-auto max-w-full object-contain"
+                  />
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    Select a template to see a preview
+                  </p>
+                )}
+              </TabsContent>
 
-            <TabsContent
-              value="iframe"
-              className="outline-none flex min-h-48 w-full items-center justify-center"
-            >
-              {generator.iframeUrl ? (
-                <iframe
-                  title="Badge HTML preview"
-                  src={generator.iframeUrl}
-                  className="w-full h-full absolute"
-                />
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  Select a template to see a preview
-                </p>
-              )}
-            </TabsContent>
+              <TabsContent
+                value="iframe"
+                className="outline-none flex min-h-48 w-full items-center justify-center"
+              >
+                {generator.iframeUrl ? (
+                  <iframe
+                    title="Badge HTML preview"
+                    src={generator.iframeUrl}
+                    className="w-full h-full absolute"
+                  />
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    Select a template to see a preview
+                  </p>
+                )}
+              </TabsContent>
+            </TabsContents>
           </div>
         </Tabs>
         <div className="mt-5 flex gap-2">
