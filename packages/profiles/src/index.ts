@@ -25,6 +25,10 @@ import { manifest as berserkBadgeManifest } from './berserk/manifest.js';
 import berserkBadgeCss from './berserk/badge.css';
 import berserkBadgeScript from './berserk/client-script.ts';
 
+import { manifest as e2eFixtureManifest } from './e2e-fixture/manifest.js';
+import e2eFixtureCss from './e2e-fixture/badge.css';
+import e2eFixtureScript from './e2e-fixture/client-script.ts';
+
 import {
   RESERVED_PARAMS,
   type Profile,
@@ -125,6 +129,24 @@ registry.push({
       bodyColor: values.textColor,
     }),
 });
+
+// Test-only profile, registered only when the e2e suite asks for it. Production
+// builds and dev servers never expose it. Read via dynamic key so esbuild does
+// not inline the value at bundle time.
+const e2eFlag = 'BADGES_E2E_FIXTURE';
+if (process.env[e2eFlag] === '1') {
+  registry.push({
+    ...e2eFixtureManifest,
+    render: (values, options) =>
+      renderShell({
+        title: 'E2E Fixture Badge',
+        css: e2eFixtureCss,
+        script: e2eFixtureScript,
+        props: shellProps(values, options),
+        bodyColor: values.textColor,
+      }),
+  });
+}
 
 export function getProfile(id: string): Profile | undefined {
   return profiles.find((profile) => profile.id === id);

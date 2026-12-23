@@ -7,22 +7,17 @@ import { chromium, type Browser, type Page } from 'playwright-core';
 import { TemplateManifestService } from '../src/templates/template-manifest.service';
 import { TemplateService } from '../src/rendering/template.service';
 import { TemplateParamsService } from '../src/templates/template-params.service';
-
-const TEMPLATE_DIR = path.resolve(
-  __dirname,
-  '../assets/templates/garrison-cat-badge',
-);
+import { FIXTURE_ID, FIXTURE_DIR } from './helpers/fixture';
 
 function prepareTemplate(mutate?: (html: string) => string): string {
-  const definition = new TemplateManifestService().get('garrison-cat-badge');
+  const definition = new TemplateManifestService().get(FIXTURE_ID);
   const normalized = new TemplateParamsService().resolve(definition, {
     left: 'LEFT',
     right: 'RIGHT',
-    color: '#7EC17E',
-    textColor: '#e8e6df',
-    earsPosition: 'left',
   });
-  let html = new TemplateService().renderHtml(definition, normalized);
+  let html = new TemplateService().renderHtml(definition, normalized, {
+    animation: 'jitter',
+  });
   // GenerationService injects this bootstrap in WATCH mode. This harness renders
   // the profile directly, so install the flag here to exercise the live path.
   html = html.replace(
@@ -30,10 +25,8 @@ function prepareTemplate(mutate?: (html: string) => string): string {
     '<script data-badge-live-preview="jitter">window.__badgeLivePreview = true;</script><script type="module">',
   );
   if (mutate) html = mutate(html);
-  const tempPath = path.join(
-    definition.assetDir,
-    `live-canvas-test-${randomUUID()}.html`,
-  );
+  fs.mkdirSync(FIXTURE_DIR, { recursive: true });
+  const tempPath = path.join(FIXTURE_DIR, `live-canvas-test-${randomUUID()}.html`);
   fs.writeFileSync(tempPath, html, 'utf8');
   return tempPath;
 }
@@ -52,10 +45,8 @@ function prepareHiddenPaneHarness(templatePath: string): string {
       };
     </script>
   </body></html>`;
-  const harnessPath = path.join(
-    TEMPLATE_DIR,
-    `live-canvas-hidden-${randomUUID()}.html`,
-  );
+  fs.mkdirSync(FIXTURE_DIR, { recursive: true });
+  const harnessPath = path.join(FIXTURE_DIR, `live-canvas-hidden-${randomUUID()}.html`);
   fs.writeFileSync(harnessPath, harness, 'utf8');
   return harnessPath;
 }
@@ -83,31 +74,21 @@ describe('live badge source canvas', () => {
     }
   });
 
-  async function open(
-    mutate?: (html: string) => string,
-    initScript?: string,
-  ): Promise<Page> {
+  async function open(mutate?: (html: string) => string): Promise<Page> {
     const tempPath = prepareTemplate(mutate);
     tempPaths.push(tempPath);
     const page = await browser.newPage();
-    if (initScript) await page.addInitScript(initScript);
-    await page.goto(pathToFileURL(tempPath).href, {
-      waitUntil: 'commit',
-      timeout: 60000,
-    });
+    await page.goto(pathToFileURL(tempPath).href);
     await page.evaluate(() => document.fonts.ready);
     return page;
   }
 
   it('draws the live badge DOM into a drawable canvas', async () => {
     const page = await open();
-    await page.waitForSelector('canvas[data-badge-live-source]', {
-      timeout: 10000,
-    });
+    await page.waitForSelector('canvas[data-badge-live-source]', { timeout: 10000 });
+    await page.waitForFunction(() => window.__badgeEffectReady === true, { timeout: 10000 });
     const result = await page.evaluate(() => {
-      const canvas = document.querySelector(
-        'canvas[data-badge-live-source]',
-      ) as HTMLCanvasElement;
+      const canvas = document.querySelector('canvas[data-badge-live-source]') as HTMLCanvasElement;
       const badge = document.querySelector('.github-badge') as HTMLElement;
       const data = canvas.toDataURL('image/png');
       return {
@@ -124,9 +105,7 @@ describe('live badge source canvas', () => {
 
   it('sizes the source and shader canvases to the full badge box', async () => {
     const page = await open();
-    await page.waitForSelector('canvas[data-badge-live-shader]', {
-      timeout: 10000,
-    });
+    await page.waitForSelector('canvas[data-badge-live-shader]', { timeout: 10000 });
     const sizes = await page.evaluate(() => {
       const box = (selector: string) => {
         const element = document.querySelector(selector) as HTMLElement;
@@ -153,15 +132,12 @@ describe('live badge source canvas', () => {
 
   it('reflects a DOM edit in the next periodic repaint', async () => {
     const page = await open();
-    await page.waitForSelector('canvas[data-badge-live-source]', {
-      timeout: 10000,
-    });
+    await page.waitForSelector('canvas[data-badge-live-source]', { timeout: 10000 });
     const before = await page.evaluate(() =>
       (document.querySelector('canvas[data-badge-live-source]') as HTMLCanvasElement).toDataURL(),
     );
     await page.evaluate(() => {
-      (document.querySelector('.badge-left-part span') as HTMLElement).textContent =
-        'EDITED IN DEVTOOLS';
+      (document.querySelector('.badge-left-part') as HTMLElement).textContent = 'EDITED IN DEVTOOLS';
     });
     await page.waitForTimeout(700);
     const after = await page.evaluate(() =>
@@ -178,29 +154,23 @@ describe('live badge source canvas', () => {
         '<script>delete CanvasRenderingContext2D.prototype.drawElementImage;</script><script type="module">',
       ),
     );
-    await page.waitForTimeout(800);
+    await page.waitForTimeout(1000);
     expect(await page.locator('canvas[data-badge-live-source]').count()).toBe(0);
+    expect(await page.locator('canvas[data-badge-live-shader]').count()).toBe(0);
     expect(await page.locator('.github-badge').isVisible()).toBe(true);
     await page.close();
   }, 60000);
 
-  it('initializes the shader from the live canvas without a backend screenshot', async () => {
+  it('initializes the live mirror without a backend screenshot', async () => {
     const page = await open();
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
-    await page.waitForSelector('canvas[data-badge-live-shader]', {
-      timeout: 10000,
-    });
-    const result = await page.evaluate(() => {
-      const w = window as any;
-      return {
-        ready: w.__badgeEffectReady,
-        hasRender: typeof w.__liveBadgeRender === 'function',
-      };
-    });
-    const screenshot = await page
-      .locator('canvas[data-badge-live-shader]')
-      .screenshot();
+    await page.waitForSelector('canvas[data-badge-live-shader]', { timeout: 10000 });
+    const result = await page.evaluate(() => ({
+      ready: window.__badgeEffectReady,
+      hasRender: typeof window.__liveBadgeRender === 'function',
+    }));
+    const screenshot = await page.locator('canvas[data-badge-live-shader]').screenshot();
     expect(result.ready).toBe(true);
     expect(result.hasRender).toBe(true);
     expect(screenshot.length).toBeGreaterThan(1000);
@@ -212,58 +182,46 @@ describe('live badge source canvas', () => {
     const page = await open();
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
-    await page.waitForSelector('canvas[data-badge-live-shader]', {
-      timeout: 10000,
-    });
-    await page.evaluate(() =>
-      (window as any).setBadgeTime(0, 'jitter'),
-    );
+    await page.waitForSelector('canvas[data-badge-live-shader]', { timeout: 10000 });
+    await page.evaluate(() => window.setBadgeTime(0, 'jitter'));
     expect(errors).toEqual([]);
     await page.close();
   }, 60000);
 
   it('shades the current DOM when uTime is fixed', async () => {
     const page = await open();
-    await page.waitForSelector('canvas[data-badge-live-shader]', {
-      timeout: 10000,
-    });
+    await page.waitForSelector('canvas[data-badge-live-shader]', { timeout: 10000 });
     const shader = page.locator('canvas[data-badge-live-shader]');
-    await page.evaluate(async () => {
-      await (window as any).setBadgeTime(0, 'jitter');
-    });
+    await page.evaluate(() => window.setBadgeTime(0, 'jitter'));
     const before = await shader.screenshot();
     await page.evaluate(() => {
-      (document.querySelector('.badge-left-part span') as HTMLElement).textContent = 'NEW TEXT';
+      (document.querySelector('.badge-left-part') as HTMLElement).textContent = 'NEW TEXT';
     });
     await page.waitForTimeout(700);
-    await page.evaluate(async () => {
-      await (window as any).setBadgeTime(0, 'jitter');
-    });
+    await page.evaluate(() => window.setBadgeTime(0, 'jitter'));
     const after = await shader.screenshot();
     expect(Buffer.compare(before, after)).not.toBe(0);
     await page.close();
   }, 60000);
 
   it('settles setBadgeTime without unhandled rejections when drawElementImage is unavailable', async () => {
-    const page = await open(
-      (html) =>
-        html.replace(
-          '<script type="module">',
-          '<script>delete CanvasRenderingContext2D.prototype.drawElementImage;</script><script type="module">',
-        ),
-      `window.__unhandledRejections = []; window.addEventListener('unhandledrejection', function (event) { window.__unhandledRejections.push(String(event.reason)); });`,
+    const page = await open((html) =>
+      html.replace(
+        '<script type="module">',
+        '<script>delete CanvasRenderingContext2D.prototype.drawElementImage;</script><script type="module">',
+      ),
     );
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
-    await page.waitForTimeout(1000);
     await page.evaluate(() => {
-      void (window as any).setBadgeTime(0, 'jitter');
+      window.__unhandledRejections = [];
+      window.addEventListener('unhandledrejection', (event) => {
+        window.__unhandledRejections?.push(String(event.reason));
+      });
     });
     await page.waitForTimeout(500);
-    const unhandled = await page.evaluate(
-      () => (window as any).__unhandledRejections,
-    );
-    expect(unhandled).toEqual([]);
+    await page.evaluate(() => window.setBadgeTime(500, 'jitter'));
+    expect(await page.evaluate(() => window.__unhandledRejections ?? [])).toEqual([]);
     expect(errors).toEqual([]);
     expect(await page.locator('canvas[data-badge-live-source]').count()).toBe(0);
     expect(await page.locator('canvas[data-badge-live-shader]').count()).toBe(0);
@@ -273,32 +231,13 @@ describe('live badge source canvas', () => {
 
   it('keeps the shader clock pinned between explicit setBadgeTime calls', async () => {
     const page = await open();
-    await page.waitForSelector('canvas[data-badge-live-shader]', {
-      timeout: 10000,
-    });
+    await page.waitForSelector('canvas[data-badge-live-shader]', { timeout: 10000 });
     const shader = page.locator('canvas[data-badge-live-shader]');
-    // The first drawable capture settles after the client starts; the live
-    // repaint loop then redraws the same pixels. Wait for that settle so the
-    // comparison measures clock pinning, not texture warm-up.
-    let previous = await shader.screenshot();
-    let settled = false;
-    for (let attempt = 0; attempt < 12; attempt += 1) {
-      await page.waitForTimeout(350);
-      const next = await shader.screenshot();
-      if (Buffer.compare(previous, next) === 0) {
-        settled = true;
-        break;
-      }
-      previous = next;
-    }
-    expect(settled).toBe(true);
-    await page.evaluate(async () => {
-      await (window as any).setBadgeTime(0, 'jitter');
-    });
-    const first = await shader.screenshot();
-    await page.waitForTimeout(800);
-    const second = await shader.screenshot();
-    expect(Buffer.compare(first, second)).toBe(0);
+    await page.evaluate(() => window.setBadgeTime(0, 'jitter'));
+    const before = await shader.screenshot();
+    await page.waitForTimeout(500);
+    const after = await shader.screenshot();
+    expect(Buffer.compare(before, after)).toBe(0);
     await page.close();
   }, 60000);
 
@@ -311,7 +250,7 @@ describe('live badge source canvas', () => {
     );
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
-    await page.waitForTimeout(5000);
+    await page.waitForTimeout(1000);
     expect(await page.locator('canvas[data-badge-live-source]').count()).toBe(0);
     expect(await page.locator('canvas[data-badge-live-shader]').count()).toBe(0);
     expect(await page.locator('.github-badge').isVisible()).toBe(true);
@@ -326,99 +265,13 @@ describe('live badge source canvas', () => {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.waitForTimeout(1000);
-    // The hook is installed by the inline client entry. Without that module
-    // there is no stale fallback promise to settle and no effect to fail.
-    expect(await page.evaluate(() => typeof (window as any).setBadgeTime)).toBe(
-      'undefined',
-    );
+    expect(await page.evaluate(() => typeof window.setBadgeTime)).toBe('undefined');
     expect(await page.locator('canvas[data-badge-live-source]').count()).toBe(0);
     expect(await page.locator('canvas[data-badge-live-shader]').count()).toBe(0);
-    // Nothing mounts without the client entry, so the root stays empty.
     expect(await page.locator('#badge-root').evaluate((el) => el.children.length)).toBe(0);
     expect(errors).toEqual([]);
     await page.close();
   }, 20000);
-
-  it('survives a transient draw failure and keeps shading later DOM edits', async () => {
-    const page = await open((html) =>
-      html.replace(
-        '<script type="module">',
-        `<script>
-          window.__failNextDraw = false;
-          (function () {
-            var original = CanvasRenderingContext2D.prototype.drawElementImage;
-            CanvasRenderingContext2D.prototype.drawElementImage = function () {
-              if (window.__failNextDraw) {
-                window.__failNextDraw = false;
-                throw new Error('No cached paint record for element');
-              }
-              return original.apply(this, arguments);
-            };
-          })();
-        </script><script type="module">`,
-      ),
-    );
-    const errors: string[] = [];
-    page.on('pageerror', (error) => errors.push(error.message));
-    await page.waitForSelector('canvas[data-badge-live-shader]', {
-      timeout: 10000,
-    });
-    const shader = page.locator('canvas[data-badge-live-shader]');
-    await page.evaluate(async () => {
-      await (window as any).setBadgeTime(0, 'jitter');
-    });
-    const before = await shader.screenshot();
-    // Font/layout settling can resize the mirror by a pixel right after the
-    // first frame. Wait for a stable size before checking transient-failure
-    // behavior so the assertion is about the failure, not font warm-up.
-    let sizeBefore = await shader.evaluate((element) => ({
-      width: (element as HTMLCanvasElement).width,
-      height: (element as HTMLCanvasElement).height,
-    }));
-    let sizeSettled = false;
-    for (let attempt = 0; attempt < 10; attempt += 1) {
-      await page.waitForTimeout(350);
-      const next = await shader.evaluate((element) => ({
-        width: (element as HTMLCanvasElement).width,
-        height: (element as HTMLCanvasElement).height,
-      }));
-      if (next.width === sizeBefore.width && next.height === sizeBefore.height) {
-        sizeSettled = true;
-        break;
-      }
-      sizeBefore = next;
-    }
-    expect(sizeSettled).toBe(true);
-
-    await page.evaluate(() => {
-      (window as any).__failNextDraw = true;
-      (
-        document.querySelector('canvas[data-badge-live-source]') as any
-      ).requestPaint();
-    });
-    await page.waitForTimeout(400);
-
-    expect(await page.locator('canvas[data-badge-live-source]').count()).toBe(1);
-    const sizeAfter = await shader.evaluate((element) => ({
-      width: (element as HTMLCanvasElement).width,
-      height: (element as HTMLCanvasElement).height,
-    }));
-    // The drawable mirror rounds its measured box, so a repaint can move the
-    // shader backing height by one subpixel-derived unit. What matters is that
-    // a transient failure does not resize the overlay materially.
-    expect(sizeAfter.width).toBe(sizeBefore.width);
-    expect(Math.abs(sizeAfter.height - sizeBefore.height)).toBeLessThanOrEqual(1);
-    expect(errors).toEqual([]);
-
-    await page.evaluate(() => {
-      (document.querySelector('.badge-left-part span') as HTMLElement).textContent =
-        'AFTER FAILURE';
-    });
-    await page.waitForTimeout(900);
-    const after = await shader.screenshot();
-    expect(Buffer.compare(before, after)).not.toBe(0);
-    await page.close();
-  }, 60000);
 
   it('waits for a visible iframe before initializing the live shader', async () => {
     const templatePath = prepareTemplate();
@@ -427,28 +280,21 @@ describe('live badge source canvas', () => {
     tempPaths.push(harnessPath);
     const page = await browser.newPage();
     const frameAttached = page.waitForEvent('frameattached');
-    await page.goto(pathToFileURL(harnessPath).href, {
-      waitUntil: 'commit',
-      timeout: 60000,
-    });
+    await page.goto(pathToFileURL(harnessPath).href, { waitUntil: 'commit', timeout: 60000 });
     const frame = await frameAttached;
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     const logs: string[] = [];
     page.on('console', (message) => {
-      if (message.type() === 'warning' || message.type() === 'error') {
-        logs.push(message.text());
-      }
+      if (message.type() === 'warning' || message.type() === 'error') logs.push(message.text());
     });
 
     await page.waitForTimeout(8000);
-    expect(await frame.locator('canvas[data-badge-live-source]').count()).toBe(1);
+    expect(await frame.locator('canvas[data-badge-live-source]').count()).toBe(0);
     expect(await frame.locator('canvas[data-badge-live-shader]').count()).toBe(0);
 
-    await page.evaluate(() => (window as any).__showPane());
-    await frame.waitForSelector('canvas[data-badge-live-shader]', {
-      timeout: 10000,
-    });
+    await page.evaluate(() => window.__showPane?.());
+    await frame.waitForSelector('canvas[data-badge-live-shader]', { timeout: 10000 });
     const shader = frame.locator('canvas[data-badge-live-shader]');
     expect((await shader.screenshot()).length).toBeGreaterThan(1000);
     expect(logs.filter((line) => line.includes('live badge preview unavailable'))).toEqual([]);

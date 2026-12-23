@@ -4,7 +4,7 @@ import request from 'supertest';
 import sharp from 'sharp';
 import { createApp } from './helpers/create-app';
 
-const BASE = '/api/v1/generate?template=mglaroute-badge&left=Hello&right=World&format=webp';
+const BASE = '/api/v1/generate?template=e2e-fixture&left=Hello&right=World&format=webp';
 
 async function rawFrames(buffer: Buffer): Promise<Buffer[]> {
   const metadata = await sharp(buffer).metadata();

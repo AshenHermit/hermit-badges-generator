@@ -2,5 +2,6 @@
   "preset": "ts-jest",
   "testEnvironment": "node",
   "rootDir": "..",
+  "setupFiles": ["<rootDir>/test/jest-e2e.setup.js"],
   "testRegex": "test/.*\\.e2e-spec\\.ts$"
 }

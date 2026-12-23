@@ -1,12 +1,11 @@
 import 'reflect-metadata';
-import { randomUUID } from 'node:crypto';
 import * as fs from 'node:fs';
-import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium, type Browser } from 'playwright-core';
 import { TemplateService } from '../src/rendering/template.service';
 import { TemplateManifestService } from '../src/templates/template-manifest.service';
 import { TemplateParamsService } from '../src/templates/template-params.service';
+import { FIXTURE_ID } from './helpers/fixture';
 
 describe('badge client initialization', () => {
   let browser: Browser;
@@ -22,8 +21,8 @@ describe('badge client initialization', () => {
     await browser.close();
   });
 
-  it('marks the crab badge done after mounting', async () => {
-    const definition = new TemplateManifestService().get('crab-badge');
+  it('marks the fixture badge done after mounting', async () => {
+    const definition = new TemplateManifestService().get(FIXTURE_ID);
     const values = new TemplateParamsService().resolve(definition, {
       left: 'Hello',
       right: 'World',

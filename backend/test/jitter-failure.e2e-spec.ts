@@ -7,28 +7,22 @@ import { chromium, type Browser, type Page } from 'playwright-core';
 import { TemplateManifestService } from '../src/templates/template-manifest.service';
 import { TemplateService } from '../src/rendering/template.service';
 import { TemplateParamsService } from '../src/templates/template-params.service';
+import { FIXTURE_ID, FIXTURE_DIR } from './helpers/fixture';
 
-const TEMPLATE_DIR = path.resolve(
-  __dirname,
-  '../assets/templates/garrison-cat-badge',
-);
 const TIMEOUT_MS = 12000;
 
 function prepareTemplate(mutate?: (html: string) => string): string {
-  const definition = new TemplateManifestService().get('garrison-cat-badge');
+  const definition = new TemplateManifestService().get(FIXTURE_ID);
   const normalized = new TemplateParamsService().resolve(definition, {
     left: 'LEFT',
     right: 'RIGHT',
-    color: '#7EC17E',
-    textColor: '#e8e6df',
-    earsPosition: 'left',
   });
-  let html = new TemplateService().renderHtml(definition, normalized);
+  let html = new TemplateService().renderHtml(definition, normalized, {
+    animation: 'jitter',
+  });
   if (mutate) html = mutate(html);
-  const tempPath = path.join(
-    definition.assetDir,
-    `jitter-test-${randomUUID()}.html`,
-  );
+  fs.mkdirSync(FIXTURE_DIR, { recursive: true });
+  const tempPath = path.join(FIXTURE_DIR, `jitter-test-${randomUUID()}.html`);
   fs.writeFileSync(tempPath, html, 'utf8');
   return tempPath;
 }
@@ -42,48 +36,26 @@ async function twoFrames(page: Page): Promise<void> {
   );
 }
 
-async function sourceFor(page: Page): Promise<string> {
-  const png = await page
-    .locator('.github-badge')
-    .screenshot({ type: 'png', omitBackground: true });
-  return `data:image/png;base64,${png.toString('base64')}`;
-}
-
 async function callWithTimeout(
   page: Page,
   t: number,
-  source: string,
-): Promise<string> {
-  const call = page
-    .evaluate(
-      ({ time, sourceData }) =>
-        (
-          window as unknown as {
-            setBadgeTime(
-              t: number,
-              slug: string,
-              source?: string,
-            ): void | Promise<void>;
-          }
-        ).setBadgeTime(time, 'jitter', sourceData),
-      { time: t, sourceData: source },
-    )
-    .then(
-      () => 'resolved',
-      () => 'rejected',
-    );
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<string>((resolve) => {
-    timer = setTimeout(() => resolve('timeout'), TIMEOUT_MS);
-  });
-  try {
-    return await Promise.race([call, timeout]);
-  } finally {
-    if (timer !== undefined) clearTimeout(timer);
-  }
+  source?: string,
+): Promise<'resolved' | 'rejected' | 'timeout'> {
+  const call = page.evaluate(
+    ({ time, sourceData }) =>
+      window.setBadgeTime(time, 'jitter', sourceData).then(
+        () => 'resolved',
+        () => 'rejected',
+      ),
+    { time: t, sourceData: source },
+  );
+  return Promise.race([
+    call as Promise<'resolved' | 'rejected' | 'timeout'>,
+    new Promise<'timeout'>((resolve) => setTimeout(() => resolve('timeout'), TIMEOUT_MS)),
+  ]);
 }
 
-describe('garrison jitter hook failure handling', () => {
+describe('jitter effect failure handling', () => {
   let browser: Browser;
   const tempPaths: string[] = [];
 
@@ -117,46 +89,20 @@ describe('garrison jitter hook failure handling', () => {
 
   it('reports no console errors and renders changing frames for jitter', async () => {
     const page = await open();
-    const source = await sourceFor(page);
     const errors: string[] = [];
     page.on('console', (message) => {
       if (message.type() === 'error') errors.push(message.text());
     });
     page.on('pageerror', (error) => errors.push(error.message));
 
-    await page.evaluate((sourceData) =>
-      (
-        window as unknown as {
-          setBadgeTime(t: number, slug: string, source?: string): void | Promise<void>;
-        }
-      ).setBadgeTime(0, 'jitter', sourceData),
-    source);
-    expect(
-      await page.evaluate(
-        () =>
-          (
-            window as unknown as {
-              __badgeEffectReady?: boolean;
-            }
-          ).__badgeEffectReady,
-      ),
-    ).toBe(true);
+    await page.evaluate(() => window.setBadgeTime(0, 'jitter'));
+    expect(await page.evaluate(() => window.__badgeEffectReady)).toBe(true);
     await twoFrames(page);
-    const first = await page
-      .locator('.github-badge')
-      .screenshot({ type: 'png', omitBackground: true });
+    const first = await page.locator('.github-badge').screenshot({ type: 'png', omitBackground: true });
 
-    await page.evaluate((sourceData) =>
-      (
-        window as unknown as {
-          setBadgeTime(t: number, slug: string, source?: string): void | Promise<void>;
-        }
-      ).setBadgeTime(500, 'jitter', sourceData),
-    source);
+    await page.evaluate(() => window.setBadgeTime(125, 'jitter'));
     await twoFrames(page);
-    const second = await page
-      .locator('.github-badge')
-      .screenshot({ type: 'png', omitBackground: true });
+    const second = await page.locator('.github-badge').screenshot({ type: 'png', omitBackground: true });
 
     expect(Buffer.compare(first, second)).not.toBe(0);
     expect(errors).toEqual([]);
@@ -167,27 +113,17 @@ describe('garrison jitter hook failure handling', () => {
     const page = await open((html) =>
       html.replace(
         'window.__badgeEffectApply = apply;',
-        'window.__badgeEffectApply = function () { fail(new Error("forced init failure")); throw new Error("forced init failure"); };',
+        'window.__badgeEffectApply = function () { window.__badgeEffectFailed = true; throw new Error("forced init failure"); };',
       ),
     );
-    const source = await sourceFor(page);
 
     const results = await Promise.all([
-      callWithTimeout(page, 0, source),
-      callWithTimeout(page, 500, source),
+      callWithTimeout(page, 0),
+      callWithTimeout(page, 500),
     ]);
 
     expect(results).toEqual(['rejected', 'rejected']);
-    expect(
-      await page.evaluate(
-        () =>
-          (
-            window as unknown as {
-              __badgeEffectFailed?: boolean;
-            }
-          ).__badgeEffectFailed,
-      ),
-    ).toBe(true);
+    expect(await page.evaluate(() => window.__badgeEffectFailed)).toBe(true);
     await page.close();
   }, 60000);
 });

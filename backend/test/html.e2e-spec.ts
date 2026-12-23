@@ -3,6 +3,7 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { chromium } from 'playwright-core';
 import { createApp } from './helpers/create-app';
+import { FIXTURE_ID } from './helpers/fixture';
 
 function readBadgeProps(html: string): Record<string, string> {
   const raw = /<script id="badge-props" type="application\/json">([\s\S]*?)<\/script>/.exec(html)?.[1];
@@ -25,33 +26,32 @@ describe('HTML badge endpoint', () => {
 
   it('returns the prepared HTML page for iframe embedding', async () => {
     const res = await get(
-      '/api/v1/generate/html?template=garrison-cat-badge&left=Hello&right=World',
+      `/api/v1/generate/html?template=${FIXTURE_ID}&left=Hello&right=World`,
     ).expect(200);
 
     expect(res.headers['content-type']).toContain('text/html');
     expect(res.text).toContain(
-      '<base href="/api/v1/assets/templates/garrison-cat-badge/">',
+      `<base href="/api/v1/assets/templates/${FIXTURE_ID}/">`,
     );
-    expect(res.text).toContain('Hello');
-    expect(res.text).toContain('World');
     expect(res.text).not.toContain('{{LEFT}}');
+    expect(readBadgeProps(res.text).left).toBe('Hello');
+    expect(readBadgeProps(res.text).right).toBe('World');
   });
 
-  it('forwards format, height and animation as inert client props', async () => {
+  it('forwards inert render options as badge props', async () => {
     const res = await get(
-      '/api/v1/generate/html?template=mglaroute-badge&left=A&right=B&format=gif&height=90&animation=hue',
+      `/api/v1/generate/html?template=${FIXTURE_ID}&left=Hello&right=World&format=gif&height=90&animation=hue`,
     ).expect(200);
 
-    expect(readBadgeProps(res.text)).toMatchObject({
-      format: 'gif',
-      height: '90',
-      animation: 'hue',
-    });
+    const props = readBadgeProps(res.text);
+    expect(props.format).toBe('gif');
+    expect(props.height).toBe('90');
+    expect(props.animation).toBe('hue');
   });
 
   it('escapes user text in the HTML response', async () => {
     const res = await get(
-      '/api/v1/generate/html?template=garrison-cat-badge&left=%3Cscript%3E&right=World',
+      `/api/v1/generate/html?template=${FIXTURE_ID}&left=%3Cscript%3E&right=World`,
     ).expect(200);
 
     const propsScript = /<script id="badge-props" type="application\/json">([\s\S]*?)<\/script>/.exec(res.text)?.[1];
@@ -61,7 +61,7 @@ describe('HTML badge endpoint', () => {
 
   it('animates the hue profile in an embedded browser', async () => {
     const res = await get(
-      '/api/v1/generate/html?template=mglaroute-badge&left=A&right=B&animation=hue',
+      `/api/v1/generate/html?template=${FIXTURE_ID}&left=A&right=B&animation=hue`,
     ).expect(200);
     const browser = await chromium.launch({
       executablePath: chromium.executablePath(),
@@ -75,6 +75,8 @@ describe('HTML badge endpoint', () => {
           (document.querySelector('.github-badge') as HTMLElement)?.style.filter.includes(
             'hue-rotate',
           ),
+        undefined,
+        { timeout: 15000 },
       );
       const first = await page.evaluate(
         () =>
