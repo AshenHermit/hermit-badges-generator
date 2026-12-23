@@ -14,7 +14,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@animate-ui/react/primitives/tabs";
-import { Check, Copy } from "lucide-react";
+import { Check, Copy, LinkIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import type { GeneratorApi } from "@/hooks/use-generator";
@@ -212,7 +212,7 @@ export function GeneratorPanel({
 
         <Tabs defaultValue="render" className="mt-6 flex w-full flex-col gap-2">
           <div className="flex items-center justify-between gap-2">
-            <TabsHighlight className="relative z-0 rounded-md border border-transparent bg-background shadow-sm dark:border-input dark:bg-input/30">
+            <TabsHighlight mode="parent" className="rounded-md border border-transparent bg-background shadow-sm dark:border-input dark:bg-input/30">
               <TabsList className="bg-muted text-muted-foreground inline-flex h-9 w-fit items-center justify-center rounded-lg p-[3px]">
                 <TabsHighlightItem value="render" className="flex-1">
                   <TabsTrigger value="render" className={TAB_TRIGGER_CLASS}>
@@ -261,7 +261,7 @@ export function GeneratorPanel({
                     )}
                   >
                     <CopyButtonIcon
-                      icon={<Copy className="size-4" />}
+                      icon={<LinkIcon className="size-4" />}
                       copiedIcon={<Check className="size-4" />}
                     />
                   </CopyButton>

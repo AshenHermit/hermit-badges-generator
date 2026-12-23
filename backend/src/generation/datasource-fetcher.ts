@@ -6,7 +6,9 @@ import type { ProcessorConfig } from './processor-config';
 export interface XmlNode {
   name: string;
   textContent: string;
+  attributes: Record<string, string>;
   children: XmlNode[];
+  getAttribute(name: string): string | null;
   getElementsByTagName(tag: string): XmlNode[];
 }
 
@@ -33,9 +35,22 @@ function textNode(text: string): XmlNode {
   return {
     name: '#text',
     textContent: text,
+    attributes: {},
     children: [],
+    getAttribute: () => null,
     getElementsByTagName: () => [],
   };
+}
+
+function extractAttributes(entry: unknown): Record<string, string> {
+  if (!entry || typeof entry !== 'object') return {};
+  const attributes: Record<string, string> = {};
+  for (const [key, value] of Object.entries(entry as Record<string, unknown>)) {
+    if (key.startsWith('@_')) {
+      attributes[key.slice(2)] = String(value ?? '');
+    }
+  }
+  return attributes;
 }
 
 function toNodes(value: unknown, fallbackName = ''): XmlNode[] {
@@ -48,12 +63,22 @@ function toNodes(value: unknown, fallbackName = ''): XmlNode[] {
 
   return Object.entries(value as Record<string, unknown>).flatMap(([key, child]) => {
     if (key.startsWith('@_')) return [];
+    if (key === ':@') return [];
     if (key === '#text') return [textNode(String(child ?? ''))];
+    const attributes = extractAttributes(
+      (value as Record<string, unknown>)[':@'],
+    );
     const children = toNodes(child, key);
     return [{
       name: key,
       textContent: children.map((item) => item.textContent).join(''),
+      attributes,
       children,
+      getAttribute(name: string): string | null {
+        return Object.prototype.hasOwnProperty.call(this.attributes, name)
+          ? this.attributes[name]
+          : null;
+      },
       getElementsByTagName(tag: string): XmlNode[] {
         const found: XmlNode[] = [];
         const visit = (node: XmlNode) => {

@@ -118,9 +118,7 @@ describe('GenerationService.generateHtml', () => {
     ).rejects.toThrow();
   });
 
-  it('injects the live-preview bootstrap for a flagged animation in WATCH mode', async () => {
-    process.env.WATCH = 'true';
-
+  it('injects the live-preview bootstrap for a flagged animation without WATCH mode', async () => {
     const html = await service.generateHtml({
       template: 'garrison-cat-badge',
       left: 'Hello',
@@ -131,17 +129,6 @@ describe('GenerationService.generateHtml', () => {
     expect(html).toContain(
       '<script data-badge-live-preview="jitter">window.__badgeLivePreview = true;</script>',
     );
-  });
-
-  it('does not inject the live-preview bootstrap outside WATCH mode', async () => {
-    const html = await service.generateHtml({
-      template: 'garrison-cat-badge',
-      left: 'Hello',
-      right: 'World',
-      animation: 'jitter',
-    });
-
-    expect(html).not.toContain('data-badge-live-preview');
   });
 
   it('does not inject the live-preview bootstrap for an unflagged animation in WATCH mode', async () => {

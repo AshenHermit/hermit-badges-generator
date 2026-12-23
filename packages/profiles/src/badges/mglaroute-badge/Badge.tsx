@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { BadgeFrame, BadgePart } from '../../client/BadgeFrame.js';
+import { BadgeContentInsert, BadgeFrame, BadgePart } from '../../client/BadgeFrame.js';
 import { markBadgeDone, useBadgeRuntime } from '../../client/use-badge-runtime.js';
 import { useCssEffect } from '../../client/use-css-effect.js';
 import type { Values } from '../../define-profile.js';
@@ -45,10 +45,10 @@ export default function Badge(props: BadgeProps) {
   return (
     <BadgeFrame ref={frameRef}>
       <BadgePart side="left" frameVar="--left-frame-data">
-        {props.left}
+        <BadgeContentInsert>{props.left}</BadgeContentInsert>
       </BadgePart>
       <BadgePart side="right" frameVar="--right-frame-data">
-        {props.right}
+        <BadgeContentInsert>{props.right}</BadgeContentInsert>
       </BadgePart>
     </BadgeFrame>
   );

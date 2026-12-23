@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { BADGE_CACHE, BadgeCache } from '../cache/badge-cache';
 import { CacheKeyFactory } from '../cache/cache-key.factory';
-import { isFreshTemplate, isWatchMode } from '../config/env';
+import { isFreshTemplate } from '../config/env';
 import { AnimatedWebpRenderer } from '../rendering/animated-webp-renderer';
 import { describeError } from '../rendering/describe-error';
 import { GifRenderer } from '../rendering/gif-renderer';
@@ -185,7 +185,7 @@ export class GenerationService {
       (item) => item.slug === query.animation,
     );
     const liveBootstrap =
-      isWatchMode() && profile?.livePreview === true
+      profile?.livePreview === true
         ? `<script data-badge-live-preview="${profile.slug}">window.__badgeLivePreview = true;</script>\n`
         : '';
     if (

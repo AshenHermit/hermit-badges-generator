@@ -26,6 +26,19 @@ describe('fetchDatasources', () => {
     expect(result.fingerprint).toMatch(/^[a-f0-9]{64}$/);
   });
 
+  it('keeps element attributes such as image href', async () => {
+    const withImage = `<svg xmlns="http://www.w3.org/2000/svg"><g><image x="5" href="data:image/svg+xml;base64,AAAA"/><text>deploy</text></g></svg>`;
+    jest.spyOn(global, 'fetch').mockResolvedValue(new Response(withImage));
+
+    const result = await fetchDatasources(config);
+    const image = result.sources.deploy.getElementsByTagName('image')[0];
+
+    expect(image.attributes.href).toBe('data:image/svg+xml;base64,AAAA');
+    expect(image.attributes.x).toBe('5');
+    expect(image.getAttribute('href')).toBe('data:image/svg+xml;base64,AAAA');
+    expect(image.getAttribute('missing')).toBeNull();
+  });
+
   it('changes fingerprint when source body changes', async () => {
     jest.spyOn(global, 'fetch').mockResolvedValue(new Response(svg));
     const first = await fetchDatasources(config);

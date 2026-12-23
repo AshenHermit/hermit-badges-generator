@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { BadgeFrame, BadgePart } from '../../client/BadgeFrame.js';
+import { BadgeContentInsert, BadgeFrame, BadgePart } from '../../client/BadgeFrame.js';
 import { loadBrowserLibs } from '../../client/browser-libs.js';
 import { cropToPngDataUrl, recolorJimp } from '../../client/recolor-image.js';
 import { setCssFrameVar } from '../../client/svg-frame.js';
@@ -95,14 +95,14 @@ export default function Badge(props: BadgeProps) {
   const badgeElement = (
     <BadgeFrame>
       <BadgePart side="main" frameVar='--frame-main-data'>
-        <span>{props.text}</span>
+        <BadgeContentInsert>{props.text}</BadgeContentInsert>
       </BadgePart>
       <div className='wheel-container'>
         <img src='./wheel.png' className='wheel' ref={wheelRef}/>
       </div>
       <div className='indicator-part'>
         <BadgePart side="main" frameVar='--indicator-overlay-main-data'>
-          <span>{props.text}</span>
+          <BadgeContentInsert>{props.text}</BadgeContentInsert>
         </BadgePart>
       </div>
     </BadgeFrame>

@@ -35,13 +35,21 @@ describe('evaluateProcessor', () => {
     const textNode = (text: string): XmlNode => ({
       name: '#text',
       textContent: text,
+      attributes: {},
       children: [],
+      getAttribute: () => null,
       getElementsByTagName: () => [],
     });
-    const makeNode = (name: string, children: XmlNode[]): XmlNode => ({
+    const makeNode = (name: string, children: XmlNode[], attributes: Record<string, string> = {}): XmlNode => ({
       name,
       textContent: children.map((child) => child.textContent).join(''),
+      attributes,
       children,
+      getAttribute(attribute: string): string | null {
+        return Object.prototype.hasOwnProperty.call(this.attributes, attribute)
+          ? this.attributes[attribute]
+          : null;
+      },
       getElementsByTagName(tag: string): XmlNode[] {
         const found: XmlNode[] = [];
         const visit = (node: XmlNode) => {
@@ -71,6 +79,46 @@ describe('evaluateProcessor', () => {
 
     expect(result.values.text).toBe('passing');
     expect(result.errors).toEqual([]);
+  });
+
+  it('exposes image href baseVal from datasource attributes', async () => {
+    const image: XmlNode = {
+      name: 'image',
+      textContent: '',
+      attributes: { href: 'data:image/svg+xml;base64,AAAA' },
+      children: [],
+      getAttribute: () => 'data:image/svg+xml;base64,AAAA',
+      getElementsByTagName: () => [],
+    };
+    const root: XmlNode = {
+      name: 'svg',
+      textContent: '',
+      attributes: {},
+      children: [image],
+      getAttribute: () => null,
+      getElementsByTagName(tag: string): XmlNode[] {
+        const found: XmlNode[] = [];
+        const visit = (node: XmlNode) => {
+          for (const child of node.children) {
+            if (child.name === tag) found.push(child);
+            visit(child);
+          }
+        };
+        visit(this);
+        return found;
+      },
+    };
+    const config: ProcessorConfig = {
+      ...base,
+      code: 'let src = datasources["shields"].root.getElementsByTagName("image")[0].href.baseVal; let out = "<img src=\\"" + src + "\\">";',
+      expressionMode: { left: true },
+      expressions: { left: 'out' },
+    };
+
+    const result = await evaluateProcessor(config, { left: 'literal' }, { shields: root });
+
+    expect(result.errors).toEqual([]);
+    expect(result.values.left).toBe('<img src="data:image/svg+xml;base64,AAAA">');
   });
 
   it('keeps literal for empty or invalid expressions', async () => {

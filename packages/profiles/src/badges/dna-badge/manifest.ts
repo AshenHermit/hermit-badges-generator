@@ -9,7 +9,6 @@ export const manifest = defineProfile({
       name: 'text',
       type: 'string',
       required: true,
-      maxLength: 32,
       description: 'Text for the badge',
     },
     {

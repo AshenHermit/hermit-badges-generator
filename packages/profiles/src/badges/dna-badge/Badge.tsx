@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { BadgeFrame, BadgePart } from '../../client/BadgeFrame.js';
+import { BadgeContentInsert, BadgeFrame, BadgePart } from '../../client/BadgeFrame.js';
 import { markBadgeDone, useBadgeRuntime } from '../../client/use-badge-runtime.js';
 import { useCssEffect } from '../../client/use-css-effect.js';
 import type { Values } from '../../define-profile.js';
@@ -85,15 +85,11 @@ export default function Badge(props: BadgeProps) {
       </svg>
       }
       <BadgeFrame ref={rootRef} style={{ ...(props.gradient != "none" ? { "filter": "url(#tint)" } : {})}}>
-        <div className='full-rect texture-rect back' style={{"opacity": props.opacity, ...({ '--frame-data': `var(--frame-data-back)` }), filter: recolorFilter} as React.CSSProperties}>
-
-        </div>
-        <div className='full-rect texture-rect front' style={{"opacity": props.opacity, ...({ '--frame-data': `var(--frame-data-front)` }), filter: recolorFilter} as React.CSSProperties}>
-
-        </div>
+        <div className='full-rect texture-rect back' style={{"opacity": props.opacity, ...({ '--frame-data': `var(--frame-data-back)` }), filter: recolorFilter} as React.CSSProperties}></div>
+        <div className='full-rect texture-rect front' style={{"opacity": props.opacity, ...({ '--frame-data': `var(--frame-data-front)` }), filter: recolorFilter} as React.CSSProperties}></div>
         <div className='text relative'>
           <div className='relative'>
-            <span ref={textRef}>{props.text}</span>
+            <BadgeContentInsert>{props.text}</BadgeContentInsert>
           </div>
         </div>
       </BadgeFrame>

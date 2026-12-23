@@ -45,3 +45,23 @@ export function BadgePart({ side, children, style, frameVar, className}: BadgePa
     </div>
   );
 }
+
+
+export type BadgeContentInsertProps = {
+  children: string;
+  style?: Record<string, any>;
+  className?: string;
+};
+
+/** One text half of a badge, bound to its CSS frame data variable. */
+export function BadgeContentInsert({ children, style, className}: BadgeContentInsertProps): React.ReactElement {
+  if (!className) className = "";
+  return (
+    <div
+      className={`flex items-center gap-2 ${className}`}
+      style={{...style} as CSSProperties}
+      dangerouslySetInnerHTML={{ __html: children }}>
+
+    </div>
+  );
+}

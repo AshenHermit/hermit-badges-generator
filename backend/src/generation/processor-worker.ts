@@ -3,9 +3,14 @@ const { parentPort, workerData } = require('node:worker_threads');
 const vm = require('node:vm');
 
 function hydrate(node) {
+  const attributes = node.attributes || {};
   const hydrated = {
     name: node.name,
     textContent: node.textContent,
+    attributes,
+    getAttribute(name) {
+      return Object.prototype.hasOwnProperty.call(attributes, name) ? attributes[name] : null;
+    },
     children: node.children.map(hydrate),
     getElementsByTagName(tag) {
       const found = [];
@@ -19,6 +24,9 @@ function hydrate(node) {
       return found;
     },
   };
+  if (Object.prototype.hasOwnProperty.call(attributes, 'href')) {
+    hydrated.href = { baseVal: attributes.href };
+  }
   hydrated.root = hydrated;
   return hydrated;
 }

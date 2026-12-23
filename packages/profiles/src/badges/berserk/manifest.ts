@@ -10,7 +10,6 @@ export const manifest = defineProfile({
       name: 'text',
       type: 'string',
       required: true,
-      maxLength: 32,
       pattern: '^[^\\p{Cc}\\p{Cf}]+$',
       description: 'Main text',
     },

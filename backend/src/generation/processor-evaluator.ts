@@ -11,6 +11,7 @@ export interface EvaluationResult {
 interface PlainNode {
   name: string;
   textContent: string;
+  attributes: Record<string, string>;
   children: PlainNode[];
 }
 
@@ -30,6 +31,7 @@ function serializeNode(node: XmlNode): PlainNode {
   return {
     name: node.name,
     textContent: node.textContent,
+    attributes: node.attributes ?? {},
     children: node.children.map(serializeNode),
   };
 }

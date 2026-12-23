@@ -1,6 +1,6 @@
 @font-face {
     font-family: "CustomFont";
-    src: url("../../fonts/Qilka-Bold.otf") format("opentype");
+    src: url("../../fonts/Qilka-Bold.ttf") format("truetype");
 }
 
 .font-probe {

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { BadgeFrame, BadgePart } from '../../client/BadgeFrame.js';
+import { BadgeContentInsert, BadgeFrame, BadgePart } from '../../client/BadgeFrame.js';
 import { loadBrowserLibs } from '../../client/browser-libs.js';
 import { cropToPngDataUrl, recolorJimp } from '../../client/recolor-image.js';
 import { setCssFrameVar } from '../../client/svg-frame.js';
@@ -37,7 +37,7 @@ export default function Badge(props: BadgeProps) {
         >
           <BadgeFrame>
             <div className='character'>
-              <div className='text'>{props.text}</div>
+              <BadgeContentInsert>{props.text}</BadgeContentInsert>
             </div>
           </BadgeFrame>
         </PostProcessContainer>
